@@ -164,7 +164,9 @@ until the Marketplace puts something in them.
 | `fallback-page.js`         | The built-in "pick a theme" screen shown when a face has no usable theme. Not part of any theme. Carries the same live connection as a theme page, so it swaps itself for a theme picked in Settings and is counted as a screen.                                                                                                                                                                                                                                                                                                                                                                                 |
 | `control-face.js`          | Port 4000. Face registry API, and the welcome face: its title in a box of glass, the faces in a pane under it, the Settings button in the corner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `admin-face.js`            | Port 3000. All settings UI, built from the Default UI's segments. Renders every settings form from declared schemas. The settings home's four tabs (with `settings-home.js`), including the updates and Update now on the About tab.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `admin-auth.js`            | The admin password and sessions (a password only since 2.0.0: no account, no username). scrypt hashing, constant-time comparison, in-memory sessions. |
+| `admin-auth.js`            | The admin PIN (4 digits since 2.0.0: no account, no username, no password), its 5 recovery questions and Forgot PIN?'s steps, and sessions. scrypt hashing, constant-time comparison, in-memory sessions. An old password in `admin.json` is deleted when first read. |
+| `pin-recovery.js`          | Forgot PIN?'s three requests (`/omnicore-pin/forgot`, `answers`, `reset`), answered on every port before anything else, through Getting Started's gate. |
+| `security-page.js`         | Settings' Security page (`/security`), from the General tab's Security box: Change PIN and Change recovery questions. |
 | `module-loader.js`         | Finds modules, loads their function. **The module contract is documented here.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `module-config.js`         | Reads a module's `module.json` and `settings.json` (through `schema-fields.js`). Applies defaults, cleans submitted values. Spots the refresh setting (`refreshMinutes`) and holds it to a floor of a minute.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `instance-label.js`        | What a widget is called: the label the user typed, else the module's suggestion from its settings (`module.exports.label`), else the module's name. Used by the tile's title and every page that names a widget.                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -244,7 +246,7 @@ button falls back to the README's first section.
 | File                               | Contents                                                                                                                              |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `faces.json`                       | Every face, its instances, and all their settings.                                                                                    |
-| `admin.json`                       | The admin password's salt and hash (an older one also has a username, which is ignored). |
+| `admin.json`                       | The admin PIN's salt and hash, and the 5 recovery questions as written, each with its answer's salt and hash. A 1.x file holding a password is deleted the first time 2.0.0 reads it. |
 | `settings.json`                    | OmniCore's own settings (location service, place search and its keys).                                                                                           |
 | `backdrop/`                        | The picture behind OmniCore's own pages, and its still frame, when one is set (§8, Background and glass). Nothing else is ever served from here.                 |
 | `faces/<faceId>/<instanceId>.json` | One instance's own persisted data -- see §5c. Absent entirely for the overwhelming majority of instances, which never write anything. |
@@ -1643,7 +1645,7 @@ by every port) and `getting-started-page.js` (the page and its routes).
   at } }, holder }`). A step with no record, or an older version's, is
   still to do; a later version that reworks a step bumps its version and
   everyone sees it once, filled in with what's already set. A step about
-  something OmniCore can check for itself (`check`: the admin password
+  something OmniCore can check for itself (`check`: the admin PIN
   exists) is checked for real. Welcome and Done (`frame`) are never a
   reason on their own to run it. Only one step may be skipped
   (`skippable`), and skipping counts as done.
@@ -1653,10 +1655,17 @@ by every port) and `getting-started-page.js` (the page and its routes).
   ... to get started" and Okay, or, while another device has it, "being
   set up on another device" and Use this screen instead. Both post to
   `/getting-started/claim` on whatever port they're on (the gate answers
-  it), and both ask for the admin password once there is one. The device
-  that claims it gets a token in a cookie (`omnicore_setup`, HttpOnly),
-  its fingerprint kept in the datasheet so it survives a restart. Its
-  pages go to 3999/getting-started; anyone else's other requests get 423.
+  it), and both ask for the admin PIN on the PIN dial once there is one.
+  The device that claims it gets a token in a cookie (`omnicore_setup`,
+  HttpOnly), its fingerprint kept in the datasheet so it survives a
+  restart; claiming replaces the fingerprint, so the device before is let
+  go. Its pages go to 3999/getting-started; anyone else's other requests
+  get 423. The wizard posts to `/getting-started/alive` every `ALIVE_MS`
+  (3 seconds): a 423 means another device took over, and the page reloads
+  into the screen before Getting Started, which says "Another device took
+  over setting up OmniCore" to a browser whose cookie no longer matches.
+  Forgot PIN?'s requests (`pin-recovery.js`) are answered by the gate
+  first, on every port, even while everything else is locked.
   The Wi-Fi takeover's routes, the picture and the font stay open. A
   device quiet for `IDLE_MS` (15 minutes) is let go. Done lets go too.
   `OMNICORE_GETTING_STARTED=off` turns the gate off, for the test suite.
@@ -1665,8 +1674,9 @@ by every port) and `getting-started-page.js` (the page and its routes).
   in. Drawn with `uiStyles({ device: true })` and `pageStart({ plain:
   true })`: the Default background following the device's own dark or
   light setting, nothing behind it. Steps: Welcome (fades in, room for the
-  Omnia logo), Admin password (made once; the device making it is signed
-  in), Wi-Fi (how OmniCore is connected, from `network-page.js now()`;
+  Omnia logo), Admin PIN (the PIN dial with two rows, then the 5 recovery
+  questions, `OmniPin.questions`; both saved together by `POST
+  /getting-started/pin`, once; the device making them is signed in), Wi-Fi (how OmniCore is connected, from `network-page.js now()`;
   changing it is Settings, Network), Location (the General tab's rules,
   `locationFromBody` in `location-service.js`), Updates (a minor update
   installed there and then, followed through the restart; a major one
@@ -1682,6 +1692,42 @@ by every port) and `getting-started-page.js` (the page and its routes).
   Dashboard's `POST /faces`; an install that has dashboards can carry on
   or make another), Done (recorded at once, then Settings). The terms
   join after Updates once they're written.
+
+### The admin PIN and the PIN dial
+
+Since 2.0.0 OmniCore has a 4-digit admin PIN and nothing else
+(`admin-auth.js`). `data/admin.json` holds the PIN's scrypt hash and the
+5 recovery questions, each as written with its answer's hash. Answers are
+compared as `normalAnswer` makes them: trimmed, inner spaces made one,
+lower case, NFKC. A 1.x file holding a password is deleted the first time
+it's read, so Getting Started asks for a PIN.
+
+- **Forgot PIN?** (`pin-recovery.js`, answered on every port):
+  `POST /omnicore-pin/forgot` picks 3 of the 5 questions with a fair
+  shuffle (`crypto.randomInt`) and returns them with an id;
+  `/omnicore-pin/answers` checks all three (every one, so the time taken
+  doesn't say which was wrong) and returns a token; `/omnicore-pin/reset`
+  sets the new PIN with that token, once. Both stay open for 10 minutes,
+  in memory.
+- **The Security page** (`security-page.js`, `/security`): Change PIN
+  (`/security/check`, then `/security/pin`) and the recovery questions
+  (`/security/questions/open` after the PIN, then `/security/questions`;
+  a question left as it was with no answer keeps its answer).
+- **No limit on wrong tries** for now, anywhere: see BACKLOG.
+
+**The PIN dial** is the central theme's (`PIN_CSS`, `PIN_SCRIPT` and
+`pinDial()` in `ui-theme.js`; described in `docs/ui-elements.js`). A page
+puts `pinDial(id)`'s empty box where it wants one, and its script calls
+`OmniPin.mount(box, { rows, labels, forgot, onPin })`; `onPin(pin)`
+returns nothing when it worked or the words for why not, and the lights
+go red. `OmniPin.ask()` is the same in a pop-up, `OmniPin.forgot()` is
+Forgot PIN? on its own, and `OmniPin.questions()` draws the 5 questions.
+What's typed is kept in a real, unseen text box over the middle
+(`inputmode="numeric"`), so a phone brings up its number pad and
+Backspace works there too; the arrow keys are turned off and the cursor
+kept at the end. The dial is the one element in the central theme with a
+look of its own: brushed metal and fixed light colours, the same whatever
+the background or the font colour.
 
 ### Appearance profiles (`.ocap`)
 
@@ -2064,11 +2110,11 @@ not against someone with the whole disk. A lost key leaves the names,
 marked "Can't be opened any more", to be added again.
 
 A known network whose password OmniCore has gets **Show password**
-(`POST /network/show-password`): it asks for the admin password again
-(`admin-auth.verifyPassword`), then shows a window with the password and a
-QR code holding it (Core's own drawing, the format below) that any phone
-camera reads to join. Five wrong passwords in fifteen minutes stop it for
-the rest of that time, even with the right one. Forgetting a network also
+(`POST /network/show-password`): it asks for the admin PIN again, on the
+PIN dial in a pop-up (`OmniPin.ask`, checked by `admin-auth.verify`), then
+shows a window with the password and a QR code holding it (Core's own
+drawing, the format below) that any phone camera reads to join. There's
+no limit on wrong PINs for now (BACKLOG). Forgetting a network also
 forgets its password.
 
 **The Guest Wi-Fi widget** (`core/built-in/omnicore-guest-wifi/`) is the
@@ -2210,7 +2256,7 @@ node start.OmniCore
 1. **Port 4000** -- the setup wizard. Name and title, theme, module picker,
    per-module settings, theme settings, review, finish. Nothing is written
    until Finish, so Cancel leaves nothing behind.
-2. **Port 3000** -- make the admin password, then edit anything directly.
+2. **Port 3000** -- sign in with the admin PIN, then edit anything directly.
 
 The wizard is for **setting a face up**; the admin face is for **changing
 one thing afterwards**. A wizard is the wrong shape for editing.

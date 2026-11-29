@@ -153,13 +153,13 @@ test("ui mode: boots", async () => {
 	await waitForPort(PORT);
 });
 
-test("sign-in page: no light/dark switch, and the password Show button", async () => {
-	// First run: the setup screen shares the same template
+test("sign-in page: no light/dark switch, and the PIN dial", async () => {
+	// First run: the setup screen shares the same frame
 	const setup = await get("/");
 	assert.ok(setup.html.includes("Set up OmniCore"));
 	assert.ok(!setup.html.includes("data-mode-switch"), "no switch on setup");
-	assert.ok(setup.html.includes('class="password-field"'), "password box on setup");
-	assert.ok(setup.html.includes('autocomplete="new-password"'));
+	assert.ok(setup.html.includes('<div class="pin-dial" id="set-up-dial"></div>'), "the PIN dial on setup");
+	assert.ok(setup.html.includes('id="set-up-questions"'), "and the recovery questions");
 
 	cookie = await signIn(PORT);
 
@@ -169,11 +169,9 @@ test("sign-in page: no light/dark switch, and the password Show button", async (
 
 	assert.ok(!html.includes("data-mode-switch"), "no switch");
 	assert.ok(!html.includes("function setUiMode"), "and no script setting a cookie");
-	assert.ok(
-		html.includes('<button type="button" class="password-toggle" data-password-toggle'),
-		"Show / Hide inside the password box"
-	);
-	assert.ok(html.includes('autocomplete="current-password"'));
+	assert.ok(html.includes('<div class="pin-dial" id="sign-in-dial"></div>'), "the PIN dial");
+	assert.match(html, /forgot: true/, "with Forgot PIN?");
+	assert.ok(!html.includes('<input type="password"'), "no password box");
 });
 
 test("ui mode: a browser's old Light or Dark cookie is never read", async () => {

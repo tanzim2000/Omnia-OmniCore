@@ -19,9 +19,9 @@
 //   - Edit: "Join automatically" and a new password written for real into a
 //     pretend settings file; a new password for the network the server is
 //     on tried like a join instead
-//   - Show password: only after the admin password, with a limit on wrong
-//     tries, and with a QR code any phone reads; forgetting a network takes
-//     its saved password too
+//   - Show password: only after the admin PIN, asked on the PIN dial, and
+//     with a QR code any phone reads; forgetting a network takes its saved
+//     password too
 //   - The Guest Wi-Fi widget's check: started like a join, followed the same way
 
 const test = require("node:test");
@@ -286,30 +286,28 @@ test("forgetting a network takes its saved password too, and only once it's forg
 	assert.deepEqual(removed, ["Cafe"], "nothing removed when the network wasn't forgotten");
 });
 
-test("Show: only after the admin password, and five wrong tries stop it for a while", () => {
-	networkPage.resetShows();
-	let clock = 1_000_000;
+test("Show: only after the admin PIN, asked on the PIN dial", () => {
 	const saved = { reveal: (ssid) => (ssid === "Home" ? { ssid: "Home", auth: "psk", password: "secret-home-pass" } : null) };
-	const deps = { now: () => clock, passwords: saved, verify: (typed) => typed === "admin-password" };
+	const deps = { passwords: saved, verify: (typed) => typed === "2580" };
 
-	const shown = networkPage.showPassword({ ssid: "Home", adminPassword: "admin-password" }, deps);
+	const shown = networkPage.showPassword({ ssid: "Home", pin: "2580" }, deps);
 	assert.equal(shown.status, 200);
 	assert.equal(shown.body.password, "secret-home-pass");
 	assert.ok(shown.body.svg.startsWith("<svg") && !shown.body.svg.includes("secret-home-pass"), "a QR code, drawn from squares only");
-	assert.equal(networkPage.showPassword({ ssid: "Nowhere", adminPassword: "admin-password" }, deps).status, 404);
+	assert.equal(networkPage.showPassword({ ssid: "Nowhere", pin: "2580" }, deps).status, 404);
 
-	for (let tries = 0; tries < networkPage.SHOW_TRIES; tries++) {
-		const answer = networkPage.showPassword({ ssid: "Home", adminPassword: "guess" }, deps);
+	// A wrong PIN: never the password. No limit on tries for now (BACKLOG)
+	for (let tries = 0; tries < 8; tries++) {
+		const answer = networkPage.showPassword({ ssid: "Home", pin: "1111" }, deps);
 		assert.equal(answer.status, 401);
 		assert.ok(!JSON.stringify(answer).includes("secret-home-pass"));
 	}
-	const stopped = networkPage.showPassword({ ssid: "Home", adminPassword: "admin-password" }, deps);
-	assert.equal(stopped.status, 429, "even the right password waits");
-	assert.ok(!JSON.stringify(stopped).includes("secret-home-pass"));
+	assert.equal(networkPage.showPassword({ ssid: "Home", pin: "2580" }, deps).status, 200);
 
-	clock += 15 * 60 * 1000;
-	assert.equal(networkPage.showPassword({ ssid: "Home", adminPassword: "admin-password" }, deps).status, 200, "after a quarter of an hour, it answers again");
-	networkPage.resetShows();
+	// The page asks on the dial, in a pop-up, and sends the PIN as "pin"
+	assert.match(networkPage.PAGE_SCRIPT, /OmniPin\.ask\(\{/);
+	assert.match(networkPage.PAGE_SCRIPT, /\{ ssid: network\.ssid, pin: pin \}/);
+	assert.ok(!networkPage.PAGE_SCRIPT.includes("adminPassword"));
 });
 
 // --- The routes -------------------------------------------------------------
@@ -468,7 +466,6 @@ test("the routes: Edit, the widget's check, and Show password", async () => {
 	try {
 		status.reset();
 		status.setState("online");
-		networkPage.resetShows();
 		networkSetup.connect = async (network, report) => {
 			joins.push(network);
 			report({ phase: network.check ? "checked" : "connected", ssid: network.ssid });
@@ -497,8 +494,8 @@ test("the routes: Edit, the widget's check, and Show password", async () => {
 		assert.equal(last.last.phase, "checked", "kept for a page that lost the server meanwhile");
 		assert.ok(!JSON.stringify(last).includes("lobby-guests"), "never the password");
 
-		// No admin account in this folder, so no password is the admin's
-		const show = await post(networkPage.PASSWORD_SHOW_PATH, { ssid: "Home", adminPassword: "anything" });
+		// No admin PIN in this folder, so no PIN is the admin's
+		const show = await post(networkPage.PASSWORD_SHOW_PATH, { ssid: "Home", pin: "1234" });
 		assert.equal(show.status, 401);
 		assert.equal(show.headers.get("cache-control"), "no-store");
 
@@ -513,7 +510,6 @@ test("the routes: Edit, the widget's check, and Show password", async () => {
 	} finally {
 		networkSetup.connect = realConnect;
 		networkPage.edit = realEdit;
-		networkPage.resetShows();
 		status.reset();
 		server.close();
 	}

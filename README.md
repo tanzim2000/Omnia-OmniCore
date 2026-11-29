@@ -145,7 +145,8 @@ About tab shows what's in it, including work not released yet.
 ## Known limitations
 
 - Ten dashboards at once via the Docker setup above; unlimited from source
-- No password reset -- delete your account data to start over
+- No limit on wrong PIN tries yet; a forgotten PIN is reset with the
+  recovery questions, or by deleting `data/admin.json`
 - Runs on plain HTTP; if you ever expose this beyond your own network, put
   it behind a VPN or reverse proxy first
 - Modules are reviewed before listing but not sandboxed -- see

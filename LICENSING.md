@@ -115,6 +115,12 @@ The libraries OmniCore is built on keep their own licences (MIT, ISC, BSD,
 Apache-2.0, BlueOak-1.0.0 and the Unlicense). Each is in its folder in
 `node_modules` once installed.
 
+The PIN dial's numbers use two fonts that keep their own licence, the SIL
+Open Font License 1.1: Antonio (Copyright 2013 The Antonio Project
+Authors) and Bebas Neue (Copyright 2019 The Bebas Neue Project Authors).
+OmniCore carries only their digits, in `core/fonts/`, with each licence
+beside it.
+
 ## 0BSD (for the code examples)
 
 > Copyright (C) 2026 Tanzim Ahmed

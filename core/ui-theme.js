@@ -4691,7 +4691,8 @@ ${SETTINGS_HOME_CSS}
 ${settingsPagesCss()}
 ${PRIORITY_CSS}
 ${PLACE_SEARCH_CSS}
-${otherPagesCss()}`;
+${otherPagesCss()}
+${PIN_CSS}`;
 }
 
 // The floating back button's markup, or nothing when a page shouldn't
@@ -4951,6 +4952,922 @@ const DIALOG_SCRIPT = `
 	function askDialog(options) {
 		return openDialog(options || {}, true);
 	}
+`;
+
+// ---------------------------------------------------------------------
+// THE PIN DIAL
+//
+// Wherever OmniCore asks for the admin PIN, it asks on this: a dial like a
+// rotating combination lock. Getting Started (making the PIN), the screen
+// before Getting Started, Settings' sign-in and its Security page, and the
+// Network page before it shows a saved Wi-Fi password.
+//
+// How it works, for someone using it:
+//   - The PIN is typed into the middle, where the line is. Each digit shows
+//     there for a moment, then goes into the next light under the dial.
+//   - The ring turns to each digit typed, the short way round, under the
+//     pointer at the top. It's only for show: it can't be turned by hand.
+//   - The lights: green for a digit entered, yellow for one still to come
+//     (the next one a little bigger), all red for a wrong PIN, and then
+//     they clear for another go.
+//   - Backspace takes the last digit back. The arrow keys do nothing: a
+//     digit can't be changed in the middle of a PIN.
+//   - The PIN is checked as soon as its last digit goes in.
+//   - Where a new PIN is made, there are two rows of lights: the PIN, then
+//     the same again. Two that don't match turn red and start over.
+//   - Forgot PIN? (where the PIN is asked for) asks 3 of the 5 recovery
+//     questions, then has a new PIN made on a dial of two rows.
+//
+// THE ONE ELEMENT WITH A LOOK OF ITS OWN
+//
+// Everything else in the central theme takes its colours from the page
+// (the font colour's set, the glass). The dial doesn't: it's brushed and
+// polished metal, like a real lock, whatever the background or the font
+// colour, and its lights are always green, yellow and red. It's still the
+// central theme's, kept here with everything else and described in
+// docs/ui-elements.js.
+
+// THE LOCK'S OWN FONTS
+//
+// The numbers are part of the lock's look, so they're fixed too, whatever
+// font is picked for the rest of OmniCore: tall, narrow numbers like an old
+// car's gauges. Antonio (bold) on the ring, Bebas Neue for the digit typed
+// into the middle. Both are open fonts (the SIL Open Font License; their
+// licences are beside them in core/fonts/), cut down to the digits 0 to 9,
+// a kilobyte or so each. They're put into the stylesheet itself, so the
+// dial looks right on every port, offline, and while Getting Started has
+// every other address locked.
+function pinFontFace(family, file) {
+	const fs = require("fs");
+	const path = require("path");
+	let data;
+	try {
+		data = fs.readFileSync(path.join(__dirname, "fonts", file)).toString("base64");
+	} catch (error) {
+		// Missing: the dial falls back to a narrow font the device has
+		return "";
+	}
+	return `
+	@font-face {
+		font-family: "${family}";
+		src: url(data:font/woff2;base64,${data}) format("woff2");
+		font-display: block;
+		unicode-range: U+0030-0039;
+	}`;
+}
+
+const PIN_FONTS = pinFontFace("OmniCore Dial Ring", "pin-dial-antonio.woff2") + pinFontFace("OmniCore Dial Digit", "pin-dial-bebas-neue.woff2");
+
+// Where a page wants a dial: an empty box the script fills in
+// (PIN_SCRIPT's OmniPin.mount). Pages that open one in a pop-up (the
+// Network page) don't need this: OmniPin.ask() makes its own.
+function pinDial(id) {
+	return `<div class="pin-dial" id="${String(id).replace(/[^a-z0-9-]/gi, "")}"></div>`;
+}
+
+const PIN_CSS = `${PIN_FONTS}
+	/* ---------------------------------------------------------------
+	   THE PIN DIAL (PIN_SCRIPT draws it): the metal lock, the lights
+	   under it, its status line and Forgot PIN?. Its own fixed colours,
+	   the one element here that has them: see "THE PIN DIAL" above.
+	   --------------------------------------------------------------- */
+	.pin-dial {
+		/* The dial's size. In rem (the page's base text size), never em: a
+		   custom property is worked out where it's used, so an em here
+		   would mean each part's own text size, and the numbers, set larger,
+		   would sit further out than the rest of the lock. */
+		--pin-size: min(15rem, 70vw);
+		--pin-steel-light: #f3f5f7;
+		--pin-steel: #b7bcc2;
+		--pin-steel-dark: #6c7177;
+		--pin-engraved: #23262a;
+		--pin-face: #17191c;
+		--pin-green: #37d67a;
+		--pin-yellow: #f2c94c;
+		--pin-red: #ff4b4b;
+		--pin-ring-font: "OmniCore Dial Ring", "Arial Narrow", "Roboto Condensed", sans-serif;
+		--pin-digit-font: "OmniCore Dial Digit", "Arial Narrow", "Roboto Condensed", sans-serif;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 1.1em;
+		width: 100%;
+		/* Room for the pointer above the lock */
+		padding-top: calc(var(--pin-size) * 0.08);
+	}
+
+	/* The lock's body: a polished steel rim around the ring */
+	.pin-lock {
+		position: relative;
+		flex: none;
+		width: var(--pin-size);
+		height: var(--pin-size);
+		border-radius: 50%;
+		background: conic-gradient(from 200deg, #6f747a, #e9ecef, #8e9399, #fbfcfd, #7b8086, #d3d7db, #6f747a);
+		box-shadow:
+			0 14px 34px rgba(0, 0, 0, 0.5),
+			0 2px 4px rgba(0, 0, 0, 0.35),
+			inset 0 2px 2px rgba(255, 255, 255, 0.65),
+			inset 0 -3px 6px rgba(0, 0, 0, 0.45);
+		cursor: text;
+		-webkit-tap-highlight-color: transparent;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+
+	/* The ring with the numbers: brushed metal (circles, so it looks the
+	   same at any angle), turned by --turn, which the script sets */
+	.pin-ring {
+		position: absolute;
+		inset: 4.5%;
+		border-radius: 50%;
+		background:
+			repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.07) 0 1px, rgba(0, 0, 0, 0.06) 1px 2.5px),
+			radial-gradient(circle at 50% 50%, #c9cdd2 0 50%, #b3b8be 72%, #9a9fa5 100%);
+		box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 3px 6px rgba(0, 0, 0, 0.35);
+		transform: rotate(var(--turn, 0deg));
+		transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+	}
+
+	/* The graduations: 50 small marks round the edge, a longer one at
+	   each number */
+	.pin-ring::before,
+	.pin-ring::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+	}
+	.pin-ring::before {
+		background: repeating-conic-gradient(from -0.6deg, rgba(30, 33, 37, 0.7) 0 1.2deg, transparent 1.2deg 7.2deg);
+		-webkit-mask: radial-gradient(circle, transparent 0 88%, #000 88.5% 95%, transparent 95.5%);
+		mask: radial-gradient(circle, transparent 0 88%, #000 88.5% 95%, transparent 95.5%);
+	}
+	.pin-ring::after {
+		background: repeating-conic-gradient(from -1deg, rgba(30, 33, 37, 0.85) 0 2deg, transparent 2deg 36deg);
+		-webkit-mask: radial-gradient(circle, transparent 0 84%, #000 84.5% 95%, transparent 95.5%);
+		mask: radial-gradient(circle, transparent 0 84%, #000 84.5% 95%, transparent 95.5%);
+	}
+
+	/* A number on the ring, engraved, at its place (--at, 0 to 9,
+	   clockwise from the top), upright with the ring as on a real lock */
+	.pin-num {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		font-family: var(--pin-ring-font);
+		font-size: calc(var(--pin-size) * 0.13);
+		font-weight: 700;
+		line-height: 1;
+		color: var(--pin-engraved);
+		text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6), 0 -1px 0 rgba(0, 0, 0, 0.25);
+		transform: translate(-50%, -50%) rotate(calc(var(--at) * 36deg)) translateY(calc(var(--pin-size) * -0.362));
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Light on the metal, staying where it is while the ring turns under
+	   it, as light on a real lock would */
+	.pin-lock::after {
+		content: "";
+		position: absolute;
+		inset: 4.5%;
+		border-radius: 50%;
+		pointer-events: none;
+		background:
+			radial-gradient(ellipse 70% 45% at 35% 18%, rgba(255, 255, 255, 0.35), transparent 70%),
+			conic-gradient(from 300deg, transparent 0deg, rgba(255, 255, 255, 0.22) 40deg, transparent 90deg, rgba(0, 0, 0, 0.14) 180deg, transparent 230deg, rgba(255, 255, 255, 0.14) 260deg, transparent 300deg);
+	}
+
+	/* The pointer at the top: fixed, above the rim, the ring turning
+	   under it, so the number under it can always be read */
+	.pin-pointer {
+		position: absolute;
+		z-index: 2;
+		top: calc(var(--pin-size) * -0.06);
+		left: 50%;
+		width: calc(var(--pin-size) * 0.075);
+		height: calc(var(--pin-size) * 0.07);
+		transform: translateX(-50%);
+		background: linear-gradient(180deg, var(--pin-steel-light), var(--pin-steel-dark));
+		clip-path: polygon(0 0, 100% 0, 50% 100%);
+		filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+	}
+
+	/* The middle, where the PIN is typed: dark metal in a polished
+	   collar. It doesn't turn. */
+	.pin-face {
+		position: absolute;
+		z-index: 2;
+		inset: 27%;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: radial-gradient(circle at 50% 32%, #3b3f45 0, var(--pin-face) 68%, #0d0e10 100%);
+		box-shadow:
+			0 0 0 calc(var(--pin-size) * 0.012) #a7acb2,
+			0 0 0 calc(var(--pin-size) * 0.022) #5c6167,
+			0 6px 14px rgba(0, 0, 0, 0.55),
+			inset 0 2px 4px rgba(255, 255, 255, 0.12),
+			inset 0 -5px 12px rgba(0, 0, 0, 0.65);
+		transition: box-shadow 0.25s ease;
+	}
+	.pin-face:focus-within {
+		box-shadow:
+			0 0 0 calc(var(--pin-size) * 0.012) #c4c8cd,
+			0 0 0 calc(var(--pin-size) * 0.022) #6a6f75,
+			0 0 22px rgba(255, 255, 255, 0.25),
+			0 6px 14px rgba(0, 0, 0, 0.55),
+			inset 0 2px 4px rgba(255, 255, 255, 0.12),
+			inset 0 -5px 12px rgba(0, 0, 0, 0.65);
+	}
+
+	/* The digit just typed, large, for a moment */
+	.pin-digit {
+		font-family: var(--pin-digit-font);
+		font-size: calc(var(--pin-size) * 0.31);
+		font-weight: 400;
+		line-height: 1;
+		/* Lifted a little, so the tall digit stands above the line */
+		margin-bottom: calc(var(--pin-size) * 0.035);
+		color: var(--pin-steel-light);
+		text-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
+		opacity: 0;
+		transform: scale(0.85);
+		transition: opacity 0.25s ease, transform 0.25s ease;
+		font-variant-numeric: tabular-nums;
+	}
+	.pin-digit.shown { opacity: 1; transform: none; }
+
+	/* The line where the next digit goes. It blinks while the dial has
+	   the focus, like a text cursor. */
+	.pin-cursor {
+		position: absolute;
+		left: 50%;
+		bottom: 24%;
+		width: 26%;
+		height: calc(var(--pin-size) * 0.012);
+		min-height: 2px;
+		border-radius: 0.15em;
+		transform: translateX(-50%);
+		background: var(--pin-steel-light);
+		opacity: 0.55;
+	}
+	.pin-face:focus-within .pin-cursor { animation: pin-blink 1.1s steps(1) infinite; opacity: 0.9; }
+	@keyframes pin-blink { 50% { opacity: 0.15; } }
+
+	/* What's typed into: over the middle, unseen. A real box, so a phone
+	   brings up its number pad. 16px so a phone doesn't zoom in. */
+	.pin-dial input.pin-input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		padding: 0;
+		margin: 0;
+		border: 0;
+		border-radius: 50%;
+		background: transparent;
+		color: transparent;
+		caret-color: transparent;
+		font-size: 16px;
+		opacity: 0;
+		cursor: text;
+		outline: none;
+	}
+
+	/* The lights, in a row of four; two rows, each with its name, where a
+	   new PIN is made */
+	.pin-rows { display: flex; flex-direction: column; align-items: center; gap: 0.7em; }
+	.pin-row { display: flex; align-items: center; gap: 0.9em; }
+	.pin-row-label {
+		min-width: 4.5em;
+		text-align: right;
+		font-size: 0.85em;
+		color: var(--fg-muted);
+		transition: color 0.2s ease;
+	}
+	.pin-row-label:empty { display: none; }
+	.pin-row.current .pin-row-label { color: var(--fg); }
+	.pin-lights { display: flex; align-items: center; gap: 0.9em; }
+	/* A single row has no name: its lights sit in the middle */
+	.pin-row:only-child .pin-row-label { display: none; }
+
+	.pin-light {
+		width: 0.8em;
+		height: 0.8em;
+		border-radius: 50%;
+		background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.7) 0 12%, transparent 45%), var(--pin-yellow);
+		box-shadow: 0 0 8px color-mix(in srgb, var(--pin-yellow) 55%, transparent);
+		transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+	}
+	.pin-light.current { transform: scale(1.4); }
+	.pin-light.on {
+		background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.7) 0 12%, transparent 45%), var(--pin-green);
+		box-shadow: 0 0 10px color-mix(in srgb, var(--pin-green) 65%, transparent);
+	}
+	.pin-dial.pin-wrong .pin-light {
+		transform: none;
+		background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.7) 0 12%, transparent 45%), var(--pin-red);
+		box-shadow: 0 0 12px color-mix(in srgb, var(--pin-red) 70%, transparent);
+	}
+
+	/* A wrong PIN: the lock gives a little shake */
+	.pin-dial.pin-wrong .pin-lock { animation: pin-shake 0.45s ease; }
+	@keyframes pin-shake {
+		20% { transform: translateX(-7px); }
+		40% { transform: translateX(6px); }
+		60% { transform: translateX(-4px); }
+		80% { transform: translateX(2px); }
+	}
+
+	/* Checking: nothing more can be typed */
+	.pin-dial.pin-busy .pin-lock { cursor: progress; }
+
+	.pin-dial > .status { margin: 0; min-height: 1.3em; text-align: center; }
+	.pin-dial > .status:empty { display: block; }
+	.pin-dial > .pin-forgot[hidden] { display: none; }
+
+	/* A pop-up with a dial in it (OmniPin.ask, Forgot PIN?): the dial in
+	   the middle, the questions' boxes full width */
+	.modal.pin-modal { max-width: 25em; max-height: 90vh; overflow-y: auto; }
+	.modal.pin-modal > .pin-dial { margin: 0.4em 0; }
+
+	/* The recovery questions (OmniPin.questions): five, each a question
+	   picked from the list or written, and its answer */
+	.recovery-questions { display: flex; flex-direction: column; gap: 1.2em; margin-top: 1em; }
+	.recovery-question { display: flex; flex-direction: column; gap: 0.5em; margin: 0; }
+	.recovery-question > label { margin: 0; }
+	.recovery-question > input[hidden] { display: none; }
+
+	@media (prefers-reduced-motion: reduce) {
+		.pin-ring { transition: none; }
+		.pin-dial.pin-wrong .pin-lock { animation: none; }
+		.pin-face:focus-within .pin-cursor { animation: none; }
+		.pin-digit { transition: none; }
+	}
+`;
+
+// The dial's script: window.OmniPin. Every page with a dial carries it.
+//
+//   OmniPin.mount(box, options)   draws a dial in a box (pinDial()) and
+//                                  returns { clear, focus }. options:
+//       rows     1 (the PIN) or 2 (a new PIN, then the same again)
+//       labels   the rows' names, for two: ["New PIN", "Again"]
+//       forgot   true for a Forgot PIN? button (asking for the PIN)
+//       onPin    async function (pin): what to do with a PIN, once the
+//                last digit is in (and, for two rows, both match).
+//                Returns nothing when it worked, or the words for why
+//                not, and the lights go red.
+//
+//   OmniPin.ask({ title, text, onPin })   the same in a pop-up, resolving
+//       true once onPin has worked, false for Cancel
+//
+//   OmniPin.forgot()   Forgot PIN? on its own: resolves to the new PIN,
+//       or null for Cancel
+//
+//   OmniPin.questions(box, { list, existing })   the 5 recovery questions
+//       in a box: returns { values(), problem() }. `list` is the questions
+//       on offer; `existing` the questions already set (Settings), whose
+//       answers can then be left empty to keep them.
+const PIN_SCRIPT = `
+	(function () {
+		var LENGTH = 4;
+		var WRONG_MS = 900;
+		var SHOWN_MS = 650;
+
+		function element(tag, className, text) {
+			var made = document.createElement(tag);
+			if (className) made.className = className;
+			if (text !== undefined) made.textContent = text;
+			return made;
+		}
+
+		async function postJson(address, body) {
+			var response = await fetch(address, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(body || {})
+			});
+			var answer = await response.json().catch(function () { return {}; });
+			return { ok: response.ok, answer: answer };
+		}
+
+		function mount(box, options) {
+			options = options || {};
+			var rows = options.rows === 2 ? 2 : 1;
+			var total = rows * LENGTH;
+			var labels = options.labels || (rows === 2 ? ["New PIN", "Again"] : ["PIN"]);
+			var digits = "";
+			var angle = 0;
+			var busy = false;
+			var shownTimer = null;
+
+			box.textContent = "";
+			box.classList.add("pin-dial");
+
+			// The lock: the ring with its numbers, the pointer, the middle
+			var lock = element("div", "pin-lock");
+			var ring = element("div", "pin-ring");
+			for (var n = 0; n < 10; n++) {
+				var number = element("span", "pin-num", String(n));
+				number.style.setProperty("--at", String(n));
+				ring.appendChild(number);
+			}
+			ring.setAttribute("aria-hidden", "true");
+			var pointer = element("span", "pin-pointer");
+			pointer.setAttribute("aria-hidden", "true");
+			var face = element("div", "pin-face");
+			var shown = element("span", "pin-digit");
+			shown.setAttribute("aria-hidden", "true");
+			var cursor = element("span", "pin-cursor");
+			cursor.setAttribute("aria-hidden", "true");
+			var input = element("input", "pin-input");
+			input.type = "text";
+			input.inputMode = "numeric";
+			input.autocomplete = "off";
+			input.spellcheck = false;
+			input.setAttribute("autocapitalize", "off");
+			input.setAttribute("autocorrect", "off");
+			input.setAttribute("pattern", "[0-9]*");
+			input.setAttribute("maxlength", String(total));
+			input.setAttribute("aria-label", options.label || (rows === 2 ? "New PIN, 4 digits, twice" : "PIN, 4 digits"));
+			face.appendChild(shown);
+			face.appendChild(cursor);
+			face.appendChild(input);
+			lock.appendChild(ring);
+			lock.appendChild(pointer);
+			lock.appendChild(face);
+			box.appendChild(lock);
+
+			// The lights
+			var rowsBox = element("div", "pin-rows");
+			var rowEls = [];
+			var lights = [];
+			for (var r = 0; r < rows; r++) {
+				var row = element("div", "pin-row");
+				row.appendChild(element("span", "pin-row-label", labels[r] || ""));
+				var set = element("span", "pin-lights");
+				set.setAttribute("aria-hidden", "true");
+				for (var l = 0; l < LENGTH; l++) {
+					var light = element("span", "pin-light");
+					set.appendChild(light);
+					lights.push(light);
+				}
+				row.appendChild(set);
+				rowsBox.appendChild(row);
+				rowEls.push(row);
+			}
+			box.appendChild(rowsBox);
+
+			var status = element("p", "status");
+			status.setAttribute("aria-live", "polite");
+			box.appendChild(status);
+
+			var forgot = null;
+			if (options.forgot) {
+				forgot = element("button", "glass small pin-forgot", "Forgot PIN?");
+				forgot.type = "button";
+				box.appendChild(forgot);
+			}
+
+			function say(text, bad) {
+				status.textContent = text || "";
+				status.className = "status" + (bad ? " bad" : "");
+			}
+
+			// The lights as they are now
+			function paint() {
+				var at = digits.length;
+				lights.forEach(function (light, i) {
+					light.classList.toggle("on", i < at);
+					light.classList.toggle("current", i === at && !busy);
+				});
+				rowEls.forEach(function (row, i) {
+					row.classList.toggle("current", Math.floor(Math.min(at, total - 1) / LENGTH) === i);
+				});
+			}
+
+			// The ring turned to a digit, the short way round
+			function turnTo(digit) {
+				var target = -digit * 36;
+				var change = ((((target - angle) % 360) + 540) % 360) - 180;
+				angle += change;
+				ring.style.setProperty("--turn", angle + "deg");
+			}
+
+			function show(digit) {
+				shown.textContent = digit;
+				shown.classList.add("shown");
+				clearTimeout(shownTimer);
+				shownTimer = setTimeout(function () { shown.classList.remove("shown"); }, SHOWN_MS);
+			}
+
+			function hideShown() {
+				clearTimeout(shownTimer);
+				shown.classList.remove("shown");
+			}
+
+			// What's typed is kept in the box itself, so Backspace works on
+			// a phone's number pad too; the box always has the cursor at its
+			// end, so nothing can go in the middle
+			function toEnd() {
+				try { input.setSelectionRange(input.value.length, input.value.length); } catch (error) {}
+			}
+
+			function clear() {
+				digits = "";
+				input.value = "";
+				box.classList.remove("pin-wrong");
+				hideShown();
+				paint();
+			}
+
+			function wrong(text) {
+				say(text || "That isn't the PIN.", true);
+				box.classList.add("pin-wrong");
+				input.readOnly = true;
+				setTimeout(function () {
+					busy = false;
+					input.readOnly = false;
+					clear();
+					input.focus({ preventScroll: true });
+				}, WRONG_MS);
+			}
+
+			async function finished() {
+				var pin = digits.slice(0, LENGTH);
+				if (rows === 2 && digits.slice(LENGTH) !== pin) {
+					busy = true;
+					paint();
+					wrong("Those two don't match. Start again.");
+					return;
+				}
+				busy = true;
+				input.readOnly = true;
+				box.classList.add("pin-busy");
+				paint();
+				var problem;
+				try {
+					problem = options.onPin ? await options.onPin(pin) : null;
+				} catch (error) {
+					problem = error && error.message ? error.message : "Couldn't reach OmniCore.";
+				}
+				box.classList.remove("pin-busy");
+				if (problem) {
+					wrong(problem);
+					return;
+				}
+				// It worked: the lights stay green
+				say("");
+				hideShown();
+			}
+
+			input.addEventListener("input", function () {
+				if (busy) {
+					input.value = digits;
+					return;
+				}
+				var typed = input.value.replace(/[^0-9]/g, "").slice(0, total);
+				if (typed.length > digits.length) {
+					var last = typed.charAt(typed.length - 1);
+					turnTo(Number(last));
+					show(last);
+					say("");
+				} else if (typed.length < digits.length) {
+					hideShown();
+				}
+				digits = typed;
+				input.value = digits;
+				toEnd();
+				paint();
+				if (digits.length === total) finished();
+			});
+
+			// No moving about inside the PIN
+			input.addEventListener("keydown", function (event) {
+				if (/^(Arrow|Home|End|Page)/.test(event.key)) event.preventDefault();
+			});
+			["focus", "click", "select", "keyup"].forEach(function (kind) {
+				input.addEventListener(kind, toEnd);
+			});
+			lock.addEventListener("click", function () { input.focus(); });
+
+			if (forgot) {
+				forgot.addEventListener("click", async function () {
+					var fresh = await openForgot();
+					if (!fresh) {
+						input.focus({ preventScroll: true });
+						return;
+					}
+					// The new PIN goes in as if it had been typed
+					digits = fresh;
+					input.value = fresh;
+					paint();
+					finished();
+				});
+			}
+
+			paint();
+
+			return {
+				clear: clear,
+				focus: function () { input.focus({ preventScroll: true }); },
+				say: say
+			};
+		}
+
+		// A pop-up: its panel, and closing it
+		function popUp(label) {
+			var backdrop = element("div", "modal-backdrop");
+			var panel = element("div", "modal pin-modal");
+			panel.setAttribute("role", "dialog");
+			panel.setAttribute("aria-modal", "true");
+			panel.setAttribute("aria-label", label);
+			backdrop.appendChild(panel);
+			document.body.appendChild(backdrop);
+			return { backdrop: backdrop, panel: panel };
+		}
+
+		function closeOn(shown, cancel) {
+			// Escape closes the pop-up on top (Forgot PIN? opened from a
+			// PIN pop-up is on top of it), and nothing under it
+			function onKey(event) {
+				if (event.key !== "Escape") return;
+				var open = document.querySelectorAll(".modal-backdrop:not([hidden])");
+				if (open[open.length - 1] !== shown.backdrop) return;
+				event.stopImmediatePropagation();
+				cancel();
+			}
+			document.addEventListener("keydown", onKey, true);
+			shown.backdrop.addEventListener("click", function (event) {
+				if (event.target === shown.backdrop) cancel();
+			});
+			return function () {
+				document.removeEventListener("keydown", onKey, true);
+				shown.backdrop.remove();
+			};
+		}
+
+		function cancelButton(text) {
+			var button = element("button", "glass", text || "Cancel");
+			button.type = "button";
+			return button;
+		}
+
+		// Asking for the PIN in a pop-up
+		function ask(options) {
+			options = options || {};
+			return new Promise(function (resolve) {
+				var shown = popUp(options.title || "PIN");
+				var done = false;
+				var close = closeOn(shown, function () { finish(false); });
+				function finish(answer) {
+					if (done) return;
+					done = true;
+					close();
+					resolve(answer);
+				}
+
+				shown.panel.appendChild(element("h2", "", options.title || "Type the PIN"));
+				if (options.text) shown.panel.appendChild(element("p", "dialog-text", options.text));
+				var box = element("div", "");
+				shown.panel.appendChild(box);
+				var dial = mount(box, {
+					forgot: true,
+					onPin: async function (pin) {
+						var problem = options.onPin ? await options.onPin(pin) : null;
+						if (!problem) setTimeout(function () { finish(true); }, 250);
+						return problem;
+					}
+				});
+				var row = element("div", "buttons dialog-buttons");
+				var cancel = cancelButton();
+				cancel.addEventListener("click", function () { finish(false); });
+				row.appendChild(cancel);
+				shown.panel.appendChild(row);
+				dial.focus();
+			});
+		}
+
+		// Forgot PIN?: 3 of the recovery questions, then a new PIN on a
+		// dial of two rows. Resolves to the new PIN, or null.
+		function openForgot() {
+			return new Promise(function (resolve) {
+				var shown = popUp("Forgot PIN?");
+				var done = false;
+				var close = closeOn(shown, function () { finish(null); });
+				function finish(answer) {
+					if (done) return;
+					done = true;
+					close();
+					resolve(answer);
+				}
+
+				var panel = shown.panel;
+				panel.appendChild(element("h2", "", "Forgot PIN?"));
+				var lede = element("p", "dialog-text", "Getting your recovery questions…");
+				panel.appendChild(lede);
+				var form = element("div", "recovery-questions");
+				panel.appendChild(form);
+				var status = element("p", "status");
+				status.setAttribute("aria-live", "polite");
+				panel.appendChild(status);
+				var row = element("div", "buttons dialog-buttons");
+				var cancel = cancelButton();
+				var check = element("button", "glass", "Check");
+				check.type = "button";
+				check.disabled = true;
+				row.appendChild(cancel);
+				row.appendChild(check);
+				panel.appendChild(row);
+				cancel.addEventListener("click", function () { finish(null); });
+
+				function say(text, bad) {
+					status.textContent = text || "";
+					status.className = "status" + (bad ? " bad" : "");
+				}
+
+				var id = null;
+				var boxes = [];
+
+				postJson("/omnicore-pin/forgot").then(function (reply) {
+					if (!reply.ok) {
+						lede.textContent = reply.answer.error || "OmniCore couldn't open your recovery questions.";
+						return;
+					}
+					id = reply.answer.id;
+					lede.textContent = "Answer these 3 of your recovery questions. Capitals and extra spaces don't matter.";
+					reply.answer.questions.forEach(function (question, i) {
+						var field = element("div", "recovery-question");
+						var label = element("label", "", question);
+						var answer = element("input", "");
+						answer.type = "text";
+						answer.autocomplete = "off";
+						answer.spellcheck = false;
+						answer.id = "omni-recover-" + i;
+						label.htmlFor = answer.id;
+						answer.addEventListener("keydown", function (event) {
+							if (event.key === "Enter") { event.preventDefault(); send(); }
+						});
+						field.appendChild(label);
+						field.appendChild(answer);
+						form.appendChild(field);
+						boxes.push(answer);
+					});
+					check.disabled = false;
+					if (boxes[0]) boxes[0].focus();
+				}).catch(function () {
+					lede.textContent = "Couldn't reach OmniCore.";
+				});
+
+				async function send() {
+					if (!id || check.disabled) return;
+					var answers = boxes.map(function (box) { return box.value; });
+					if (answers.some(function (answer) { return !answer.trim(); })) {
+						say("Answer all three.", true);
+						return;
+					}
+					check.disabled = true;
+					say("");
+					try {
+						var reply = await postJson("/omnicore-pin/answers", { id: id, answers: answers });
+						if (!reply.ok) {
+							say(reply.answer.error || "Those answers don't match.", true);
+							check.disabled = false;
+							return;
+						}
+						newPin(reply.answer.token);
+					} catch (error) {
+						say("Couldn't reach OmniCore.", true);
+						check.disabled = false;
+					}
+				}
+				check.addEventListener("click", send);
+
+				// All three right: a new PIN, twice
+				function newPin(token) {
+					panel.textContent = "";
+					panel.appendChild(element("h2", "", "Choose a new PIN"));
+					panel.appendChild(element("p", "dialog-text", "Type a new 4-digit PIN, then the same again."));
+					var box = element("div", "");
+					panel.appendChild(box);
+					var dial = mount(box, {
+						rows: 2,
+						onPin: async function (pin) {
+							var reply = await postJson("/omnicore-pin/reset", { token: token, pin: pin });
+							if (!reply.ok) return reply.answer.error || "That didn't work.";
+							setTimeout(function () { finish(pin); }, 300);
+							return null;
+						}
+					});
+					var buttons = element("div", "buttons dialog-buttons");
+					var stop = cancelButton();
+					stop.addEventListener("click", function () { finish(null); });
+					buttons.appendChild(stop);
+					panel.appendChild(buttons);
+					dial.focus();
+				}
+			});
+		}
+
+		// The 5 recovery questions, each picked from the list or written
+		function questions(box, options) {
+			options = options || {};
+			var list = options.list || [];
+			var existing = options.existing || null;
+			var OWN = "__own__";
+			var rows = [];
+			box.textContent = "";
+			box.classList.add("recovery-questions");
+
+			for (var i = 0; i < 5; i++) {
+				var field = element("div", "recovery-question");
+				var label = element("label", "", "Question " + (i + 1));
+				var pick = element("select", "");
+				pick.id = (box.id || "recovery") + "-pick-" + i;
+				label.htmlFor = pick.id;
+				list.forEach(function (question) {
+					var option = element("option", "", question);
+					option.value = question;
+					pick.appendChild(option);
+				});
+				var ownOption = element("option", "", "Write my own question");
+				ownOption.value = OWN;
+				pick.appendChild(ownOption);
+
+				var own = element("input", "");
+				own.type = "text";
+				own.autocomplete = "off";
+				own.placeholder = "Your question";
+				own.setAttribute("aria-label", "Your question " + (i + 1));
+				own.maxLength = 200;
+
+				var answer = element("input", "");
+				answer.type = "text";
+				answer.autocomplete = "off";
+				answer.spellcheck = false;
+				answer.maxLength = 200;
+				answer.setAttribute("aria-label", "Answer " + (i + 1));
+				answer.placeholder = existing ? "Answer (leave empty to keep it)" : "Answer";
+
+				// Where it starts: the question already set, or a different
+				// one from the list for each row
+				var start = existing ? existing[i] : list[i];
+				if (start && list.indexOf(start) > -1) {
+					pick.value = start;
+					own.hidden = true;
+				} else {
+					pick.value = OWN;
+					own.value = start || "";
+				}
+
+				(function (pick, own, answer) {
+					pick.addEventListener("change", function () {
+						own.hidden = pick.value !== OWN;
+						if (!own.hidden) own.focus();
+						else answer.focus();
+					});
+				})(pick, own, answer);
+
+				field.appendChild(label);
+				field.appendChild(pick);
+				field.appendChild(own);
+				field.appendChild(answer);
+				box.appendChild(field);
+				rows.push({ pick: pick, own: own, answer: answer, was: existing ? existing[i] : null });
+			}
+
+			function values() {
+				return rows.map(function (row) {
+					return {
+						question: (row.pick.value === OWN ? row.own.value : row.pick.value).trim().replace(/\\s+/g, " "),
+						answer: row.answer.value
+					};
+				});
+			}
+
+			// What's wrong, in words, before anything is sent (OmniCore
+			// checks again)
+			function problem() {
+				var seen = {};
+				var given = values();
+				for (var i = 0; i < given.length; i++) {
+					var question = given[i].question;
+					if (!question) return "Question " + (i + 1) + " needs a question.";
+					if (seen[question.toLowerCase()]) return "Each question has to be a different one.";
+					seen[question.toLowerCase()] = true;
+					var keeps = rows[i].was !== null && rows[i].was === question;
+					if (!given[i].answer.trim() && !keeps) return "Question " + (i + 1) + " needs an answer.";
+				}
+				return null;
+			}
+
+			return { values: values, problem: problem };
+		}
+
+		window.OmniPin = { mount: mount, ask: ask, forgot: openForgot, questions: questions };
+	})();
 `;
 
 
@@ -5569,5 +6486,8 @@ module.exports = {
 	passwordField,
 	infoTip,
 	PASSWORD_TOGGLE_SCRIPT,
+	PIN_CSS,
+	PIN_SCRIPT,
+	pinDial,
 	colourSet
 };

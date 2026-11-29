@@ -25,6 +25,10 @@ const { escapeHtml } = require("./face-links");
 const STEP_PATH = "/getting-started/step";
 const ALIVE_PATH = "/getting-started/alive";
 
+// How often the wizard says it's still there, and finds out whether it
+// still is the one doing the setup
+const ALIVE_MS = 3000;
+
 // --- The sheets ------------------------------------------------------------------
 //
 // One function per step: its sheet's markup. Its script is in the page's
@@ -41,24 +45,26 @@ function welcomeSheet() {
 	</section>`;
 }
 
-function passwordSheet() {
-	const { passwordField } = require("./ui-theme");
+// The admin PIN, on the dial (two rows: the PIN, then the same again),
+// then the recovery questions, on the same sheet. Both are saved together
+// when Next is pressed, so the PIN never exists without its questions.
+function pinSheet() {
+	const { pinDial } = require("./ui-theme");
 	return `
-	<section class="gs-sheet" data-step="admin-password" hidden>
+	<section class="gs-sheet" data-step="admin-pin" hidden>
 		<div class="segment">
-			<h1>Admin password</h1>
-			<p class="lede">The password for OmniCore's Settings. It's kept on this machine only, and nobody can change anything without it.</p>
-			<div class="field">
-				<label for="gs-password">Password</label>
-				${passwordField('<input type="password" id="gs-password" autocomplete="new-password">')}
-				<p class="help">At least 8 characters.</p>
+			<h1>Admin PIN</h1>
+			<div id="gs-pin-part">
+				<p class="lede">A 4-digit PIN for OmniCore's Settings. It's kept on this machine only, and nobody can change anything without it. Type it, then the same again.</p>
+				${pinDial("gs-pin")}
 			</div>
-			<div class="field">
-				<label for="gs-password-again">Type it again</label>
-				${passwordField('<input type="password" id="gs-password-again" autocomplete="new-password">')}
+			<div id="gs-questions-part" hidden>
+				<p class="lede">Now 5 recovery questions, for a forgotten PIN: OmniCore asks 3 of them, picked at random. Pick each from the list or write your own. A question only you know the answer to is the hardest to guess.</p>
+				<div id="gs-questions"></div>
 			</div>
 			<div class="buttons to-end">
-				<span class="status" id="gs-password-status" aria-live="polite"></span>
+				<span class="status" id="gs-pin-status" aria-live="polite"></span>
+				<button type="button" class="glass" id="gs-pin-again" hidden>Change the PIN</button>
 				<button type="button" class="glass" data-next>Next</button>
 			</div>
 		</div>
@@ -242,7 +248,7 @@ function doneSheet() {
 
 const SHEETS = {
 	welcome: () => welcomeSheet(),
-	"admin-password": () => passwordSheet(),
+	"admin-pin": () => pinSheet(),
 	wifi: () => wifiSheet(),
 	location: (settings, current) => locationSheet(settings, current),
 	updates: () => updatesSheet(),
@@ -259,6 +265,7 @@ function pageScript(plan) {
 	return `
 	(function () {
 		var PLAN = ${JSON.stringify(plan)};
+		var ALIVE_MS = ${ALIVE_MS};
 		var OWN_LOOK = ${JSON.stringify(ownLook(plan))};
 		var at = 0;
 		var moving = false;
@@ -340,26 +347,80 @@ function pageScript(plan) {
 			});
 		});
 
-		// Still here: the setup stays this device's while the page is open
+		// Still here: the setup stays this device's while the page is open.
+		// Asked every few seconds, so that when another screen takes the
+		// setup over (Use this screen instead), this one knows straight
+		// away: the gate answers 423 to a browser that isn't doing the
+		// setup any more, and the page comes back as the screen saying
+		// another device took over, with its own Use this screen instead.
+		var away = false;
 		setInterval(function () {
-			fetch(${JSON.stringify(ALIVE_PATH)}, { method: "POST" }).catch(function () {});
-		}, 60 * 1000);
+			if (away) return;
+			fetch(${JSON.stringify(ALIVE_PATH)}, { method: "POST" })
+				.then(function (response) {
+					if (response.status === 423) {
+						away = true;
+						location.reload();
+					}
+				})
+				.catch(function () {});
+		}, ALIVE_MS);
 
-		// --- Admin password ------------------------------------------------
-		STEPS["admin-password"] = {
-			leave: async function () {
-				var one = document.getElementById("gs-password").value;
-				var two = document.getElementById("gs-password-again").value;
-				if (one.length < 8) { say("gs-password-status", "At least 8 characters.", true); return false; }
-				if (one !== two) { say("gs-password-status", "The two don't match.", true); return false; }
-				try {
-					await send("/getting-started/password", { password: one });
-				} catch (error) {
-					say("gs-password-status", error.message, true);
-					return false;
-				}
+		// --- Admin PIN ------------------------------------------------------------
+		(function () {
+			var box = document.getElementById("gs-pin");
+			if (!box) return;
+			var pinPart = document.getElementById("gs-pin-part");
+			var questionsPart = document.getElementById("gs-questions-part");
+			var again = document.getElementById("gs-pin-again");
+			var pin = null;
+			var questions = OmniPin.questions(document.getElementById("gs-questions"), { list: ${JSON.stringify(auth.QUESTION_LIST)} });
+
+			function dial() {
+				return OmniPin.mount(box, {
+					rows: 2,
+					labels: ["PIN", "Again"],
+					onPin: function (typed) {
+						pin = typed;
+						say("gs-pin-status", "");
+						// The two matched: on to the questions
+						setTimeout(function () {
+							pinPart.hidden = true;
+							questionsPart.hidden = false;
+							again.hidden = false;
+							var first = questionsPart.querySelector("select");
+							if (first) first.focus({ preventScroll: true });
+						}, 450);
+						return null;
+					}
+				});
 			}
-		};
+			var pinDial = dial();
+
+			again.addEventListener("click", function () {
+				pin = null;
+				questionsPart.hidden = true;
+				pinPart.hidden = false;
+				again.hidden = true;
+				pinDial = dial();
+				pinDial.focus();
+			});
+
+			STEPS["admin-pin"] = {
+				show: function () { setTimeout(function () { pinDial.focus(); }, 650); },
+				leave: async function () {
+					if (!pin) { say("gs-pin-status", "Type a PIN, then the same again.", true); return false; }
+					var problem = questions.problem();
+					if (problem) { say("gs-pin-status", problem, true); return false; }
+					try {
+						await send("/getting-started/pin", { pin: pin, questions: questions.values() });
+					} catch (error) {
+						say("gs-pin-status", error.message, true);
+						return false;
+					}
+				}
+			};
+		})();
 
 		// --- Wi-Fi -------------------------------------------------------------
 		STEPS.wifi = {
@@ -873,23 +934,31 @@ function attach(app, options) {
 		const settings = readSettings();
 		const current = plan.includes("location") ? await getLocation().catch(() => null) : null;
 
-		// The Look step: the Appearance tab itself, its routes under
-		// /getting-started (attached below)
-		const pane = plan.includes("look")
-			? require("./admin-face").appearancePane(settings, require("./font-service").installedFont(), {
-					base: "/getting-started",
-					inWizard: true
-			  })
-			: null;
-		const sheets = plan.map((id) => (SHEETS[id] ? SHEETS[id](settings, current, pane) : "")).join("");
-
 		// Drawn in the device's own dark or light until there's a look of
 		// the user's own: once the Look step has changed the profile (or
 		// it's an install's own from before, with its picture), the page is
 		// drawn in it, the picture behind it and all
 		const own = ownLook(plan);
 
-		const { uiStyles, styleTag, PASSWORD_TOGGLE_SCRIPT } = require("./ui-theme");
+		// The Look step: the Appearance tab itself, its routes under
+		// /getting-started (attached below). Only on the page drawn in the
+		// profile's own look: the steps before it are a page of their own
+		// (arriving at Look reloads the page), and the tab's script would
+		// otherwise put the profile's font colour on them in place of the
+		// device's own dark or light.
+		const pane =
+			plan.includes("look") && own
+				? require("./admin-face").appearancePane(settings, require("./font-service").installedFont(), {
+						base: "/getting-started",
+						inWizard: true
+				  })
+				: null;
+		const sheets = plan
+			.filter((id) => id !== "look" || pane)
+			.map((id) => (SHEETS[id] ? SHEETS[id](settings, current, pane) : ""))
+			.join("");
+
+		const { uiStyles, styleTag, PIN_SCRIPT } = require("./ui-theme");
 		const { pageStart } = require("./page-motion");
 		const { ICON_LINK } = require("./icon");
 		const { portLinkScript } = require("./face-links");
@@ -908,7 +977,7 @@ function attach(app, options) {
 ${pageStart(own ? {} : { plain: true })}
 	<main class="gs-stage">${sheets}</main>
 	${pane ? pane.modals : ""}
-	<script>${portLinkScript}${PASSWORD_TOGGLE_SCRIPT}${pane ? MODAL_SCRIPT + pane.script : ""}${pageScript(plan)}</script>
+	<script>${portLinkScript}${PIN_SCRIPT}${pane ? MODAL_SCRIPT + pane.script : ""}${pageScript(plan)}</script>
 </body>
 </html>`);
 	});
@@ -942,10 +1011,12 @@ ${pageStart(own ? {} : { plain: true })}
 		res.json({ ok: true });
 	});
 
-	// The admin password, made once; the device making it is signed in
-	app.post("/getting-started/password", (req, res) => {
+	// The admin PIN and its recovery questions, made once, together; the
+	// device making them is signed in
+	app.post("/getting-started/pin", (req, res) => {
 		if (!stillOn(res)) return;
-		const result = auth.createAdmin((req.body || {}).password);
+		const body = req.body || {};
+		const result = auth.createAdmin(body.pin, body.questions);
 		if (result.error) {
 			res.status(400).json(result);
 			return;
@@ -1042,7 +1113,7 @@ ${pageStart(own ? {} : { plain: true })}
 // made at its first start, until a background is picked; an install's
 // own from before, with its picture), since that's what the Look step
 // changes and shows. Arriving at the Look step reloads the page into it.
-const BEFORE_LOOK = ["welcome", "admin-password", "wifi", "location", "updates"];
+const BEFORE_LOOK = ["welcome", "admin-pin", "wifi", "location", "updates"];
 
 function ownLook(plan) {
 	return !plan.some((id) => BEFORE_LOOK.includes(id));
@@ -1088,4 +1159,4 @@ function wifiWords(now) {
 	return { line: "OmniCore is online.", note: later };
 }
 
-module.exports = { attach, wifiWords, ownLook, SHEETS, STEP_PATH, ALIVE_PATH };
+module.exports = { attach, wifiWords, ownLook, SHEETS, STEP_PATH, ALIVE_PATH, ALIVE_MS };

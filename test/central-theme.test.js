@@ -40,6 +40,11 @@
 // in themes/ or from a Registry, are their own look by definition and
 // aren't in core/ at all.
 //
+// (Inside the central theme, the PIN dial is the one element whose colours
+// are its own: brushed metal and fixed light colours, whatever the page's.
+// It still lives in ui-theme.js like everything else, so it's no exception
+// to this test: test/admin-pin.test.js checks its look stays its own.)
+//
 // STRICT SINCE 2.0.0
 //
 // The pages written before this rule were moved onto the central theme in

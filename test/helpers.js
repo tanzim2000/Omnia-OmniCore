@@ -116,14 +116,18 @@ async function waitForPort(port, timeoutMs) {
 	throw new Error(`Nothing answered on port ${port} within the timeout`);
 }
 
-// Makes the admin password and returns a signed-in cookie. Almost every
-// admin route is gated, so this is the prerequisite for testing any of
-// them.
+// The admin PIN the tests make, and its five recovery questions (the
+// answer to each is "answer 1" to "answer 5")
+const TEST_PIN = "2580";
+const TEST_QUESTIONS = [1, 2, 3, 4, 5].map((n) => ({ question: `Test question ${n}?`, answer: `answer ${n}` }));
+
+// Makes the admin PIN and returns a signed-in cookie. Almost every admin
+// route is gated, so this is the prerequisite for testing any of them.
 async function signIn(port) {
 	const response = await fetch(`http://127.0.0.1:${port || 3000}/setup`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ password: "test-password-123" }),
+		body: JSON.stringify({ pin: TEST_PIN, questions: TEST_QUESTIONS }),
 		redirect: "manual"
 	});
 
@@ -169,5 +173,7 @@ module.exports = {
 	clearInstalled,
 	waitForPort,
 	signIn,
+	TEST_PIN,
+	TEST_QUESTIONS,
 	writeFailingModule
 };

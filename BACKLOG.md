@@ -34,7 +34,7 @@ Decided to ship in 2.0.0 (Nov 2026). Built in steps, one zip each:
    joined through OmniCore keeps its password, sealed with AES-256-GCM
    (`core/network-passwords.js`). Known networks have Edit (password and
    security, Join automatically, Forget) and Show password (after the admin
-   password: the password and a QR code). OmniCore sets the priorities:
+   PIN: the password and a QR code). OmniCore sets the priorities:
    every network that joins automatically alike, so the strongest wins. Guest
    Wi-Fi is the first widget built into OmniCore (`core/built-in/`), with
    "Add a network around you", which checks a password and comes back.
@@ -59,8 +59,8 @@ Wi-Fi hardware yet, only stand-ins and BusyBox):
 - Edit: Join automatically off and on (`disabled=1`), a new password for a
   network the server isn't on, a new password for the one it's on (tried,
   and put back when wrong), Forget from the bottom of Edit.
-- Show password: the admin password asked first, the QR code scanned with
-  a real phone, the five-wrong-tries stop.
+- Show password: the admin PIN asked first on the dial, the QR code
+  scanned with a real phone.
 - The Guest Wi-Fi widget on a dashboard, scanned with a real phone; "Add a
   network around you": the server leaves for the check, comes back to its
   own network, and the network is kept with Join automatically off.
@@ -322,7 +322,10 @@ nothing else. Okay makes that browser the one doing the setup (a token in
 a cookie), and Core refuses every other connection until it's finished.
 Every other screen shows "OmniCore is being set up on another device" with
 **Use this screen instead**, which moves the setup there. Once the admin
-password exists, Use this screen instead asks for it. If the browser
+PIN exists, Use this screen instead asks for it, on the PIN dial. The
+browser that was doing the setup notices within a few seconds and says
+"Another device took over setting up OmniCore", with the same Use this
+screen instead. If the browser
 doing the setup goes quiet (closed, asleep) the setup is let go after a
 while, so it can never lock OmniCore for good; nothing is lost, the
 datasheet says where it was.
@@ -338,11 +341,13 @@ fade with reduced motion).
 
 1. **Welcome to Omnia**: fades in, with room for the Omnia logo (an SVG,
    not made yet) and Next.
-2. **Admin password**: a password only, no username. There are no admin
+2. **Admin PIN**: 4 digits, no username, no password. There are no admin
    accounts any more: when OmniCore comes as an OS (Alpine), the OS's own
-   users will decide who can do what, and several admins come then. An
-   install from before keeps its password (its hash is of the password
-   alone); sign-in stops asking for a username.
+   users will decide who can do what, and several admins come then. The
+   PIN is made on the PIN dial (two rows of lights: the PIN, then the same
+   again), then 5 **recovery questions**, each from a list or written,
+   saved together. An install from before loses its password for good and
+   makes a PIN here, like a new install.
 3. **Wi-Fi**: before anything that needs the internet.
 4. **Location**.
 5. **Check for updates**: "Checking for updates…" while it looks. A minor
@@ -361,8 +366,8 @@ fade with reduced motion).
 9. **First dashboard**.
 10. **Done! Enjoy!**: an animation, then the Settings page.
 
-**Built** (Phase C, steps 1 to 4): the addresses on 3999, the admin
-password, the datasheet, the screen before Getting Started with the one
+**Built** (Phase C, steps 1 to 4, then the PIN): the addresses on 3999,
+the admin PIN with its dial and recovery questions, the datasheet, the screen before Getting Started with the one
 device doing it, and every step but the terms (still to be written).
 Wi-Fi shows how OmniCore is connected; changing the network stays in
 Settings, Network, since joining another one can cut off the device doing
@@ -375,7 +380,7 @@ light. The Omnia logo's room on Welcome is empty until the SVG exists.
 no record, or an older version's, is shown. A version bumped later shows
 the step again, filled in with what's already set, to confirm or change;
 nothing is ever wiped. A step about something Core can check is checked
-for real (the admin password exists) rather than trusted to the record.
+for real (the admin PIN exists) rather than trusted to the record.
 Having an `.ocap` doesn't count as having done the appearance step: only
 the record does.
 
@@ -702,7 +707,14 @@ proxy.
 
 ## Known rough edges
 
-- No password reset: delete `data/admin.json` to start over.
+- No limit on wrong PINs or wrong recovery answers (decided: finish the
+  product first). A 4-digit PIN has only 10,000 possibilities, so someone
+  who keeps trying gets in. To do later, everywhere the PIN or the answers
+  are asked (Settings' sign-in, the screen before Getting Started, the
+  Security page, Show password, Forgot PIN?): a growing wait after a few
+  wrong tries, or a lockout for a while, kept across restarts.
+- Forgot the PIN and the recovery answers too: delete `data/admin.json`
+  on the host, and Getting Started asks for a new PIN.
 - Plain HTTP only; use a VPN or reverse proxy off a trusted network.
 - A face's tiles do not all remember their size between reloads; it is up
   to the theme.

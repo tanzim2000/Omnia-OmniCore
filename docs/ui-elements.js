@@ -804,6 +804,23 @@ const sections = [
 				code: 'passwordField(\'<input type="password" id="pw">\')'
 			},
 			{
+				id: "pin-dial",
+				title: "PIN dial",
+				sel: ".pin-dial (+ .pin-wrong, .pin-busy) > .pin-lock > .pin-ring > .pin-num · .pin-pointer · .pin-face > .pin-digit (+ .shown), .pin-cursor, .pin-input · .pin-rows > .pin-row (+ .current) > .pin-row-label, .pin-lights > .pin-light (+ .on, .current) · .pin-forgot · .modal.pin-modal",
+				desc: "Wherever OmniCore asks for the admin PIN: a dial like a rotating combination lock. The PIN is typed into the middle (<b>.pin-face</b>, where the line is, <b>.pin-cursor</b>): each digit shows there large for a moment (<b>.pin-digit.shown</b>) and goes into the next light. The ring (<b>.pin-ring</b>, its numbers 0 to 9 clockwise) turns to each digit under the fixed pointer, the short way round, through <code>--turn</code>; it's only for show and can't be turned by hand. The lights: green for a digit entered (<b>.on</b>), yellow for one to come, the next one bigger (<b>.current</b>), all red for a wrong PIN (<b>.pin-wrong</b>, with a little shake), then they clear. Backspace takes the last digit back; the arrow keys do nothing. The PIN is checked as soon as its last digit is in. Where a new PIN is made there are two rows, each named (<b>.pin-row-label</b>: the PIN, then the same again). <b>.pin-forgot</b> is Forgot PIN?, which opens a pop-up (<b>.pin-modal</b>) asking 3 of the 5 recovery questions. Drawn by PIN_SCRIPT (<code>OmniPin.mount</code>, <code>OmniPin.ask</code> for a pop-up) into <code>pinDial(id)</code>'s empty box.",
+				demo: `<div class="pin-dial" style="--pin-size:12em"><div class="pin-lock"><div class="pin-ring" style="--turn:-72deg"><span class="pin-num" style="--at:0">0</span><span class="pin-num" style="--at:1">1</span><span class="pin-num" style="--at:2">2</span><span class="pin-num" style="--at:3">3</span><span class="pin-num" style="--at:4">4</span><span class="pin-num" style="--at:5">5</span><span class="pin-num" style="--at:6">6</span><span class="pin-num" style="--at:7">7</span><span class="pin-num" style="--at:8">8</span><span class="pin-num" style="--at:9">9</span></div><span class="pin-pointer"></span><div class="pin-face"><span class="pin-digit shown">2</span><span class="pin-cursor"></span></div></div><div class="pin-rows"><div class="pin-row current"><span class="pin-row-label">PIN</span><span class="pin-lights"><span class="pin-light on"></span><span class="pin-light on"></span><span class="pin-light current"></span><span class="pin-light"></span></span></div></div><p class="status"></p><button type="button" class="glass small pin-forgot">Forgot PIN?</button></div>`,
+				code: 'pinDial("sign-in-dial")\n\n// then, in the page\'s script:\nOmniPin.mount(document.getElementById("sign-in-dial"), {\n\tforgot: true,\n\tonPin: async function (pin) { /* nothing when it worked, or why not */ }\n});',
+				note: "The one element in the central theme with a look of its own: brushed and polished metal, like a real lock, the same whatever the background or the font colour, lights that are always green, yellow and red, and fonts of its own whatever font is picked: Antonio on the ring and Bebas Neue in the middle, tall narrow numbers like an old car's gauges (their digits only, in core/fonts/, under the SIL Open Font License). It's still the central theme's: kept in ui-theme.js and described here."
+			},
+			{
+				id: "recovery-questions",
+				title: "Recovery questions",
+				sel: ".recovery-questions > .recovery-question",
+				desc: "The five recovery questions, for a forgotten PIN (<code>OmniPin.questions</code>): each a question picked from OmniCore's list or written (Write my own question), and its answer. In Settings, an answer left empty keeps the one it had. Forgot PIN? uses the same rows for the three it asks.",
+				demo: '<div class="recovery-questions" style="max-width:24em"><div class="recovery-question"><label>Question 1</label><select aria-label="Question 1"><option>What was the name of your first pet?</option><option>Write my own question</option></select><input type="text" placeholder="Answer" aria-label="Answer 1"></div></div>',
+				code: 'OmniPin.questions(document.getElementById("questions"), { list: QUESTION_LIST })'
+			},
+			{
 				id: "checkbox-color",
 				title: "Slider and colour picker",
 				sel: "input[type=range], input[type=color]",

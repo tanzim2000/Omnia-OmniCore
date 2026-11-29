@@ -72,6 +72,8 @@ const {
 	PASSWORD_TOGGLE_SCRIPT,
 	DIALOG_SCRIPT,
 	CONTROLS_SCRIPT,
+	PIN_SCRIPT,
+	pinDial,
 	DEFAULT_DARK,
 	DEFAULT_LIGHT
 } = require("./ui-theme");
@@ -296,7 +298,7 @@ function page(title, body, script, bodyClass, back) {
 ${pageStart()}
 	${body}
 	${backButton(back)}
-	<script>${PASSWORD_TOGGLE_SCRIPT}${DIALOG_SCRIPT}${CONTROLS_SCRIPT}${script || ""}${ASK_FIRST_SCRIPT}</script>
+	<script>${PASSWORD_TOGGLE_SCRIPT}${DIALOG_SCRIPT}${CONTROLS_SCRIPT}${PIN_SCRIPT}${script || ""}${ASK_FIRST_SCRIPT}</script>
 </body>
 </html>`;
 }
@@ -673,85 +675,113 @@ function renderFields(schema, config, context, scope) {
 		.join("");
 }
 
-// Shared by the setup and login pages: a password and one button. There's
-// no username since 2.0.0: OmniCore has an admin password, not accounts.
-function credentialsPage(options) {
+// Signing in to Settings: the PIN dial, with Forgot PIN?. The PIN's last
+// digit signs in; there's no button. There's no username since 2.0.0:
+// OmniCore has an admin PIN, not accounts.
+function signInPage() {
 	const body = `
 		<div class="bento narrow">
 			<div class="segment">
-				<h1>${escapeHtml(options.heading)}</h1>
-				<p class="lede">${escapeHtml(options.lede)}</p>
-				<div class="field">
-					<label for="password">${options.isSetup ? "Admin password" : "Password"}</label>
-					${passwordField(
-						`<input type="password" id="password" autocomplete="${
-							options.isSetup ? "new-password" : "current-password"
-						}">`
-					)}
-				</div>
-				<div class="segment-actions">
-					<button class="glass glass-block" id="submit">${escapeHtml(options.button)}</button>
-					<p class="status" id="status"></p>
-				</div>
+				<h1>Sign in</h1>
+				<p class="lede">Type the admin PIN to change OmniCore's settings.</p>
+				${pinDial("sign-in-dial")}
 			</div>
 		</div>`;
 
 	const script = `
-		const endpoint = ${JSON.stringify(options.endpoint)};
-		const status = document.getElementById("status");
-		const button = document.getElementById("submit");
-
-		async function submit() {
-			const password = document.getElementById("password").value;
-
-			button.disabled = true;
-			status.textContent = "";
-			status.className = "status";
-
-			try {
-				const response = await fetch(endpoint, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ password })
-				});
-
-				const result = await response.json();
-
-				if (!response.ok) {
-					status.textContent = result.error || "That didn't work.";
-					status.className = "status bad";
-					button.disabled = false;
-					return;
+		const dial = OmniPin.mount(document.getElementById("sign-in-dial"), {
+			forgot: true,
+			onPin: async function (pin) {
+				try {
+					const response = await fetch("/login", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ pin })
+					});
+					const result = await response.json().catch(function () { return {}; });
+					if (!response.ok) return result.error || "That didn't work.";
+				} catch (error) {
+					return "Couldn't reach OmniCore.";
 				}
-
 				// Signing in shows the page that asked for it. This screen
 				// stands in for whatever page was requested while signed
 				// out -- /updates after an update restarted OmniCore, say
 				// -- so reloading the same address is that page. Except
 				// signing out, which would just sign out again.
-				if (location.pathname === "/logout") {
-					omniGo("/");
-				} else {
-					location.reload();
-				}
+				if (location.pathname === "/logout") omniGo("/");
+				else location.reload();
+				return null;
+			}
+		});
+		dial.focus();
+	`;
+
+	return page("Sign in", body, script, "centered");
+}
+
+// Making the admin PIN and its recovery questions here, when there's
+// none yet. Getting Started (on 3999) normally does this, and while it's
+// on, nobody reaches this page; it's what's left if Getting Started is
+// turned off (OMNICORE_GETTING_STARTED=off).
+function setUpPage() {
+	const body = `
+		<div class="bento narrow">
+			<div class="segment">
+				<h1>Set up OmniCore</h1>
+				<p class="lede">Make the admin PIN: 4 digits, then the same again. It's kept on this machine only.</p>
+				${pinDial("set-up-dial")}
+				<div id="set-up-questions-part" hidden>
+					<p class="lede">Now 5 recovery questions, for a forgotten PIN.</p>
+					<div id="set-up-questions"></div>
+					<div class="segment-actions">
+						<button class="glass glass-block" id="submit">Make the PIN</button>
+						<p class="status" id="status"></p>
+					</div>
+				</div>
+			</div>
+		</div>`;
+
+	const script = `
+		const status = document.getElementById("status");
+		const button = document.getElementById("submit");
+		const questions = OmniPin.questions(document.getElementById("set-up-questions"), { list: ${JSON.stringify(auth.QUESTION_LIST)} });
+		let pin = null;
+		OmniPin.mount(document.getElementById("set-up-dial"), {
+			rows: 2,
+			labels: ["PIN", "Again"],
+			onPin: function (typed) {
+				pin = typed;
+				document.getElementById("set-up-questions-part").hidden = false;
+				return null;
+			}
+		}).focus();
+
+		button.addEventListener("click", async function () {
+			const problem = questions.problem();
+			if (problem) {
+				status.textContent = problem;
+				status.className = "status bad";
+				return;
+			}
+			button.disabled = true;
+			try {
+				const response = await fetch("/setup", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ pin, questions: questions.values() })
+				});
+				const result = await response.json().catch(function () { return {}; });
+				if (!response.ok) throw new Error(result.error || "That didn't work.");
+				location.reload();
 			} catch (error) {
-				status.textContent = "Couldn't reach OmniCore.";
+				status.textContent = error.message;
 				status.className = "status bad";
 				button.disabled = false;
 			}
-		}
-
-		button.addEventListener("click", submit);
-
-		// Enter submits, from either field
-		for (const field of document.querySelectorAll("input")) {
-			field.addEventListener("keydown", function (event) {
-				if (event.key === "Enter") submit();
-			});
-		}
+		});
 	`;
 
-	return page(options.heading, body, script, "centered");
+	return page("Set up OmniCore", body, script, "centered");
 }
 
 // The Background and Frosted glass boxes, and what makes them work: the
@@ -3375,36 +3405,21 @@ function startAdminFace() {
 			return;
 		}
 
-		// No admin password yet: the first thing to do is make one.
+		// No admin PIN yet: the first thing to do is make one.
 		// (Getting Started, on 3999, normally does this; this is what's
-		// left if it can't be reached.)
+		// left if it's turned off.)
 		if (!auth.isSetUp()) {
-			res.send(
-				credentialsPage({
-					heading: "Set up OmniCore",
-					lede: "Make the admin password. It's kept on this machine only.",
-					button: "Make the password",
-					endpoint: "/setup",
-					isSetup: true
-				})
-			);
+			res.send(setUpPage());
 			return;
 		}
 
-		res.send(
-			credentialsPage({
-				heading: "Sign in",
-				lede: "Sign in to change OmniCore's settings.",
-				button: "Sign in",
-				endpoint: "/login",
-				isSetup: false
-			})
-		);
+		res.send(signInPage());
 	});
 
-	// Make the admin password: only possible once
+	// Make the admin PIN and its recovery questions: only possible once
 	app.post("/setup", (req, res) => {
-		const result = auth.createAdmin((req.body || {}).password);
+		const body = req.body || {};
+		const result = auth.createAdmin(body.pin, body.questions);
 
 		if (result.error) {
 			res.status(400).json(result);
@@ -3417,8 +3432,8 @@ function startAdminFace() {
 	});
 
 	app.post("/login", (req, res) => {
-		if (!auth.verify((req.body || {}).password)) {
-			res.status(401).json({ error: "That isn't the admin password." });
+		if (!auth.verify((req.body || {}).pin)) {
+			res.status(401).json({ error: "That isn't the PIN." });
 			return;
 		}
 
@@ -3589,10 +3604,10 @@ function startAdminFace() {
 					places.placeBox +
 					places.keysBox +
 					places.tryBox +
-					// Room kept for what's coming to this tab: an empty box
-					// under Saved keys and Try a city search, so the tab ends
-					// level like the others
-					`<div class="segment c4 row3" id="general-more" aria-hidden="true"></div>`,
+					// Security, under Saved keys and Try a city search: the
+					// admin PIN and its recovery questions, on a page of
+					// their own
+					settingsHome.tileHtml("/security", "security", "Security", "Your PIN and recovery questions", "c4 row3", 'data-tile="security"'),
 				appearance: pane.boxes,
 				resources: resourcesPane,
 				about: updates.aboutBox + updates.updatesBox + updates.notesBox
@@ -5205,6 +5220,10 @@ function startAdminFace() {
 	// The Network page, from the Network box on the Resources tab: the
 	// server's Wi-Fi on a normal day (see network-page.js)
 	networkPage.attach(app, { page });
+
+	// The Security page, from the Security box on the General tab: the
+	// admin PIN and its recovery questions (see security-page.js)
+	require("./security-page").attach(app, { page });
 
 	app.get("/updates/major", async (req, res) => {
 		const offer = await majorOffer.build();

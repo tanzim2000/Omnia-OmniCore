@@ -20,7 +20,7 @@
 // that reworks a step (version 2) shows it once more to everyone, filled
 // in with what's already set, to confirm or change. Nothing is ever wiped.
 // A step about something OmniCore can check for itself (the admin
-// password exists) is checked for real, rather than trusted to the record.
+// PIN exists) is checked for real, rather than trusted to the record.
 // Having an .ocap doesn't count as having done the appearance step: only
 // its record does.
 //
@@ -32,10 +32,14 @@
 // browser the one doing the setup (a token in a cookie, its fingerprint
 // in the datasheet, so it survives a restart for an update), and every
 // other screen shows "OmniCore is being set up on another device" with
-// Use this screen instead. Once the admin password exists, both ask for
-// it. If the browser doing the setup goes quiet for IDLE_MS (closed,
-// asleep, its battery gone), the setup is let go, so it can never lock
-// OmniCore for good; nothing is lost, the datasheet says where it was.
+// Use this screen instead. Once the admin PIN exists, both ask for it,
+// on the PIN dial. The browser that was doing the setup notices within a
+// few seconds (the wizard asks every few seconds whether it still is) and
+// shows "Another device took over setting up OmniCore", with the same
+// Use this screen instead. If the browser doing the setup goes quiet for
+// IDLE_MS (closed, asleep, its battery gone), the setup is let go, so it
+// can never lock OmniCore for good; nothing is lost, the datasheet says
+// where it was.
 
 const fs = require("fs");
 const path = require("path");
@@ -43,6 +47,7 @@ const crypto = require("crypto");
 
 const paths = require("./paths");
 const auth = require("./admin-auth");
+const pinRecovery = require("./pin-recovery");
 
 // The steps, in order. `version` goes up when a step is reworked enough
 // that everyone should see it again. `check`, for a step about something
@@ -54,9 +59,13 @@ const auth = require("./admin-auth");
 // Steps join this list as they're built. (The terms join it once they're
 // written, after Updates: adding a step is all it takes for every install
 // to be shown it once.)
+//
+// "admin-pin" took the place of 2.0.0's first "admin-password" step: the
+// PIN and the recovery questions, made together. An install that had a
+// password loses it (admin-auth.js), so it's asked for a PIN here too.
 const STEPS = [
 	{ id: "welcome", version: 1, frame: true },
-	{ id: "admin-password", version: 1, check: () => auth.isSetUp() },
+	{ id: "admin-pin", version: 1, check: () => auth.isSetUp() },
 	{ id: "wifi", version: 1 },
 	{ id: "location", version: 1 },
 	{ id: "updates", version: 1 },
@@ -179,6 +188,12 @@ function holderState(req) {
 	return "taken";
 }
 
+// Whether this browser was doing the setup until another one took it
+// over: it still has the cookie, but it isn't the holder's any more
+function wasTakenOver(req) {
+	return holderState(req) === "taken" && Boolean(readCookie(req, COOKIE));
+}
+
 // The browser doing the setup is still there: every request it makes,
 // and the wizard's own heartbeat, say so. Written at most every 30
 // seconds, not on every request.
@@ -193,11 +208,12 @@ function touch(req) {
 }
 
 // Makes this browser the one doing the setup (Okay, or Use this screen
-// instead). Once the admin password exists, only with it. Returns the
-// cookie to send, or { error }.
-function claim(password) {
-	if (auth.isSetUp() && !auth.verify(password)) {
-		return { error: "That isn't the admin password." };
+// instead). Once the admin PIN exists, only with it. Whoever was doing it
+// before is let go: their cookie no longer matches. Returns the cookie to
+// send, or { error }.
+function claim(pin) {
+	if (auth.isSetUp() && !auth.verify(pin)) {
+		return { error: "That isn't the PIN." };
 	}
 	const token = crypto.randomBytes(32).toString("hex");
 	const sheet = readDatasheet();
@@ -213,7 +229,8 @@ function claim(password) {
 
 // What every page needs even while the setup is going on: the Wi-Fi
 // takeover's own routes (whoever is in front of the screen has to be able
-// to get it online), the picture and the font a page draws with.
+// to get it online), the picture and the font a page draws with. (Forgot
+// PIN?'s requests are answered even before this: see gate.)
 const ALWAYS_OPEN = ["/omnicore-network/", "/backdrop/", "/ui-font.woff2"];
 
 const CLAIM_PATH = "/getting-started/claim";
@@ -229,13 +246,18 @@ const CLAIM_PATH = "/getting-started/claim";
 //     them)
 //   - every other page shows the screen before Getting Started
 //   - anything else from anyone else is refused (423, Locked)
+//
+// Forgot PIN?'s requests (pin-recovery.js) are answered here first, on
+// every port, whether or not Getting Started is on: the gate is the one
+// thing every port runs before its own routes.
 function gate(req, res, next) {
+	if (req.path.startsWith(pinRecovery.PATH)) return pinRecovery.handle(req, res, next);
 	if (process.env.OMNICORE_GETTING_STARTED === "off" || !needed()) return next();
 	if (ALWAYS_OPEN.some((open) => req.path.startsWith(open))) return next();
 
 	if (req.method === "POST" && req.path === CLAIM_PATH) {
-		readBody(req, (body) => {
-			const result = claim(body.password);
+		pinRecovery.readBody(req, (body) => {
+			const result = claim(body.pin);
 			if (result.error) {
 				res.status(403).json({ error: result.error });
 				return;
@@ -261,25 +283,7 @@ function gate(req, res, next) {
 		res.status(423).json({ error: "OmniCore is being set up. Try again once that's finished." });
 		return;
 	}
-	res.status(423).send(connectPage(state));
-}
-
-// A small JSON body, read by hand: the gate runs before a port's own
-// express.json()
-function readBody(req, done) {
-	let text = "";
-	req.setEncoding("utf8");
-	req.on("data", (piece) => {
-		text += piece;
-		if (text.length > 4096) req.destroy();
-	});
-	req.on("end", () => {
-		try {
-			done(JSON.parse(text || "{}") || {});
-		} catch (error) {
-			done({});
-		}
-	});
+	res.status(423).send(connectPage(state, { takenOver: wasTakenOver(req) }));
 }
 
 // --- The screens -------------------------------------------------------------------
@@ -290,9 +294,9 @@ function escapeHtml(text) {
 
 // A page in the central theme with the Default background, following
 // the device's own dark or light setting: there's no appearance profile
-// of the user's own yet
+// of the user's own yet. It carries the PIN dial's script.
 function plainPage(title, body, script) {
-	const { uiStyles, styleTag, PASSWORD_TOGGLE_SCRIPT } = require("./ui-theme");
+	const { uiStyles, styleTag, PIN_SCRIPT } = require("./ui-theme");
 	const { pageStart } = require("./page-motion");
 	const { ICON_LINK } = require("./icon");
 	const { portLinkScript } = require("./face-links");
@@ -309,20 +313,24 @@ function plainPage(title, body, script) {
 <body class="centred-page">
 ${pageStart({ plain: true })}
 	${body}
-	<script>${portLinkScript}${PASSWORD_TOGGLE_SCRIPT}${script || ""}</script>
+	<script>${portLinkScript}${PIN_SCRIPT}${script || ""}</script>
 </body>
 </html>`;
 }
 
 // The screen before Getting Started. "free": nobody is setting OmniCore
 // up, Okay starts it here. "taken": another device is, Use this screen
-// instead moves it here. Either asks for the admin password once there
-// is one.
-function connectPage(state) {
-	const { passwordField } = require("./ui-theme");
+// instead moves it here; `takenOver` when it's this browser that was
+// doing it until then. Once there's an admin PIN, the button brings up
+// the PIN dial, and the PIN's last digit is what moves the setup here.
+function connectPage(state, options) {
+	const { pinDial } = require("./ui-theme");
 	const asks = auth.isSetUp();
 	const taken = state === "taken";
-	const text = taken
+	const takenOver = taken && Boolean(options && options.takenOver);
+	const text = takenOver
+		? "Another device took over setting up OmniCore."
+		: taken
 		? "OmniCore is being set up on another device."
 		: "Please connect to your OmniCore with a browser or via OmniSync to get started.";
 	const button = taken ? "Use this screen instead" : "Okay";
@@ -330,15 +338,8 @@ function connectPage(state) {
 	const body = `
 	<div class="form-stack centred" id="connect">
 		<p class="lede">${text}</p>
-		${
-			asks
-				? `<div class="field">
-			<label for="password">Admin password</label>
-			${passwordField('<input type="password" id="password" autocomplete="current-password">')}
-		</div>`
-				: ""
-		}
 		<button type="button" class="glass big" id="go">${button}</button>
+		${asks ? `<div id="connect-pin" hidden>${pinDial("connect-dial")}</div>` : ""}
 		<p class="status" id="status" aria-live="polite"></p>
 	</div>`;
 
@@ -346,34 +347,44 @@ function connectPage(state) {
 	(function () {
 		const go = document.getElementById("go");
 		const status = document.getElementById("status");
-		const password = document.getElementById("password");
+		const pinBox = document.getElementById("connect-pin");
 
-		async function start() {
-			go.disabled = true;
-			status.textContent = "";
-			status.className = "status";
+		// Asks for the setup; the PIN once there is one. The words for
+		// why not, or nothing when it worked (and the wizard opens).
+		async function claim(pin) {
 			try {
 				const response = await fetch(${JSON.stringify(CLAIM_PATH)}, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ password: password ? password.value : "" })
+					body: JSON.stringify({ pin: pin || "" })
 				});
 				const answer = await response.json().catch(function () { return {}; });
-				if (!response.ok) throw new Error(answer.error || "That didn't work.");
+				if (!response.ok) return answer.error || "That didn't work.";
 				location.replace(faceUrl(3999) + "/getting-started");
+				return null;
 			} catch (error) {
-				status.textContent = error.message;
-				status.className = "status bad";
-				go.disabled = false;
+				return "Couldn't reach OmniCore.";
 			}
 		}
 
-		go.addEventListener("click", start);
-		if (password) {
-			password.addEventListener("keydown", function (event) {
-				if (event.key === "Enter") start();
-			});
-		}
+		go.addEventListener("click", async function () {
+			// With a PIN: the dial, in place of the button
+			if (pinBox) {
+				go.hidden = true;
+				pinBox.hidden = false;
+				const dial = OmniPin.mount(document.getElementById("connect-dial"), { forgot: true, onPin: claim });
+				dial.focus();
+				return;
+			}
+			go.disabled = true;
+			status.textContent = "";
+			const problem = await claim("");
+			if (problem) {
+				status.textContent = problem;
+				status.className = "status bad";
+				go.disabled = false;
+			}
+		});
 	})();`;
 
 	return plainPage("Getting Started", body, script);

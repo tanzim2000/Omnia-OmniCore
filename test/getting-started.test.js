@@ -1,13 +1,17 @@
 // test/getting-started.test.js
-// In short: Face:3999's wizards, and the admin password
+// In short: Face:3999's wizards, the admin PIN, and Getting Started
 //
 // Phase C of 2.0.0: the wizards live on Face:3999, each at its own
-// address, and OmniCore has an admin password rather than an account.
+// address, and OmniCore has an admin PIN rather than an account.
 //
 //   - 3999/create-dashboard is Create Dashboard (the face wizard); its old
 //     address still arrives there; 3999/ on its own says it's nothing
-//   - signing in is a password only; an install from before keeps its
-//     password, whatever username it had
+//   - Settings' sign-in is the PIN dial; there's no username
+//   - Getting Started: its datasheet, the one device doing it (and the
+//     one before being told it was taken over), its steps
+//
+// The PIN itself, its recovery questions and Forgot PIN? are tested in
+// test/admin-pin.test.js.
 
 const helpers = require("./helpers");
 
@@ -15,9 +19,8 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
-const crypto = require("crypto");
 
-const { resetState, waitForPort } = helpers;
+const { resetState, waitForPort, TEST_QUESTIONS } = helpers;
 const paths = require("../core/paths");
 const auth = require("../core/admin-auth");
 
@@ -73,44 +76,29 @@ test("3999: nothing in OmniCore sends anyone to the port on its own", () => {
 	}
 });
 
-// --- The admin password ------------------------------------------------------------
+// --- Settings' sign-in -----------------------------------------------------------------
 
-test("password: made once, with no username, and it signs in", async () => {
+test("sign-in: the PIN, made once with its questions, with no username", async () => {
 	const page = await get(3000, "/");
-	assert.ok(page.html.includes("Make the admin password"));
+	assert.ok(page.html.includes("Make the admin PIN"));
 	assert.ok(!page.html.includes('id="username"'), "no username");
+	assert.ok(!page.html.includes('<input type="password"'), "no password box");
 
-	assert.equal((await post(3000, "/setup", { password: "short" })).status, 400);
-	const made = await post(3000, "/setup", { password: "a-long-password-1" });
+	assert.equal((await post(3000, "/setup", { pin: "12345", questions: TEST_QUESTIONS })).status, 400, "4 digits");
+	assert.equal((await post(3000, "/setup", { pin: "1234" })).status, 400, "with its questions");
+	const made = await post(3000, "/setup", { pin: "1234", questions: TEST_QUESTIONS });
 	assert.equal(made.status, 200);
 	assert.match(made.cookie, /^omnicore_session=/);
+	assert.equal((await post(3000, "/setup", { pin: "9999", questions: TEST_QUESTIONS })).status, 400, "only once");
 
-	const saved = JSON.parse(fs.readFileSync(path.join(paths.dataDir(), "admin.json"), "utf-8"));
-	assert.deepEqual(Object.keys(saved).sort(), ["hash", "salt"], "a password's hash, nothing else");
-	assert.equal((await post(3000, "/setup", { password: "another-password-2" })).status, 400, "only once");
-
-	assert.equal((await post(3000, "/login", { password: "wrong-password" })).status, 401);
-	assert.equal((await post(3000, "/login", { password: "a-long-password-1" })).status, 200);
+	assert.equal((await post(3000, "/login", { pin: "4321" })).status, 401);
+	assert.equal((await post(3000, "/login", { password: "1234" })).status, 401, "a password is nothing now");
+	assert.equal((await post(3000, "/login", { pin: "1234" })).status, 200);
 
 	const signIn = await get(3000, "/");
-	assert.ok(signIn.html.includes('autocomplete="current-password"'));
+	assert.ok(signIn.html.includes('<div class="pin-dial" id="sign-in-dial"></div>'));
+	assert.ok(signIn.html.includes("window.OmniPin"), "the dial's script");
 	assert.ok(!signIn.html.includes('id="username"'));
-});
-
-test("password: an install from before keeps its password, whatever its username", async () => {
-	// admin.json as an older OmniCore wrote it
-	const salt = crypto.randomBytes(16).toString("hex");
-	fs.writeFileSync(
-		path.join(paths.dataDir(), "admin.json"),
-		JSON.stringify({ username: "tanzim", salt, hash: crypto.scryptSync("old-password-123", salt, 64).toString("hex") })
-	);
-
-	assert.equal(auth.verify("old-password-123"), true);
-	assert.equal(auth.verify("tanzim"), false);
-	assert.equal((await post(3000, "/login", { password: "old-password-123" })).status, 200);
-	// An older sign-in page still sending a username is fine too
-	assert.equal((await post(3000, "/login", { username: "anything", password: "old-password-123" })).status, 200);
-	assert.equal(auth.verifyPassword("old-password-123"), true);
 });
 
 // --- The datasheet ---------------------------------------------------------------
@@ -132,19 +120,20 @@ test("datasheet: every step to do on a fresh install, Welcome first and Done las
 	fs.rmSync(sheetFile(), { force: true });
 
 	assert.equal(gettingStarted.needed(), true);
-	assert.deepEqual(gettingStarted.plan(), ["welcome", "admin-password", "wifi", "location", "updates", "look", "modules", "first-dashboard", "done"]);
+	assert.deepEqual(gettingStarted.plan(), ["welcome", "admin-pin", "wifi", "location", "updates", "look", "modules", "first-dashboard", "done"]);
 });
 
 test("datasheet: a step is done by its record at its version, or by checking for itself", () => {
 	writeSheet({ steps: { welcome: { version: 1 }, wifi: { version: 1 }, location: { version: 0 } } });
 	// Welcome seen (the wizard carrying on), Wi-Fi done, Location's record an older version's
-	assert.deepEqual(gettingStarted.plan(), ["admin-password", "location", "updates", "look", "modules", "first-dashboard", "done"]);
+	assert.deepEqual(gettingStarted.plan(), ["admin-pin", "location", "updates", "look", "modules", "first-dashboard", "done"]);
 
-	// The admin password is checked for real, whatever the record says
-	writeSheet({ steps: { "admin-password": { version: 1 } } });
-	assert.ok(gettingStarted.plan().includes("admin-password"));
-	auth.createAdmin("a-long-password-1");
-	assert.ok(!gettingStarted.plan().includes("admin-password"));
+	// The admin PIN is checked for real, whatever the record says (and the
+	// old password step's record means nothing)
+	writeSheet({ steps: { "admin-pin": { version: 1 }, "admin-password": { version: 1 } } });
+	assert.ok(gettingStarted.plan().includes("admin-pin"));
+	auth.createAdmin("1234", TEST_QUESTIONS);
+	assert.ok(!gettingStarted.plan().includes("admin-pin"));
 
 	// Only the step that can be skipped can be
 	assert.throws(() => gettingStarted.record("wifi", { skipped: true }), /can't be skipped/);
@@ -178,12 +167,16 @@ async function page(port, address, cookie) {
 	return { status: response.status, html: await response.text() };
 }
 
-async function claim(port, password, cookie) {
+async function claim(port, pin, cookie) {
 	return fetch(`http://127.0.0.1:${port}/getting-started/claim`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json", cookie: cookie || "" },
-		body: JSON.stringify({ password })
+		body: JSON.stringify({ pin })
 	});
+}
+
+async function alive(cookie) {
+	return fetch("http://127.0.0.1:3999/getting-started/alive", { method: "POST", headers: { cookie: cookie || "" } });
 }
 
 let holder = "";
@@ -198,7 +191,7 @@ test("gate: on a fresh install, every page asks to connect, and nothing else get
 		assert.equal(status, 423, `port ${port}`);
 		assert.ok(html.includes("Please connect to your OmniCore with a browser or via OmniSync to get started."));
 		assert.ok(html.includes(">Okay</button>"));
-		assert.ok(!html.includes('id="password"'), "no password to ask for yet");
+		assert.ok(!html.includes('class="pin-dial"'), "no PIN to ask for yet");
 		assert.ok(html.includes("prefers-color-scheme: light"), "following the device's own setting");
 	}
 
@@ -220,7 +213,11 @@ test("gate: Okay makes this browser the one, and other screens are told", async 
 	const wizard = await page(3999, "/getting-started", holder);
 	assert.equal(wizard.status, 200);
 	assert.ok(wizard.html.includes('<body class="getting-started">'));
-	assert.ok(wizard.html.includes('data-step="welcome"') && wizard.html.includes('data-step="admin-password"'));
+	assert.ok(wizard.html.includes('data-step="welcome"') && wizard.html.includes('data-step="admin-pin"'));
+	assert.ok(wizard.html.includes('<div class="pin-dial" id="gs-pin"></div>'), "the PIN on the dial");
+	assert.ok(wizard.html.includes('id="gs-questions"'), "then the recovery questions");
+	assert.match(wizard.html, /rows: 2,\s*labels: \["PIN", "Again"\]/, "two rows of lights: the PIN, then the same again");
+	assert.equal((await alive(holder)).status, 200, "the wizard's check: still the one");
 	assert.ok(!wizard.html.includes("<div class=\"omni-backdrop\""), "nothing behind it");
 
 	// Anyone else
@@ -231,25 +228,46 @@ test("gate: Okay makes this browser the one, and other screens are told", async 
 	assert.equal(wizardForOther.status, 423);
 });
 
-test("gate: once the password exists, taking over asks for it", async () => {
-	const made = await fetch("http://127.0.0.1:3999/getting-started/password", {
+test("gate: once the PIN exists, taking over asks for it, and the first device is told", async () => {
+	const made = await fetch("http://127.0.0.1:3999/getting-started/pin", {
 		method: "POST",
 		headers: { "Content-Type": "application/json", cookie: holder },
-		body: JSON.stringify({ password: "a-long-password-1" })
+		body: JSON.stringify({ pin: "1234", questions: TEST_QUESTIONS })
 	});
 	assert.equal(made.status, 200);
 	assert.match(made.headers.get("set-cookie"), /omnicore_session=/, "and the device making it is signed in");
 
 	const other = await page(4000, "/");
-	assert.ok(other.html.includes('id="password"'));
-	assert.equal((await claim(4000, "wrong-password")).status, 403);
+	assert.ok(other.html.includes('<div class="pin-dial" id="connect-dial"></div>'), "the PIN dial");
+	assert.match(other.html, /forgot: true/, "with Forgot PIN?");
+	assert.equal((await claim(4000, "4321")).status, 403);
 
-	const taken = await claim(4000, "a-long-password-1");
+	const taken = await claim(4000, "1234");
 	assert.equal(taken.status, 200);
 	const before = holder;
 	holder = cookieOf(taken);
-	assert.equal((await page(3999, "/getting-started", before)).status, 423, "the first device has to ask again");
+
+	// The first device's wizard asks every few seconds whether it still
+	// is the one: now it isn't, and it comes back as the screen saying so
+	const { ALIVE_MS } = require("../core/getting-started-page");
+	assert.ok(ALIVE_MS <= 5000, "within a few seconds");
+	assert.equal((await alive(before)).status, 423);
+	const told = await page(3999, "/getting-started", before);
+	assert.equal(told.status, 423);
+	assert.ok(told.html.includes("Another device took over setting up OmniCore."));
+	assert.ok(told.html.includes(">Use this screen instead</button>"));
+	// Somebody who never was doing it is told the usual
+	assert.ok((await page(4000, "/")).html.includes("OmniCore is being set up on another device."));
+
 	assert.equal((await page(3999, "/getting-started", holder)).status, 200);
+	assert.equal((await alive(holder)).status, 200);
+
+	// And back again: the first device takes it over in turn
+	const back = await claim(4000, "1234", before);
+	const second = holder;
+	holder = cookieOf(back);
+	assert.equal((await alive(second)).status, 423, "the second is told now");
+	assert.equal((await alive(holder)).status, 200);
 });
 
 test("gate: a device that goes quiet lets go", () => {
@@ -376,7 +394,7 @@ test("pieces: from the Look step on, the page is in the profile's own look", () 
 	assert.equal(ownLook(["look", "modules", "done"]), true);
 	assert.equal(ownLook(["first-dashboard", "done"]), true);
 	assert.equal(ownLook(["updates", "look", "done"]), false, "the device's own until then");
-	assert.equal(ownLook(["welcome", "admin-password", "done"]), false);
+	assert.equal(ownLook(["welcome", "admin-pin", "done"]), false);
 });
 
 test("pieces: the Wi-Fi step's words", () => {

@@ -10,7 +10,7 @@
 //   Known networks    the networks the server already has a password
 //                     for, each with Edit (password and security, "Join by
 //                     itself", Forget) and, when OmniCore has its password,
-//                     Show password (after the admin password: the password
+//                     Show password (after the admin PIN: the password
 //                     and a QR code any phone camera reads)
 //   Networks around   a fresh look around, to join another network, the
 //                     same safe way Manual Setup does it (network-setup.js):
@@ -52,8 +52,9 @@
 // networks prints only their names (wpa_supplicant's settings file is read
 // for its ssid lines and nothing else; a test checks), and NetworkManager
 // is asked for names only. The one password this page can show is one
-// OmniCore saved itself, after the admin password is typed again, and
-// five wrong tries in a quarter of an hour stop it for a while.
+// OmniCore saved itself, after the admin PIN is typed again, on the PIN
+// dial. (There's no limit on wrong PINs for now, here or anywhere: see
+// BACKLOG.md.)
 
 const path = require("path");
 
@@ -77,11 +78,6 @@ const FORGET_PATH = "/network/forget";
 const EDIT_PATH = "/network/edit";
 const PASSWORD_SHOW_PATH = "/network/show-password";
 const CHECK_PATH = "/network/check";
-
-// Show: how many wrong admin passwords in how long before it stops
-// answering for a while
-const SHOW_TRIES = 5;
-const SHOW_WINDOW_MS = 15 * 60 * 1000;
 
 // How long the last join's outcome is kept for a page that missed it
 const LAST_STEP_KEPT_MS = 10 * 60 * 1000;
@@ -513,27 +509,13 @@ function remember(step) {
 	lastStep = { ...step, at: Date.now() };
 }
 
-// Wrong admin passwords typed for Show, by when. Only the last quarter of
-// an hour counts.
-let wrongShows = [];
-
-function showsLeft(now) {
-	wrongShows = wrongShows.filter((at) => now - at < SHOW_WINDOW_MS);
-	return SHOW_TRIES - wrongShows.length;
-}
-
-// A saved password, opened for the page, after the admin password. Returns
+// A saved password, opened for the page, after the admin PIN. Returns
 // { status, body }. `deps` is for the tests.
 function showPassword(body, deps = {}) {
-	const now = (deps.now || Date.now)();
 	const passwords = deps.passwords || networkPasswords;
-	const check = deps.verify || auth.verifyPassword;
-	if (showsLeft(now) <= 0) {
-		return { status: 429, body: { error: "Too many wrong passwords. Try again in a few minutes." } };
-	}
-	if (!check(body && body.adminPassword)) {
-		wrongShows.push(now);
-		return { status: 401, body: { error: "That isn't the admin password." } };
+	const check = deps.verify || auth.verify;
+	if (!check(body && body.pin)) {
+		return { status: 401, body: { error: "That isn't the PIN." } };
 	}
 	const saved = passwords.reveal(body && body.ssid);
 	if (!saved) return { status: 404, body: { error: "There's no saved password for that network that OmniCore can open." } };
@@ -543,11 +525,6 @@ function showPassword(body, deps = {}) {
 		status: 200,
 		body: { ssid: saved.ssid, auth: saved.auth, password: saved.password, svg: qr.toSvg(networkPasswords.qrValue(saved)) }
 	};
-}
-
-// For the tests: the wrong tries forgotten
-function resetShows() {
-	wrongShows = [];
 }
 
 // ---------------------------------------------------------------------
@@ -717,7 +694,7 @@ function attach(app, { page }) {
 		});
 	});
 
-	// One password, as text, after the admin password
+	// One password, as text, after the admin PIN
 	app.post(PASSWORD_SHOW_PATH, (req, res) => {
 		res.setHeader("Cache-Control", "no-store");
 		const answer = module.exports.showPassword(req.body);
@@ -992,17 +969,27 @@ const PAGE_SCRIPT = `
 		return element;
 	}
 
-	// Show password: after the admin password, the password and a QR code
-	// any phone camera can read to join
+	// Show password: after the admin PIN, on the PIN dial in a pop-up, the
+	// password and a QR code any phone camera can read to join
 	async function showPassword(network) {
-		var adminPassword = await askDialog({
+		var reply = null;
+		var shown = await OmniPin.ask({
 			title: "Show the password for " + network.ssid + "?",
-			text: "Type the admin password first.",
-			secret: true,
-			confirm: "Show"
+			text: "Type the admin PIN first.",
+			onPin: async function (pin) {
+				try {
+					reply = await postJson(${JSON.stringify(PASSWORD_SHOW_PATH)}, { ssid: network.ssid, pin: pin });
+				} catch (error) {
+					return "Couldn't reach OmniCore.";
+				}
+				// A wrong PIN turns the lights red; anything else closes the
+				// pop-up and is said on the page
+				if (!reply.ok && reply.status === 401) return reply.answer.error || "That isn't the PIN.";
+				return null;
+			}
 		});
-		if (!adminPassword) return;
-		postJson(${JSON.stringify(PASSWORD_SHOW_PATH)}, { ssid: network.ssid, adminPassword: adminPassword })
+		if (!shown || !reply) return;
+		Promise.resolve(reply)
 			.then(function (reply) {
 				if (!reply.ok) {
 					say(knownStatus, reply.answer.error || "Couldn't show it.", "bad");
@@ -1678,9 +1665,7 @@ module.exports = {
 	edit,
 	addNetworkButtonHtml,
 	ADD_NETWORK_SCRIPT,
-	SHOW_TRIES,
 	showPassword,
-	resetShows,
 	KNOWN_WPA,
 	KNOWN_NM,
 	FORGET_WPA,

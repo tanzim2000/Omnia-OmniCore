@@ -287,7 +287,7 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 		return text.slice(start, next === -1 ? text.indexOf('id="font-modal"') : next);
 	};
 	for (const [id, boxes] of [
-		["general", ["Location Service", "Place search", "Saved keys", "Try a city search", 'id="general-more"']],
+		["general", ["Location Service", "Place search", "Saved keys", "Try a city search", "Security"]],
 		["appearance", ["Frosted glass", "Background", 'id="appearance-actions"', "<h2>Typography</h2>"]],
 		["resources", ["Network", "Manage Faces", "Marketplace", "Installed Resources"]],
 		["about", ["OmniCore 2.0.", "Address", "Updates", "Release notes"]]
@@ -326,11 +326,11 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 	}
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento > \.lends-room \{ width: calc\(100% - min\(15%, 5em\)\); \}/);
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento > \.borrows-room \{ margin-left: calc\(-1 \* min\(15%, 5em\)\); \}/);
-	// General: Place search three rows tall, and an empty box kept for
-	// what's coming under Saved keys and the search box, so the tab ends
-	// level like the others
+	// General: Place search three rows tall, and Security under Saved keys
+	// and the search box, a box that opens the Security page, so the tab
+	// ends level like the others
 	assert.match(pane("general"), /class="segment c2 r3" id="place-search"/);
-	assert.match(pane("general"), /<div class="segment c4 row3" id="general-more" aria-hidden="true"><\/div>/);
+	assert.match(pane("general"), /<a class="segment clickable home-tile c4 row3" href="\/security" data-tile="security">/);
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento:has\(> \.row3\) \{ grid-template-rows: var\(--rows, minmax\(0, auto\) minmax\(0, auto\) minmax\(0, 1fr\)\); \}/);
 	// Every tab ends level: the second row's boxes reach the bottom
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento \.row2 \{ grid-row: 2; align-self: stretch; \}/);
