@@ -6,14 +6,17 @@
 // the sign-in, and asks for the PIN again.
 //
 //   - everything in the data, modules and themes folders goes, the
-//     folders themselves stay (in Docker they're volumes)
+//     folders themselves stay (in Docker they're volumes); only the
+//     reset's own note is left, to say it happened
+//   - all or nothing: a folder OmniCore couldn't empty stops the reset
+//     before anything changes, and the page says which
 //   - the Wi-Fi: Keep leaves the network the server is on, with its saved
 //     password, and forgets every other one; Forget forgets them all, the
 //     one it's on last; without Wi-Fi management, nothing is touched
 //   - the PIN is asked for, then erasing is answered at once and OmniCore
 //     stops (here, a stand-in)
-//   - screens showing a dashboard wait for OmniCore to come back, then
-//     open the welcome address
+//   - every page, of every kind of face, is torn down and waits for
+//     OmniCore to come back as new, then opens the welcome address
 
 const helpers = require("./helpers");
 
@@ -27,6 +30,12 @@ const { resetState, waitForPort, signIn, TEST_PIN, TEST_QUESTIONS } = helpers;
 const paths = require("../core/paths");
 const auth = require("../core/admin-auth");
 const factoryReset = require("../core/factory-reset");
+const resetNote = require("../core/reset-note");
+
+// Only the reset's note left in the data folder
+function onlyTheNote() {
+	assert.deepEqual(fs.readdirSync(paths.dataDir()), ["reset-note.json"]);
+}
 
 // A stand-in for the Network page's Wi-Fi: the server on `current`,
 // knowing `known`. Records what it was asked to forget, in order.
@@ -76,12 +85,17 @@ test("erase: everything in the data, modules and themes folders, the folders the
 	let stopped = 0;
 	await factoryReset.erase({ keepWifi: true }, { ...wifi, passwords: fakePasswords(), exit: () => stopped++ });
 
-	for (const folder of [paths.dataDir(), paths.modulesDir(), paths.themesDir()]) {
+	for (const folder of [paths.modulesDir(), paths.themesDir()]) {
 		assert.ok(fs.existsSync(folder), `${folder} itself stays`);
 		assert.deepEqual(fs.readdirSync(folder), [], `${folder} is empty`);
 	}
+	onlyTheNote();
 	assert.equal(auth.isSetUp(), false, "no PIN: Getting Started asks for one");
 	assert.equal(stopped, 1, "then OmniCore stops, to start again as new");
+	const note = resetNote.read();
+	assert.equal(note.wifi, "kept");
+	assert.equal(note.wifiLeft, 0);
+	assert.ok(Date.now() - note.at < 10000);
 });
 
 test("erase: Keep leaves the network it's on, with its password, and forgets every other one", async () => {
@@ -102,6 +116,7 @@ test("erase: Forget forgets every network, the one it's on last", async () => {
 
 	assert.deepEqual(wifi.forgotten, ["Cottage", "Office", "Home (even current)"]);
 	assert.deepEqual(passwords.saved, [], "no password kept");
+	assert.equal(resetNote.read().wifi, "forgot");
 });
 
 test("erase: on a cable, every Wi-Fi network is forgotten; without Wi-Fi management, none is touched", async () => {
@@ -114,7 +129,8 @@ test("erase: on a cable, every Wi-Fi network is forgotten; without Wi-Fi managem
 	const none = fakeNetwork({ canChange: false });
 	await factoryReset.erase({ keepWifi: false }, { ...none, passwords: fakePasswords(), exit: () => {} });
 	assert.deepEqual(none.forgotten, []);
-	assert.deepEqual(fs.readdirSync(paths.dataDir()), [], "everything else still erased");
+	onlyTheNote();
+	assert.equal(resetNote.read().wifi, "untouched");
 });
 
 test("erase: a network that can't be forgotten doesn't stop the reset", async () => {
@@ -126,7 +142,39 @@ test("erase: a network that can't be forgotten doesn't stop the reset", async ()
 	let stopped = false;
 	await factoryReset.erase({ keepWifi: true }, { ...wifi, passwords: fakePasswords(), exit: () => (stopped = true) });
 	assert.equal(stopped, true);
-	assert.deepEqual(fs.readdirSync(paths.dataDir()), []);
+	onlyTheNote();
+	assert.equal(resetNote.read().wifiLeft, 2, "counted, for the setup screen to say");
+});
+
+test("erase: something written while it's erasing is swept up before OmniCore stops", async () => {
+	fillFolders();
+	let lastSweep = null;
+	await factoryReset.erase({ keepWifi: true }, { ...fakeNetwork(), passwords: fakePasswords(), exit: (finalSweep) => (lastSweep = finalSweep) });
+	// Something running writes after the erase
+	fs.writeFileSync(path.join(paths.dataDir(), "settings.json"), "{}");
+	fs.mkdirSync(path.join(paths.modulesDir(), "late"), { recursive: true });
+	lastSweep();
+	onlyTheNote();
+	assert.deepEqual(fs.readdirSync(paths.modulesDir()), []);
+});
+
+test("all or nothing: a folder OmniCore can't change is found before anything is erased", () => {
+	fillFolders();
+	assert.deepEqual(factoryReset.whatCantBeErased(), [], "nothing in the way");
+
+	// A folder it isn't allowed to change (made so here by standing in for
+	// the system's answer: the tests may run as root, who's allowed anything)
+	const locked = path.join(paths.modulesDir(), "weather");
+	const realAccess = fs.accessSync;
+	fs.accessSync = (folder, mode) => {
+		if (folder === locked) throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+		return realAccess(folder, mode);
+	};
+	try {
+		assert.deepEqual(factoryReset.whatCantBeErased(), [`${path.basename(paths.modulesDir())}/weather`]);
+	} finally {
+		fs.accessSync = realAccess;
+	}
 });
 
 test("the Wi-Fi question: what it can offer", async () => {
@@ -146,9 +194,11 @@ test("the routes: the PIN first, then erasing is answered at once", async () => 
 	const app = express();
 	app.use(express.json());
 	const wifi = fakeNetwork();
+	let stuck = ["modules/weather"];
 	factoryReset.attach(app, { page: (title, body, script) => `<title>${title}</title>${body}<script>${script}</script>` }, {
 		...wifi,
 		passwords: fakePasswords(),
+		whatCantBeErased: () => stuck,
 		exit: () => stops++
 	});
 	await new Promise((resolve) => app.listen(PORT, resolve));
@@ -169,18 +219,26 @@ test("the routes: the PIN first, then erasing is answered at once", async () => 
 	assert.equal((await post(factoryReset.PAGE_PATH, { pin: "0000", wifi: "keep" })).status, 401);
 	assert.equal(fs.existsSync(path.join(paths.dataDir(), "settings.json")), true, "a wrong PIN erases nothing");
 
+	// Something it couldn't erase: nothing is, and the page is told what
+	const refused = await post(factoryReset.PAGE_PATH, { pin: TEST_PIN, wifi: "forget" });
+	assert.equal(refused.status, 409);
+	assert.match(refused.body.error, /^Nothing was erased: OmniCore can't change this folder, so it couldn't erase everything: modules\/weather\./);
+	assert.equal(fs.existsSync(path.join(paths.dataDir(), "settings.json")), true);
+	assert.deepEqual(wifi.forgotten, [], "the Wi-Fi untouched too");
+	stuck = [];
+
 	const erased = await post(factoryReset.PAGE_PATH, { pin: TEST_PIN, wifi: "forget" });
 	assert.equal(erased.status, 202);
 	assert.equal((await post(factoryReset.PAGE_PATH, { pin: TEST_PIN, wifi: "forget" })).status, 409, "once");
 	for (let i = 0; i < 50 && !stops; i++) await new Promise((resolve) => setTimeout(resolve, 20));
 	assert.equal(stops, 1);
 	assert.deepEqual(wifi.forgotten, ["Cottage", "Office", "Home (even current)"]);
-	assert.deepEqual(fs.readdirSync(paths.dataDir()), []);
+	onlyTheNote();
 });
 
 // --- The page and the System tab ---------------------------------------------------------
 
-test("the page: the PIN, then what's erased, the Wi-Fi, and no copy kept", () => {
+test("the page: the PIN, then what's erased beside the Wi-Fi and the buttons", () => {
 	const body = factoryReset.PAGE_BODY;
 	assert.ok(body.includes('<div class="pin-dial" id="reset-dial"></div>'));
 	for (const thing of ["Your PIN and recovery questions", "Every dashboard", "modules and themes", "appearance profiles", "saved keys", "Saved Wi&#8209;Fi passwords"]) {
@@ -190,6 +248,15 @@ test("the page: the PIN, then what's erased, the Wi-Fi, and no copy kept", () =>
 	assert.match(body, /Nothing is kept, and there's no undo\./);
 	assert.ok(body.includes('class="glass glass-danger" id="reset-go">Erase OmniCore</button>'));
 	assert.ok(!/—/.test(body + factoryReset.PAGE_SCRIPT), "no em dashes");
+
+	// Narrow for the PIN; then what's erased beside the rest, side by side
+	// on a landscape screen (.bento-row.two), one under the other upright
+	assert.ok(body.includes('<div class="bento narrow" id="reset-bento">'));
+	assert.ok(body.includes('<div class="bento-row two top" id="reset-choose" hidden>'));
+	const choose = body.slice(body.indexOf('id="reset-choose"'));
+	assert.ok(choose.indexOf('id="reset-what"') < choose.indexOf('id="reset-confirm"'));
+	assert.ok(choose.indexOf('id="reset-confirm"') < choose.indexOf('id="reset-go"'));
+	assert.match(factoryReset.PAGE_SCRIPT, /getElementById\("reset-bento"\)\.classList\.remove\("narrow"\)/);
 	new Function(factoryReset.PAGE_SCRIPT);
 });
 
@@ -217,8 +284,52 @@ test("System tab: the Factory reset box opens its page, behind the sign-in", asy
 	assert.equal(old.headers.get("location"), "/#system");
 });
 
-test("screens: told about a reset, they wait for OmniCore, then open the welcome address", () => {
+test("every page: torn down by a reset, then the setup once OmniCore is back as new", () => {
+	const networkStatus = require("../core/network-status");
+	const script = networkStatus.CLIENT_SCRIPT;
+	assert.ok(script.includes('source.addEventListener("omnicore-reset"'));
+	assert.ok(script.includes("document.body.replaceChildren();"), "everything on the page goes");
+	assert.ok(script.includes("clearTimeout(id); clearInterval(id);"), "its timers too");
+	assert.ok(script.includes('screen.className = "omni-net-takeover omni-reset on";'));
+	assert.ok(script.includes("<h1>OmniCore is being reset</h1>"));
+	assert.ok(script.includes('fetch(welcome + "/omnicore-boot"'), "asks for the boot id");
+	assert.ok(script.includes("answer.boot !== before"), "a new one means back as new");
+	assert.ok(script.includes('location.replace(welcome + "/")'));
+	assert.equal(typeof networkStatus.broadcastReset, "function");
+
+	// Dashboards' own stream just closes, so it doesn't reload a face
+	// that's gone
 	const { CLIENT_SCRIPT } = require("../core/face-events");
-	assert.ok(CLIENT_SCRIPT.includes('events.addEventListener("omnicore-reset"'));
-	assert.ok(CLIENT_SCRIPT.includes('fetch(welcome, { mode: "no-cors", cache: "no-store" })'));
+	assert.match(CLIENT_SCRIPT, /events\.addEventListener\("omnicore-reset", function \(\) \{\s*events\.close\(\);\s*\}\);/);
+
+	// The page that tears itself down keeps one style: the overlay's
+	assert.ok(require("../core/ui-theme").STATUS_CSS.includes(".omni-net-takeover.omni-reset { background: #000; }"));
+});
+
+test("the boot id: on every port, readable from any page, new each time OmniCore starts", async () => {
+	for (const port of [3000]) {
+		const response = await fetch(`http://127.0.0.1:${port}/omnicore-boot`);
+		assert.equal(response.headers.get("access-control-allow-origin"), "*");
+		assert.deepEqual(await response.json(), { boot: resetNote.BOOT_ID });
+	}
+	assert.match(resetNote.BOOT_ID, /^[0-9a-f]{16}$/);
+});
+
+test("the setup screen after a reset: says it was reset, until somebody starts the setup", async () => {
+	const gettingStarted = require("../core/getting-started");
+	resetNote.write({ at: Date.now(), wifi: "forgot", wifiLeft: 1 });
+	const html = gettingStarted.connectPage("free");
+	assert.ok(html.includes("<h1>OmniCore was reset</h1>"));
+	assert.ok(html.includes("Everything on it was erased. It forgot every Wi\u2011Fi network."));
+	assert.ok(html.includes("One Wi\u2011Fi network couldn't be forgotten: forget it on the Network page."));
+
+	resetNote.write({ at: Date.now(), wifi: "kept", wifiLeft: 0 });
+	assert.ok(gettingStarted.connectPage("free").includes("It stayed on the Wi\u2011Fi network it was on."));
+
+	// Okay: somebody is setting it up, and the note goes
+	resetState();
+	resetNote.write({ at: Date.now(), wifi: "kept", wifiLeft: 0 });
+	gettingStarted.claim("");
+	assert.equal(resetNote.read(), null);
+	assert.ok(!gettingStarted.connectPage("free").includes("OmniCore was reset"));
 });

@@ -23,6 +23,13 @@
 //   from the admin face's port so that a theme's page can't read what's
 //   typed into it.
 //
+//   A factory reset (factory-reset.js) uses the same stream to reach every
+//   page too: "omnicore-reset" tears the page down (everything on it, its
+//   timers, its styles) and shows "OmniCore is being reset" in its place.
+//   When OmniCore is back as new (its boot id, /omnicore-boot, has
+//   changed), the screen opens the welcome address, which is the screen
+//   before Getting Started.
+//
 // HOW IT GETS THERE
 //
 // Every face's server, whatever kind of face, gets one small stream,
@@ -57,7 +64,8 @@ const EVENTS_PATH = "/omnicore-network/events";
 // path; written out here too, as requiring that file here would go round
 // in a circle)
 const SETUP_PATH = "/omnicore-network/setup";
-const { ADMIN_PORT } = require("./face-links");
+const { ADMIN_PORT, WELCOME_PORT } = require("./face-links");
+const resetNote = require("./reset-note");
 
 // How long the drawer stays out when the Wi-Fi comes back
 const RECONNECT_SHOWN_MS = 10000;
@@ -173,6 +181,15 @@ function state() {
 // has the network's name.
 function broadcastSetup(step) {
 	broadcast("setup", step || {}, "admin");
+}
+
+// A factory reset is under way (factory-reset.js): every page, every kind
+// of face, tears itself down and waits for OmniCore to come back as new
+// `forgetsWifi`: every Wi-Fi network is being forgotten too, so a screen
+// on the Wi-Fi may never hear from this server again (it's set up again
+// from its own screen)
+function broadcastReset(forgetsWifi) {
+	broadcast("omnicore-reset", { boot: resetNote.BOOT_ID, forgetsWifi: Boolean(forgetsWifi) });
 }
 
 // What the setup page should show now (network-hotspot.js): "omnisync",
@@ -426,6 +443,83 @@ const CLIENT_SCRIPT = `
 		showConnected(Number(data.bars) || 0, Number(data.ms) || 10000);
 	});
 
+	// --- A factory reset ------------------------------------------------------
+	// Everything on the page goes: its timers, what's in it, its styles
+	// (only the overlay's own stay), so nothing of the OmniCore being
+	// erased is left on the screen. Then it waits for OmniCore to answer
+	// with a new boot id, and opens the welcome address: the screen before
+	// Getting Started.
+	source.addEventListener("omnicore-reset", function (event) {
+		var told = read(event);
+		var before = told.boot;
+		source.close();
+		window.__omniReset = true;
+
+		// Every timer the page set, whoever set it
+		var last = setTimeout(function () {}, 0);
+		for (var id = 0; id <= last; id++) { clearTimeout(id); clearInterval(id); }
+
+		// The overlay's own look, kept; every other style goes. Found by a
+		// rule only the overlay's bundle has (a page's own stylesheet can
+		// mention the overlay in a comment, which isn't the look itself).
+		var ours = null;
+		document.querySelectorAll("style").forEach(function (style) {
+			if (style.textContent.indexOf(".omni-net-takeover.omni-reset {") > -1) ours = style;
+		});
+		document.querySelectorAll("style, link[rel~=stylesheet]").forEach(function (style) {
+			if (style !== ours) style.remove();
+		});
+		document.body.replaceChildren();
+		document.body.removeAttribute("class");
+		if (ours) document.head.appendChild(ours);
+
+		var screen = document.createElement("div");
+		screen.className = "omni-net-takeover omni-reset on";
+		screen.setAttribute("role", "alertdialog");
+		screen.setAttribute("aria-live", "assertive");
+		screen.innerHTML = '<div class="omni-net-takeover-card">' +
+			'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg>' +
+			"<h1>OmniCore is being reset</h1>" +
+			"<p>" + (told.forgetsWifi
+				? "Everything on it is being erased, and it forgets its Wi\\u2011Fi. Set it up again from the server's own screen."
+				: "Everything on it is being erased. This screen opens the setup once OmniCore is back.") + "</p>" +
+			"</div>";
+		document.body.appendChild(screen);
+		document.title = "OmniCore is being reset";
+
+		var welcome = faceUrlForReset(${WELCOME_PORT});
+		var started = Date.now();
+		function look() {
+			fetch(welcome + ${JSON.stringify(resetNote.BOOT_PATH)}, { cache: "no-store" })
+				.then(function (response) { return response.json(); })
+				.then(function (answer) {
+					if (answer && answer.boot && answer.boot !== before) {
+						location.replace(welcome + "/");
+						return;
+					}
+					again();
+				})
+				.catch(again);
+		}
+		function again() {
+			if (Date.now() - started > 90000) {
+				var words = screen.querySelector("p");
+				if (words) words.textContent = "OmniCore hasn't come back yet. If it was started by hand, start it again.";
+			}
+			setTimeout(look, 2000);
+		}
+		setTimeout(look, 3000);
+	});
+
+	// The welcome face's address, from any page (a theme's page may not
+	// carry faceUrl)
+	function faceUrlForReset(port) {
+		var host = location.hostname;
+		var codespace = host.match(/^(.*)-\\d+(\\.app\\.github\\.dev)$/);
+		if (codespace) return location.protocol + "//" + codespace[1] + "-" + port + codespace[2];
+		return location.protocol + "//" + host + ":" + port;
+	}
+
 	source.addEventListener("speed", function (event) {
 		if (showing !== "connected") return;
 		var data = read(event);
@@ -464,6 +558,7 @@ module.exports = {
 	state,
 	broadcastSetup,
 	broadcastMode,
+	broadcastReset,
 	onState,
 	CLIENT_HTML,
 	CLIENT_CSS,

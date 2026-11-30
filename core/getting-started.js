@@ -48,6 +48,7 @@ const crypto = require("crypto");
 const paths = require("./paths");
 const auth = require("./admin-auth");
 const pinRecovery = require("./pin-recovery");
+const resetNote = require("./reset-note");
 
 // The steps, in order. `version` goes up when a step is reworked enough
 // that everyone should see it again. `check`, for a step about something
@@ -215,6 +216,10 @@ function claim(pin) {
 	if (auth.isSetUp() && !auth.verify(pin)) {
 		return { error: "That isn't the PIN." };
 	}
+
+	// Somebody is setting OmniCore up: a factory reset's note has said
+	// what it had to say
+	resetNote.clear();
 	const token = crypto.randomBytes(32).toString("hex");
 	const sheet = readDatasheet();
 	sheet.holder = { token: fingerprintOf(token), seen: Date.now() };
@@ -250,7 +255,11 @@ const CLAIM_PATH = "/getting-started/claim";
 // Forgot PIN?'s requests (pin-recovery.js) are answered here first, on
 // every port, whether or not Getting Started is on: the gate is the one
 // thing every port runs before its own routes.
+//
+// So is the boot id (reset-note.js), which screens torn down by a factory
+// reset ask for to know OmniCore is back as new.
 function gate(req, res, next) {
+	if (req.path === resetNote.BOOT_PATH) return resetNote.bootRoute(req, res, next);
 	if (req.path.startsWith(pinRecovery.PATH)) return pinRecovery.handle(req, res, next);
 	if (process.env.OMNICORE_GETTING_STARTED === "off" || !needed()) return next();
 	if (ALWAYS_OPEN.some((open) => req.path.startsWith(open))) return next();
@@ -335,8 +344,28 @@ function connectPage(state, options) {
 		: "Please connect to your OmniCore with a browser or via OmniSync to get started.";
 	const button = taken ? "Use this screen instead" : "Okay";
 
+	// Just after a factory reset (reset-note.js): said once, on every
+	// screen, until somebody starts setting it up
+	const note = resetNote.read();
+	let resetWords = "";
+	if (note) {
+		const wifi =
+			note.wifi === "kept"
+				? "It stayed on the Wi\u2011Fi network it was on."
+				: note.wifi === "forgot"
+				? "It forgot every Wi\u2011Fi network."
+				: "";
+		const left =
+			Number(note.wifiLeft) > 0
+				? ` ${Number(note.wifiLeft) === 1 ? "One Wi\u2011Fi network" : `${Number(note.wifiLeft)} Wi\u2011Fi networks`} couldn't be forgotten: forget ${Number(note.wifiLeft) === 1 ? "it" : "them"} on the Network page.`
+				: "";
+		resetWords = `
+		<h1>OmniCore was reset</h1>
+		<p class="hint">Everything on it was erased. ${wifi}${left}</p>`;
+	}
+
 	const body = `
-	<div class="form-stack centred" id="connect">
+	<div class="form-stack centred" id="connect">${resetWords}
 		<p class="lede">${text}</p>
 		<button type="button" class="glass big" id="go">${button}</button>
 		${asks ? `<div id="connect-pin" hidden>${pinDial("connect-dial")}</div>` : ""}

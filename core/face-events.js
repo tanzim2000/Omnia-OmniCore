@@ -26,8 +26,9 @@ const connections = new Map();
 //
 // "omnicore-reset" means OmniCore is being erased (a factory reset,
 // factory-reset.js) and is about to stop, coming back as new without this
-// face. The screen waits for it to answer again, then opens the welcome
-// address, which shows the screen before Getting Started.
+// face. This stream closes, so it doesn't reload the face once OmniCore
+// answers again: the page is torn down and sent to the setup by the
+// network status client (network-status.js), as every page is.
 const CLIENT_SCRIPT = `<script>
 	(function () {
 		// Is this a real OmniView, or just a browser tab pointed at the
@@ -57,15 +58,6 @@ const CLIENT_SCRIPT = `<script>
 
 		events.addEventListener("omnicore-reset", function () {
 			events.close();
-			var welcome = faceUrl(${WELCOME_PORT}) + "/";
-			// Asked from another port, so only whether anything answers
-			// counts (no-cors): a refused connection means not back yet
-			function look() {
-				fetch(welcome, { mode: "no-cors", cache: "no-store" })
-					.then(function () { (window.omniGo || function (a) { location.href = a; })(welcome); })
-					.catch(function () { setTimeout(look, 2000); });
-			}
-			setTimeout(look, 5000);
 		});
 
 		// A notification for this face. The overlay that draws it is

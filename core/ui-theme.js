@@ -6017,6 +6017,9 @@ const STATUS_CSS = `
 	.omni-net-takeover svg { width: 4.5em; height: 4.5em; opacity: 0.9; }
 	.omni-net-takeover h1 { margin: 0.25em 0 0; font-size: 2em; font-weight: 600; letter-spacing: -0.01em; }
 	.omni-net-takeover p { margin: 0; color: rgba(255, 255, 255, 0.75); }
+	/* A factory reset (network-status.js): the page under it is gone, so
+	   nothing shows through */
+	.omni-net-takeover.omni-reset { background: #000; }
 	@media (prefers-reduced-motion: reduce) {
 		.omni-net-takeover { transition: none; }
 	}

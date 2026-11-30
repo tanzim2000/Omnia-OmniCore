@@ -381,7 +381,9 @@ are together and Resources is what goes on the dashboards). After the
 PIN it erases everything OmniCore keeps and starts it again as new. It
 asks whether to keep the Wi-Fi network the server is on now (every other
 one is forgotten) or forget them all. No copy is kept: keeping one is the
-user's job.
+user's job. All or nothing: anything it couldn't erase stops it before
+anything changes. Every open page, of every kind of face, is torn down and
+sent to the setup, which then says "OmniCore was reset".
 
 **The datasheet.** Each step leaves its own record, by id with a version
 (`appearance-1`). Core goes through it every time it starts: a step with

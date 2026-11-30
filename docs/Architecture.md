@@ -167,7 +167,8 @@ until the Marketplace puts something in them.
 | `admin-auth.js`            | The admin PIN (4 digits since 2.0.0: no account, no username, no password), its 5 recovery questions and Forgot PIN?'s steps, and sessions. scrypt hashing, constant-time comparison, in-memory sessions. An old password in `admin.json` is deleted when first read. |
 | `pin-recovery.js`          | Forgot PIN?'s three requests (`/omnicore-pin/forgot`, `answers`, `reset`), answered on every port before anything else, through Getting Started's gate. |
 | `security-page.js`         | Settings' Security page (`/security`), from the System tab's Security box: Change PIN and Change recovery questions. |
-| `factory-reset.js`         | Factory reset (`/factory-reset`), from the System tab's box: after the PIN, erases everything in the data, modules and themes folders, keeps or forgets the Wi-Fi as asked, tells every dashboard screen, then stops OmniCore so Docker starts it again as new. |
+| `factory-reset.js`         | Factory reset (`/factory-reset`), from the System tab's box: after the PIN, and only if everything can go, tears down every open page, keeps or forgets the Wi-Fi as asked, erases everything in the data, modules and themes folders, then stops OmniCore so Docker starts it again as new. |
+| `reset-note.js`            | The one file a factory reset leaves (`data/reset-note.json`), for the setup screen's "OmniCore was reset", and the boot id (`/omnicore-boot`) torn-down pages wait on. |
 | `module-loader.js`         | Finds modules, loads their function. **The module contract is documented here.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `module-config.js`         | Reads a module's `module.json` and `settings.json` (through `schema-fields.js`). Applies defaults, cleans submitted values. Spots the refresh setting (`refreshMinutes`) and holds it to a floor of a minute.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `instance-label.js`        | What a widget is called: the label the user typed, else the module's suggestion from its settings (`module.exports.label`), else the module's name. Used by the tile's title and every page that names a widget.                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -1735,23 +1736,39 @@ the background or the font colour.
 `factory-reset.js`, from the Factory reset box on the System tab
 (`/factory-reset`, behind the sign-in). The page asks for the PIN on the
 dial (`POST /factory-reset/check`, which also says what the Wi-Fi question
-can offer: `{ canChange, ssid }`), then shows what's erased and, when
-OmniCore looks after the Wi-Fi, **Keep** or **Forget**. `POST
-/factory-reset { pin, wifi }` is answered at once (202), then `erase()`:
+can offer: `{ canChange, ssid }`), then shows what's erased beside the
+Wi-Fi question and the buttons (`.bento-row.two`: side by side in
+landscape, stacked upright). `POST /factory-reset { pin, wifi }`:
 
-1. The Wi-Fi, through `network-page.js`: every known network but the
+0. **All or nothing.** `whatCantBeErased()` walks the data, modules and
+   themes folders: deleting what's in a folder takes permission to change
+   it (and to look in the ones under it). Any it can't change: 409,
+   naming them, with nothing erased and the Wi-Fi untouched. Otherwise
+   202, and `erase()`:
+1. Every page is told first: `network-status.broadcastReset()` sends
+   `omnicore-reset` down the stream every page of every face carries. The
+   page clears its timers, empties itself, drops every style but the
+   overlay's, and shows "OmniCore is being reset" (`.omni-net-takeover
+   .omni-reset`). It then asks the welcome port for `/omnicore-boot`
+   (`reset-note.js`, a random id per start, answered by the gate on every
+   port with `Access-Control-Allow-Origin: *`) until the id changes, and
+   opens the welcome address. A dashboard's own stream (`face-events.js`)
+   only closes, so it doesn't reload a face that's gone.
+2. The Wi-Fi, through `network-page.js`: every known network but the
    current one is forgotten; with Forget, the current one too, last
    (`forget(ssid, deps, { evenCurrent: true })`, the one caller allowed
    to). Keep holds on to the current network's saved password.
-2. Every dashboard screen is sent `omnicore-reset` (`face-events.js`): it
-   waits for OmniCore to answer again and opens the welcome address.
-3. Everything in the data, modules and themes folders goes; the folders
-   stay (Docker volumes). No copy is kept.
-4. The kept password is saved again, under a new key.
-5. OmniCore stops (`process.exit(0)`); `restart: unless-stopped` starts it
-   again, as new, and Getting Started asks for everything. The page that
-   erased it waits for the screen before Getting Started (a 423) and opens
-   it. A development build started by hand has to be started again.
+3. `sweep()`: everything in the three folders goes (the folders stay,
+   Docker volumes), each item tried again a few times, the folders checked
+   empty and swept again until they are.
+4. The kept password is saved again, under a new key, and the reset note
+   (`data/reset-note.json`: when, what became of the Wi-Fi, how many
+   networks couldn't be forgotten; never a name) is written.
+5. One last sweep (keeping those), then `process.exit(0)`; `restart:
+   unless-stopped` starts OmniCore again, as new. The screen before
+   Getting Started says "OmniCore was reset" from the note, which goes
+   when somebody claims the setup. A development build started by hand
+   has to be started again.
 
 ### Appearance profiles (`.ocap`)
 

@@ -1105,8 +1105,8 @@ const sections = [
 			{
 				id: "takeover",
 				title: "Takeover",
-				sel: ".omni-net-takeover (+ .on) > .omni-net-takeover-card (.omni-net-setup)",
-				desc: "When the Wi-Fi is disconnected, this covers every face, pauses it, and says so. Under the words, Manual Setup in a frame (<b>.omni-net-setup</b>) from the admin face's port, so a theme's script on the page can't read a password typed into it. It's added hidden and fades in with <b>.on</b>; nothing can hide it.",
+				sel: ".omni-net-takeover (+ .on, .omni-reset) > .omni-net-takeover-card (.omni-net-setup)",
+				desc: "When the Wi-Fi is disconnected, this covers every face, pauses it, and says so. Under the words, Manual Setup in a frame (<b>.omni-net-setup</b>) from the admin face's port, so a theme's script on the page can't read a password typed into it. It's added hidden and fades in with <b>.on</b>; nothing can hide it. A factory reset uses it too (<b>.omni-reset</b>, on solid black): the page under it is torn down, and it says \"OmniCore is being reset\" until OmniCore is back as new.",
 				stage: 320,
 				demo: `<div class="omni-net-takeover on"><div class="omni-net-takeover-card"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18" stroke-width="2.2"/><path class="omni-net-b3" d="M2.5 9a14 14 0 0 1 19 0"/><path class="omni-net-b2" d="M5.5 12.2a9.5 9.5 0 0 1 13 0"/><path class="omni-net-b1" d="M8.7 15.4a5 5 0 0 1 6.6 0"/><circle class="omni-net-b0" cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/></svg><h1>Wi-Fi disconnected</h1><p>OmniCore lost its Wi-Fi and has paused everything until it's back. It keeps trying to reconnect on its own.</p></div></div>`,
 				code: '<div class="omni-net-takeover on" role="alertdialog">\n\t<div class="omni-net-takeover-card">\n\t\t<svg>…</svg>\n\t\t<h1>Wi-Fi disconnected</h1>\n\t\t<p>…</p>\n\t\t<iframe class="omni-net-setup" title="Manual Setup"></iframe>\n\t</div>\n</div>'
