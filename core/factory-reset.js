@@ -434,7 +434,8 @@ const PAGE_SCRIPT = `
 // page(), so the page looks like the rest of Settings.
 function attach(app, { page }, deps = {}) {
 	app.get(PAGE_PATH, (req, res) => {
-		res.send(page("Factory reset", PAGE_BODY, PAGE_SCRIPT, "", "/"));
+		// In the middle of the screen, like Security's
+		res.send(page("Factory reset", PAGE_BODY, PAGE_SCRIPT, "centered", "/"));
 	});
 
 	// The PIN, then what the Wi-Fi question can offer

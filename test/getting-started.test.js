@@ -323,8 +323,16 @@ test("steps: Updates, then Done opens OmniCore again", async () => {
 	// Your look: the Appearance tab itself, its routes under
 	// /getting-started, for this device only
 	const look = await page(3999, "/getting-started", holder);
-	assert.ok(look.html.includes('<section class="gs-sheet gs-wide" data-step="look"'));
-	assert.ok(look.html.includes('<div class="home-bento">'));
+	// Three pages, one box each: Background, Frosted glass, Typography
+	const pages = ["look", "look-glass", "look-type"].map((id) => look.html.indexOf(`<section class="gs-sheet gs-stack" data-step="${id}"`));
+	assert.ok(pages.every((at, i) => at !== -1 && (i === 0 || at > pages[i - 1])), "in that order");
+	const between = (from, to) => look.html.slice(pages[from], to === undefined ? look.html.indexOf("</main>") : pages[to]);
+	assert.ok(between(0, 1).includes('id="background"') && !between(0, 1).includes('id="glass"'), "the Background alone");
+	assert.ok(between(1, 2).includes('id="glass"') && between(1, 2).includes('id="glass-warning"'), "the Frosted glass, with its warning");
+	assert.ok(!between(1, 2).includes("Everything on this tab is saved"), "Next saves: no saving box");
+	assert.ok(between(2).includes('id="size"'), "the Typography");
+	assert.equal((look.html.match(/<div class="home-bento gs-one">/g) || []).length, 3);
+	assert.ok(look.html.includes('var SUBPAGES = { look: ["look","look-glass","look-type"] };'), "recorded once, after the last");
 	assert.ok(look.html.includes('id="glass"') && look.html.includes('id="background"') && look.html.includes('id="size"'));
 	assert.ok(look.html.includes('const BASE = "/getting-started";'));
 	assert.ok(look.html.includes('id="background-modal"') && look.html.includes('id="font-modal"'), "its pop-ups");
@@ -412,4 +420,30 @@ test("pieces: the device's own dark or light, with nothing behind the page", () 
 	assert.ok(!theme.uiStyles().includes("@media (prefers-color-scheme: light) {\n\t\t:root"), "only for these pages");
 	const start = require("../core/page-motion").pageStart({ plain: true });
 	assert.ok(!start.includes("<div class=\"omni-backdrop\""));
+});
+
+// --- How it looks ------------------------------------------------------------------
+
+test("looks: Welcome to Omnia as written and large, sheets pushed together, the PIN's words beside Next", () => {
+	const theme = require("../core/ui-theme");
+	const css = theme.uiStyles({ device: true });
+	// The welcome isn't lowercased like a page's title, and is larger
+	assert.match(css, /h1:not\([^)]*\.gs-welcome \*\)/);
+	assert.match(css, /\.gs-welcome h1 \{ margin: 0; font-size: 3\.6em;/);
+	// Both sheets the same distance at the same pace, so the new one
+	// pushes the old
+	const arrive = css.match(/\.gs-sheet\.arriving \{ animation: gs-arrive ([^;]+);/)[1];
+	const leave = css.match(/\.gs-sheet\.leaving \{ animation: gs-leave ([^;]+);/)[1];
+	assert.equal(arrive.replace(" both", ""), leave.replace(" both", ""));
+	assert.ok(css.includes("@keyframes gs-arrive { from { transform: translateX(100vw); } to { transform: none; } }"));
+	assert.ok(css.includes("@keyframes gs-leave { from { transform: none; } to { transform: translateX(-100vw); } }"));
+	assert.ok(css.includes(".gs-sheet { grid-area: 1 / 1; align-self: center;"), "each in the middle: no jump");
+	// What a step says: bottom left, level with its buttons
+	assert.ok(css.includes(".gs-sheet .buttons.to-end > .status:first-child { margin-right: auto; align-self: center; }"));
+	// The dial can say it elsewhere, and the PIN step has it do so
+	assert.ok(theme.PIN_SCRIPT.includes("var status = options.status || element(\"p\", \"status\");"));
+	const { SHEETS } = require("../core/getting-started-page");
+	assert.ok(SHEETS["admin-pin"]().includes('<span class="status" id="gs-pin-status" aria-live="polite"></span>'));
+	// The questions: a row each on a landscape screen
+	assert.ok(css.includes("@media (orientation: landscape) {\n\t\t.recovery-questions.recovery-grid { gap: 0.8em; }"));
 });

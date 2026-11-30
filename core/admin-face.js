@@ -1070,7 +1070,23 @@ function backgroundPanel(settings, options) {
 	// reshape as they come and go.
 	// (The background and the font have pop-ups of their own, and are
 	// kept from there.)
-	const actionsBox = `
+	//
+	// In Getting Started, Next saves, so there's no box: only the warning
+	// that the words may be hard to read, under the Frosted glass box. Saved
+	// or not, and Save and Cancel, are still there for the script, unseen.
+	const actionsBox = inWizard
+		? `
+			<p class="help glass-warning" id="glass-warning"${glass.readable ? " hidden" : ""}></p>
+			<div hidden>
+				<p class="hint" id="appearance-state"></p>
+				<div class="buttons to-end keeps-room" id="appearance-buttons" hidden>
+					<span class="status" id="glass-status" aria-live="polite"></span>
+					<button type="button" class="btn-glossy btn-glossy-neutral" id="glass-cancel">Cancel</button>
+					<button type="button" class="btn-glossy btn-glossy-green" id="glass-save">Save</button>
+				</div>
+			</div>
+`
+		: `
 			<div class="segment c3 row2 lends-room tab-actions" id="appearance-actions">
 				${
 					inWizard
@@ -2166,6 +2182,9 @@ function appearancePane(settings, installedFont, options) {
 
 	return {
 		boxes: glassParts.glassBox + glassParts.backgroundBox + glassParts.actionsBox + textBox,
+		// The same boxes one by one, for Getting Started's three pages of
+		// Your look
+		parts: { glass: glassParts.glassBox, background: glassParts.backgroundBox, actions: glassParts.actionsBox, text: textBox },
 		modals: glassParts.backgroundModal + fontModal,
 		script:
 			glassParts.script +

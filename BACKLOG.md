@@ -359,8 +359,9 @@ fade with reduced motion).
    version with new terms shows it again. (What the terms are is still to
    be written: `LICENSE`, `LICENSING.md`, `TRADEMARKS.md` and `CLA.md` are
    licences, not terms of use.)
-7. **Background, Frosted glass and Font**: one page, since Core keeps the
-   font colour readable against the glass. This makes the first `.ocap`.
+7. **Your look**: three pages, one after another: Background, Frosted
+   glass, Typography (the font colour is kept readable against the glass
+   either way). One step in the datasheet. This makes the first `.ocap`.
 8. **Modules**: the only step that can be skipped ("Skip for now"), and
    skipping counts as done.
 9. **First dashboard**.
@@ -371,7 +372,7 @@ the admin PIN with its dial and recovery questions, the datasheet, the screen be
 device doing it, and every step but the terms (still to be written).
 Wi-Fi shows how OmniCore is connected; changing the network stays in
 Settings, Network, since joining another one can cut off the device doing
-the setup. Your look is the Appearance tab itself; from it on, the page
+the setup. Your look is the Appearance tab's own boxes, a page each; from it on, the page
 is drawn in the appearance profile rather than the device's dark or
 light. The Omnia logo's room on Welcome is empty until the SVG exists.
 

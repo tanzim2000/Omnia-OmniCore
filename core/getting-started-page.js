@@ -175,19 +175,41 @@ function updatesSheet() {
 // Background, Frosted glass and Font: the Appearance tab itself
 // (admin-face.js appearancePane), with Next doing what its Save does.
 // This makes the device's first appearance profile.
+// Your look, in three pages, one at a time: the Background, then the
+// Frosted glass over it, then the Typography. Each is the Appearance tab's
+// own box (admin-face.js, appearancePane), so what's set here is what
+// Settings shows later. All three are one step in the datasheet ("look"):
+// it's recorded once the last of them is done.
+const LOOK_PAGES = ["look", "look-glass", "look-type"];
+
 function lookSheet(pane) {
-	return `
-	<section class="gs-sheet gs-wide" data-step="look" hidden>
+	// Each page is titled Your look; its box (Background, Frosted glass,
+	// Typography) has its own name
+	const page = (id, lede, box) => `
+	<section class="gs-sheet gs-stack" data-step="${id}" hidden>
 		<div class="segment gs-head">
 			<h1>Your look</h1>
-			<p class="lede">The background, the frosted glass and the font for OmniCore's own pages. Pick a picture or a colour first: the page shows it at once. This becomes your first appearance profile, and it can all be changed later in Settings, Appearance.</p>
+			<p class="lede">${lede}</p>
 		</div>
-		<div class="home-bento">${pane.boxes}</div>
+		<div class="home-bento gs-one">${box}</div>
 		<div class="buttons to-end">
-			<span class="status" id="gs-look-status" aria-live="polite"></span>
+			<span class="status" id="gs-${id}-status" aria-live="polite"></span>
 			<button type="button" class="glass" data-next>Next</button>
 		</div>
 	</section>`;
+	return (
+		page(
+			"look",
+			"First, what goes behind OmniCore's own pages: a picture, an animated picture, a video or one colour. The page shows it at once. It becomes your first appearance profile, and it can be changed later in Settings, Appearance.",
+			pane.parts.background
+		) +
+		page(
+			"look-glass",
+			"Then the glass: every box on OmniCore's pages blurs what's behind it. Auto keeps the words readable over your background on its own, or set it yourself.",
+			pane.parts.glass + pane.parts.actions
+		) +
+		page("look-type", "Last, the words on OmniCore's own pages: their size, their colour and their font.", pane.parts.text)
+	);
 }
 
 // Modules from the Marketplace: what the dashboards are made of. The one
@@ -267,6 +289,16 @@ function pageScript(plan) {
 		var PLAN = ${JSON.stringify(plan)};
 		var ALIVE_MS = ${ALIVE_MS};
 		var OWN_LOOK = ${JSON.stringify(ownLook(plan))};
+		// The sheets in order. A step is one sheet, except Your look, which
+		// is three (its pages), recorded once the last is done.
+		var SUBPAGES = { look: ${JSON.stringify(LOOK_PAGES)} };
+		var PAGES = [];
+		PLAN.forEach(function (step) {
+			(SUBPAGES[step] || [step]).forEach(function (page, i, all) {
+				PAGES.push({ page: page, step: step, last: i === all.length - 1 });
+			});
+		});
+
 		var at = 0;
 		var moving = false;
 
@@ -298,7 +330,7 @@ function pageScript(plan) {
 		// pushing this one off like a sheet of paper
 		async function next(options) {
 			if (moving) return;
-			var id = PLAN[at];
+			var id = PAGES[at].page;
 			var step = STEPS[id];
 			moving = true;
 			try {
@@ -306,7 +338,10 @@ function pageScript(plan) {
 					moving = false;
 					return;
 				}
-				await send(${JSON.stringify(STEP_PATH)}, { id: id, skipped: Boolean(options && options.skipped) });
+				// Recorded once a step's last page is done
+				if (PAGES[at].last) {
+					await send(${JSON.stringify(STEP_PATH)}, { id: PAGES[at].step, skipped: Boolean(options && options.skipped) });
+				}
 			} catch (error) {
 				moving = false;
 				// Said on the step's own status line, when it has one
@@ -317,7 +352,7 @@ function pageScript(plan) {
 
 			// The Look step is drawn in the profile's own look, not the
 			// device's: the page comes back in it, at that step
-			if (PLAN[at + 1] === "look" && !OWN_LOOK) {
+			if (PAGES[at + 1] && PAGES[at + 1].page === "look" && !OWN_LOOK) {
 				if (window.omniGo) omniGo(location.href);
 				else location.reload();
 				return;
@@ -325,7 +360,7 @@ function pageScript(plan) {
 
 			var from = sheet(id);
 			at += 1;
-			var to = sheet(PLAN[at]);
+			var to = sheet(PAGES[at].page);
 			from.classList.add("leaving");
 			to.hidden = false;
 			to.classList.add("arriving");
@@ -336,8 +371,8 @@ function pageScript(plan) {
 				moving = false;
 				var first = to.querySelector("input:not([type=hidden]), button");
 				if (first && first.focus) first.focus({ preventScroll: true });
-			}, 600);
-			if (STEPS[PLAN[at]] && STEPS[PLAN[at]].show) STEPS[PLAN[at]].show();
+			}, 700);
+			if (STEPS[PAGES[at].page] && STEPS[PAGES[at].page].show) STEPS[PAGES[at].page].show();
 		}
 
 		document.querySelectorAll("[data-next]").forEach(function (button) {
@@ -373,6 +408,7 @@ function pageScript(plan) {
 			var pinPart = document.getElementById("gs-pin-part");
 			var questionsPart = document.getElementById("gs-questions-part");
 			var again = document.getElementById("gs-pin-again");
+			var pinSheet = sheet("admin-pin");
 			var pin = null;
 			var questions = OmniPin.questions(document.getElementById("gs-questions"), { list: ${JSON.stringify(auth.QUESTION_LIST)} });
 
@@ -380,12 +416,16 @@ function pageScript(plan) {
 				return OmniPin.mount(box, {
 					rows: 2,
 					labels: ["PIN", "Again"],
+					// What it has to say, bottom left beside Next
+					status: document.getElementById("gs-pin-status"),
 					onPin: function (typed) {
 						pin = typed;
 						say("gs-pin-status", "");
-						// The two matched: on to the questions
+						// The two matched: on to the questions, on a wider
+						// sheet (a row each, on a landscape screen)
 						setTimeout(function () {
 							pinPart.hidden = true;
+							pinSheet.classList.add("gs-roomy");
 							questionsPart.hidden = false;
 							again.hidden = false;
 							var first = questionsPart.querySelector("select");
@@ -400,6 +440,8 @@ function pageScript(plan) {
 			again.addEventListener("click", function () {
 				pin = null;
 				questionsPart.hidden = true;
+				pinSheet.classList.remove("gs-roomy");
+				say("gs-pin-status", "");
 				pinPart.hidden = false;
 				again.hidden = true;
 				pinDial = dial();
@@ -632,16 +674,19 @@ function pageScript(plan) {
 		})();
 
 		// --- Your look -----------------------------------------------------------------
-		// The Appearance tab's own script runs it all; Next saves what
-		// isn't saved, exactly as its Save would
+		// The Appearance tab's own script runs it all; Next, on each of
+		// its pages, saves what isn't saved, exactly as its Save would, so
+		// a page reloaded halfway through keeps what was set
 		if (window.omniAppearanceSave) {
-			STEPS.look = {
-				leave: async function () {
-					var kept = await window.omniAppearanceSave();
-					if (!kept) say("gs-look-status", "It couldn't be saved. Try again.", true);
-					return kept ? undefined : false;
-				}
-			};
+			${JSON.stringify(LOOK_PAGES)}.forEach(function (page) {
+				STEPS[page] = {
+					leave: async function () {
+						var kept = await window.omniAppearanceSave();
+						if (!kept) say("gs-" + page + "-status", "It couldn't be saved. Try again.", true);
+						return kept ? undefined : false;
+					}
+				};
+			});
 		}
 
 		// --- Modules -------------------------------------------------------------------
@@ -803,8 +848,8 @@ function pageScript(plan) {
 		};
 
 		// The first sheet, and whatever it does when it comes in
-		sheet(PLAN[0]).hidden = false;
-		if (STEPS[PLAN[0]] && STEPS[PLAN[0]].show) STEPS[PLAN[0]].show();
+		sheet(PAGES[0].page).hidden = false;
+		if (STEPS[PAGES[0].page] && STEPS[PAGES[0].page].show) STEPS[PAGES[0].page].show();
 	})();`;
 }
 

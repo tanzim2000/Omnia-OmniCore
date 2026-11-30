@@ -406,9 +406,10 @@ function settingsPagesCss() {
 		gap: 28px;
 	}
 
-	/* Only the sign-in and setup screens centre vertically. "safe" falls
-	   back to top-aligned if content is ever taller than the screen, so
-	   nothing gets cut off with no way to scroll to it. */
+	/* The sign-in and setup screens, and short pages like Security and
+	   Factory reset, centre vertically. "safe" falls back to top-aligned
+	   if content is ever taller than the screen, so nothing gets cut off
+	   with no way to scroll to it. */
 	body.centered { justify-content: safe center; }
 
 	/* ---------------------------------------------------------------
@@ -2281,12 +2282,14 @@ function otherPagesCss() {
 	:where(.fallback-page) .buttons { gap: 1em; justify-content: center; }
 
 	/* ---------------------------------------------------------------
-	   Getting Started (getting-started-page.js, 3999/getting-started) —
-	   one sheet at a time in the middle of the screen. Next slides the
-	   next sheet in from the right, pushing the one before off to the
-	   left, like sheets of paper (.arriving, .leaving); with reduced
-	   motion they fade instead. All the sheets share one place
-	   (.gs-stage is a grid of one cell), so the page never jumps.
+	   Getting Started (getting-started-page.js, 3999/getting-started):
+	   one sheet at a time in the middle of the screen. Next pushes the
+	   sheet on screen off to the left with the next one right behind it,
+	   like sliding paper: both move together, the same distance, at the
+	   same pace, a screen's width apart (.arriving, .leaving); with
+	   reduced motion they fade instead. All the sheets share one place
+	   (.gs-stage is a grid of one cell), each in the middle of it, so the
+	   page never jumps when one is taller than the other.
 
 	   .gs-welcome: the first sheet, room for the Omnia logo (.gs-logo)
 	   over its title, its parts fading in one after another.
@@ -2295,22 +2298,30 @@ function otherPagesCss() {
 	body:where(.getting-started) {
 		min-height: 100vh;
 		display: flex;
-		align-items: center;
-		justify-content: center;
+		align-items: safe center;
+		justify-content: safe center;
 		padding: 1.5em;
 		overflow-x: hidden;
 	}
 	.gs-stage { display: grid; width: 100%; max-width: 70em; }
-	.gs-sheet { grid-area: 1 / 1; min-width: 0; width: 100%; max-width: 38em; justify-self: center; }
-	/* A step with the Appearance tab's boxes in it (Your look): as wide as
-	   the tab, its title in a box over them */
-	.gs-sheet.gs-wide { max-width: 70em; display: flex; flex-direction: column; gap: 1em; }
-	.gs-sheet.gs-wide > .gs-head { margin: 0; }
-	.gs-sheet.gs-wide > .buttons.to-end { margin-top: 0; }
-	.gs-sheet.arriving { animation: gs-arrive 0.55s cubic-bezier(0.22, 0.7, 0.2, 1) both; }
-	.gs-sheet.leaving { animation: gs-leave 0.55s cubic-bezier(0.5, 0, 0.75, 0.3) both; pointer-events: none; }
-	@keyframes gs-arrive { from { transform: translateX(110vw); } to { transform: none; } }
-	@keyframes gs-leave { from { transform: none; } to { transform: translateX(-110vw); } }
+	.gs-sheet { grid-area: 1 / 1; align-self: center; min-width: 0; width: 100%; max-width: 38em; justify-self: center; }
+	/* A step whose sheet is a title in a box with other boxes under it
+	   (each page of Your look): a little wider */
+	.gs-sheet.gs-stack { max-width: 48em; display: flex; flex-direction: column; gap: 1em; }
+	.gs-sheet.gs-stack > .gs-head { margin: 0; }
+	.gs-sheet.gs-stack > .buttons.to-end { margin-top: 0; }
+	/* One of the Appearance tab's boxes on its own, the sheet's full width
+	   (on the tab it shares a row: .c3 and the like) */
+	.gs-sheet .home-bento.gs-one { grid-template-columns: minmax(0, 1fr); max-width: none; margin: 0; }
+	.gs-sheet .home-bento.gs-one > * { grid-column: 1 / -1; grid-row: auto; width: auto; margin: 0; }
+	/* A sheet that needs the room for a while (the recovery questions, a
+	   row each on a landscape screen) */
+	.gs-sheet.gs-roomy { max-width: 64em; }
+	/* Both sheets the same: one screen's width apart, moving together */
+	.gs-sheet.arriving { animation: gs-arrive 0.65s cubic-bezier(0.65, 0, 0.35, 1) both; }
+	.gs-sheet.leaving { animation: gs-leave 0.65s cubic-bezier(0.65, 0, 0.35, 1) both; pointer-events: none; }
+	@keyframes gs-arrive { from { transform: translateX(100vw); } to { transform: none; } }
+	@keyframes gs-leave { from { transform: none; } to { transform: translateX(-100vw); } }
 	@media (prefers-reduced-motion: reduce) {
 		.gs-sheet.arriving { animation: gs-fade-in 0.3s ease both; }
 		.gs-sheet.leaving { animation: gs-fade-out 0.3s ease both; }
@@ -2321,6 +2332,9 @@ function otherPagesCss() {
 	.gs-sheet > .segment > h1 { margin-top: 0; }
 	.gs-sheet > .segment > .lede { margin-bottom: 1.2em; }
 	.gs-sheet .buttons.to-end { margin-top: 1.2em; }
+	/* What a step has to say (a PIN that doesn't match, a question with
+	   no answer): bottom left, level with the buttons */
+	.gs-sheet .buttons.to-end > .status:first-child { margin-right: auto; align-self: center; }
 
 	.gs-welcome {
 		display: flex;
@@ -2336,7 +2350,9 @@ function otherPagesCss() {
 	.gs-welcome > :nth-child(3) { animation-delay: 0.7s; }
 	.gs-welcome > :nth-child(4) { animation-delay: 1.1s; }
 	@keyframes gs-rise { from { opacity: 0; transform: translateY(0.8em); } to { opacity: 1; transform: none; } }
-	.gs-welcome h1 { margin: 0; }
+	/* "Welcome to Omnia": larger than a page's title, and as written
+	   (not the Metro lower case) */
+	.gs-welcome h1 { margin: 0; font-size: 3.6em; font-weight: 300; letter-spacing: -0.02em; line-height: 1.1; }
 	.gs-welcome .lede { margin: 0; max-width: 26em; }
 
 	.gs-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.4em; }
@@ -3953,7 +3969,7 @@ ${FLOATING_CSS}
 	   "history" at the top of a screen. Large, thin, lower case and set
 	   close, flat with no shadow. A title in a box, a pop-up, the Wi-Fi
 	   takeover or an Inport's page keeps its own. */
-	h1:not(.segment *, .modal *, .omni-net-takeover *, .inport-page *) {
+	h1:not(.segment *, .modal *, .omni-net-takeover *, .inport-page *, .gs-welcome *) {
 		font-size: 2.6em;
 		letter-spacing: -0.03em;
 		line-height: 1.05;
@@ -5305,6 +5321,22 @@ const PIN_CSS = `${PIN_FONTS}
 	.recovery-question { display: flex; flex-direction: column; gap: 0.5em; margin: 0; }
 	.recovery-question > label { margin: 0; }
 	.recovery-question > input[hidden] { display: none; }
+	/* On a screen wider than it is tall, each question is a row: its
+	   number, the question (and one being written under it), the answer */
+	@media (orientation: landscape) {
+		.recovery-questions.recovery-grid { gap: 0.8em; }
+		.recovery-grid .recovery-question {
+			display: grid;
+			grid-template-columns: 6.5em minmax(0, 1fr) minmax(0, 1fr);
+			column-gap: 0.8em;
+			row-gap: 0.5em;
+			align-items: center;
+		}
+		.recovery-grid .recovery-question > label { grid-column: 1; grid-row: 1; }
+		.recovery-grid .recovery-question > select { grid-column: 2; grid-row: 1; }
+		.recovery-grid .recovery-question > .recovery-own { grid-column: 2; grid-row: 2; }
+		.recovery-grid .recovery-question > .recovery-answer { grid-column: 3; grid-row: 1; }
+	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.pin-ring { transition: none; }
@@ -5321,6 +5353,8 @@ const PIN_CSS = `${PIN_FONTS}
 //       rows     1 (the PIN) or 2 (a new PIN, then the same again)
 //       labels   the rows' names, for two: ["New PIN", "Again"]
 //       forgot   true for a Forgot PIN? button (asking for the PIN)
+//       status   an element for what the dial has to say, in place of
+//                its own line under the lights (optional)
 //       onPin    async function (pin): what to do with a PIN, once the
 //                last digit is in (and, for two rows, both match).
 //                Returns nothing when it worked, or the words for why
@@ -5426,9 +5460,11 @@ const PIN_SCRIPT = `
 			}
 			box.appendChild(rowsBox);
 
-			var status = element("p", "status");
+			// What the dial has to say: under it, or where the page wants it
+			// (options.status, an element: Getting Started's button row)
+			var status = options.status || element("p", "status");
 			status.setAttribute("aria-live", "polite");
-			box.appendChild(status);
+			if (!options.status) box.appendChild(status);
 
 			var forgot = null;
 			if (options.forgot) {
@@ -5785,7 +5821,7 @@ const PIN_SCRIPT = `
 			var OWN = "__own__";
 			var rows = [];
 			box.textContent = "";
-			box.classList.add("recovery-questions");
+			box.classList.add("recovery-questions", "recovery-grid");
 
 			for (var i = 0; i < 5; i++) {
 				var field = element("div", "recovery-question");
@@ -5802,14 +5838,14 @@ const PIN_SCRIPT = `
 				ownOption.value = OWN;
 				pick.appendChild(ownOption);
 
-				var own = element("input", "");
+				var own = element("input", "recovery-own");
 				own.type = "text";
 				own.autocomplete = "off";
 				own.placeholder = "Your question";
 				own.setAttribute("aria-label", "Your question " + (i + 1));
 				own.maxLength = 200;
 
-				var answer = element("input", "");
+				var answer = element("input", "recovery-answer");
 				answer.type = "text";
 				answer.autocomplete = "off";
 				answer.spellcheck = false;

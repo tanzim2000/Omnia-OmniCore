@@ -17,11 +17,14 @@ const auth = require("./admin-auth");
 
 const PAGE_PATH = "/security";
 
+// The same layout as Factory reset: the title in a box over the two
+// boxes, in the middle of the screen
 const PAGE_BODY = `
-	<div class="settings-head">
-		<h1>Security</h1>
-	</div>
 	<div class="bento">
+		<div class="segment">
+			<h1>Security</h1>
+			<p class="lede">The admin PIN, and the recovery questions for the day it's forgotten.</p>
+		</div>
 		<div class="bento-row two top">
 			<div class="segment" id="sec-pin-box">
 				<h2>PIN</h2>
@@ -190,7 +193,7 @@ function pageScript() {
 // page(), so the Security page looks like the rest of Settings.
 function attach(app, { page }) {
 	app.get(PAGE_PATH, (req, res) => {
-		res.send(page("Security", PAGE_BODY, pageScript(), "", "/"));
+		res.send(page("Security", PAGE_BODY, pageScript(), "centered", "/"));
 	});
 
 	// Whether a PIN is the PIN (the first step of Change PIN)

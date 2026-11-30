@@ -1683,9 +1683,12 @@ by every port) and `getting-started-page.js` (the page and its routes).
   `locationFromBody` in `location-service.js`), Updates (a minor update
   installed there and then, followed through the restart; a major one
   offered with its document, `major-offer.js`, read to the end before
-  Upgrade), Your look (the Appearance tab itself, `appearancePane` in
-  `admin-face.js` with its routes from `attachAppearanceRoutes` under
-  `/getting-started`; Next does what its Save does,
+  Upgrade), Your look (three pages, `look`, `look-glass` and `look-type`:
+  the Appearance tab's Background, Frosted glass and Typography boxes one
+  at a time, `appearancePane(...).parts` in `admin-face.js`, with their
+  routes from `attachAppearanceRoutes` under `/getting-started`; one step
+  in the datasheet, recorded after the third; Next on each does what its
+  Save does,
   `window.omniAppearanceSave`; arriving at it reloads the page into the
   appearance profile's own look, and every step after is drawn in it),
   Modules (the Marketplace's modules with Install, `marketplace.js`; the
