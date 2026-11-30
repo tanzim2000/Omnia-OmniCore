@@ -455,14 +455,18 @@ async function edit(body, deps = {}) {
 }
 
 // Forget a network the server knows. Never the one it's on: that would
-// cut it off, and the takeover would follow.
-async function forget(ssid, deps = {}) {
+// cut it off, and the takeover would follow. The one exception is a
+// factory reset told to forget every network (factory-reset.js), which
+// passes `evenCurrent`, and does it last.
+async function forget(ssid, deps = {}, options = {}) {
 	if (typeof ssid !== "string" || !ssid.length || Buffer.byteLength(ssid, "utf-8") > 32) {
 		throw Object.assign(new Error("Choose a network."), { status: 400 });
 	}
-	const current = await (deps.now || now)();
-	if (current.card && current.card.connected && current.card.ssid === ssid) {
-		throw Object.assign(new Error("The server is on this network. Join another one first."), { status: 409 });
+	if (!options.evenCurrent) {
+		const current = await (deps.now || now)();
+		if (current.card && current.card.connected && current.card.ssid === ssid) {
+			throw Object.assign(new Error("The server is on this network. Join another one first."), { status: 409 });
+		}
 	}
 	const target = await (deps.target || (() => networkSetup.whatWeCanChange({ fresh: false })))();
 	if (target.problem) throw Object.assign(new Error(target.problem), { status: 409 });

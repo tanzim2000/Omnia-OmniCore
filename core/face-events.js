@@ -23,6 +23,11 @@ const connections = new Map();
 // "face-deleted" means the face is gone (since v1.19.8). There's nothing
 // left to reload onto, so the screen goes to the welcome face, which
 // lists the faces still there.
+//
+// "omnicore-reset" means OmniCore is being erased (a factory reset,
+// factory-reset.js) and is about to stop, coming back as new without this
+// face. The screen waits for it to answer again, then opens the welcome
+// address, which shows the screen before Getting Started.
 const CLIENT_SCRIPT = `<script>
 	(function () {
 		// Is this a real OmniView, or just a browser tab pointed at the
@@ -48,6 +53,19 @@ const CLIENT_SCRIPT = `<script>
 		events.addEventListener("face-deleted", function () {
 			events.close();
 			(window.omniGo || function (a) { location.href = a; })(faceUrl(${WELCOME_PORT}) + "/");
+		});
+
+		events.addEventListener("omnicore-reset", function () {
+			events.close();
+			var welcome = faceUrl(${WELCOME_PORT}) + "/";
+			// Asked from another port, so only whether anything answers
+			// counts (no-cors): a refused connection means not back yet
+			function look() {
+				fetch(welcome, { mode: "no-cors", cache: "no-store" })
+					.then(function () { (window.omniGo || function (a) { location.href = a; })(welcome); })
+					.catch(function () { setTimeout(look, 2000); });
+			}
+			setTimeout(look, 5000);
 		});
 
 		// A notification for this face. The overlay that draws it is

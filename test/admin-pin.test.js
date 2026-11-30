@@ -244,7 +244,7 @@ test("forgot, over HTTP: answered on every port, even while Getting Started lock
 	assert.equal((await fetch("http://127.0.0.1:3000/omnicore-pin/forgot")).status, 405);
 });
 
-test("Security: a box on the General tab, and its page", async () => {
+test("Security: a box on the System tab, and its page", async () => {
 	const home = await (await fetch("http://127.0.0.1:3000/", { headers: { cookie } })).text();
 	assert.ok(home.includes('href="/security" data-tile="security"'));
 	assert.ok(home.includes("Your PIN and recovery questions"));

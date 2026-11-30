@@ -48,8 +48,9 @@ everything up. You'll see a lot of text scroll by; that's normal.
 http://localhost:3000
 ```
 
-Create your account. Settings has four tabs, picked from the black notch
-at the top of the screen: General, Appearance, Resources and About. Open
+Make your PIN in Getting Started. Settings has four tabs, picked from the
+black notch at the top of the screen: General, Appearance, Resources and
+System. Open
 **Resources** (the third icon) and click **Marketplace** to install a theme
 and some modules -- weather, a calendar, whatever you want on your
 dashboard.
@@ -87,7 +88,7 @@ whatever you installed -- even when it's off.
 
 ### Its address on your network
 
-Settings' About tab shows the address other devices use to reach
+Settings' System tab shows the address other devices use to reach
 OmniCore (your laptop, a tablet on the wall). Opened from another
 device, it works that out by itself. Opened on the server itself, it
 can't: from inside Docker, OmniCore only sees an address no other device
@@ -140,7 +141,7 @@ settings and Marketplace, port 3999 for the wizards (`/getting-started` and
 `/create-dashboard`), and port 4000
 to pick which dashboard to show. Run this way it's a development build:
 its version has a `dev` badge, it never updates itself, and Settings'
-About tab shows what's in it, including work not released yet.
+System tab shows what's in it, including work not released yet.
 
 ## Known limitations
 

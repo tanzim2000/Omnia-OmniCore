@@ -1044,7 +1044,7 @@ ${pageStart(own ? {} : { plain: true })}
 		res.json({ ok: true });
 	});
 
-	// --- Updates: the same as Settings' About tab, from here
+	// --- Updates: the same as Settings' System tab, from here
 	app.post("/getting-started/updates/check", async (req, res) => {
 		if (!stillOn(res)) return;
 		const coreUpdater = require("./core-updater");

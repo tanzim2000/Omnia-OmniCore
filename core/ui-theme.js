@@ -810,7 +810,7 @@ function settingsPagesCss() {
 		.dock-button { width: 30em; max-width: 30em; }
 	}
 
-	/* Settings' About tab while an update is being installed: one line
+	/* Settings' System tab while an update is being installed: one line
 	   saying what's happening, one quieter line under it saying what to
 	   expect. The dot pulses while something is still going on. */
 	.update-progress {
@@ -871,7 +871,7 @@ function settingsPagesCss() {
 
 
 
-	/* The About tab: Check now and Update now side by side */
+	/* The System tab: Check now and Update now side by side */
 	.update-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 	.update-buttons { align-items: center; }
 	.update-buttons .glass-block { flex: 1 1 12em; width: auto; margin: 0; }
@@ -2828,17 +2828,23 @@ const SETTINGS_HOME_CSS = `
 		html.home-tabs .home-bento .row3 { grid-row: 3; align-self: stretch; }
 		html.home-tabs .home-bento .r3 { grid-row: 1 / span var(--tall-rows, 3); }
 
-		/* Resources: four big tiles that fill the screen, two rows of the
+		/* Resources: three big tiles that fill the screen, two rows of the
 		   same height. Each has its own place, whatever order the page
-		   has them in (a phone's): Manage Faces wide at the top, Network
-		   and Installed Resources side by side under it, the Marketplace
-		   tall on the right. */
+		   has them in (a phone's): Manage Faces wide at the top, Installed
+		   Resources under it, the Marketplace tall on the right. */
 		html.home-tabs .home-pane[data-pane=resources] .home-bento { grid-template-rows: repeat(2, minmax(0, 1fr)); }
 		html.home-tabs .home-bento > [data-tile=faces] { grid-column: 1 / span 4; grid-row: 1; }
-		html.home-tabs .home-bento > [data-tile=network] { grid-column: 1 / span 2; grid-row: 2; }
-		html.home-tabs .home-bento > [data-tile=installed] { grid-column: 3 / span 2; grid-row: 2; }
+		html.home-tabs .home-bento > [data-tile=installed] { grid-column: 1 / span 4; grid-row: 2; }
 		html.home-tabs .home-bento > [data-tile=marketplace] { grid-column: 5 / span 2; grid-row: 1 / span 2; }
 		html.home-tabs .home-bento > .home-tile { align-self: stretch; }
+
+		/* System: OmniCore and Updates on the first row, then Network,
+		   Security and Factory reset side by side, then the release notes
+		   in what's left */
+		html.home-tabs .home-bento > [data-tile=network] { grid-column: 1 / span 2; grid-row: 2; }
+		html.home-tabs .home-bento > [data-tile=security] { grid-column: 3 / span 2; grid-row: 2; }
+		html.home-tabs .home-bento > [data-tile=factory-reset] { grid-column: 5 / span 2; grid-row: 2; }
+		html.home-tabs .home-pane[data-pane=system] .home-tile { min-height: 0; gap: 0.9em; }
 
 		/* A box never taller than its place; one with more in it scrolls
 		   inside itself (box-scroll, set by the script only when needed) */
@@ -2968,7 +2974,7 @@ const SETTINGS_HOME_CSS = `
 
 	/* ---------------------------------------------------------------
 	   Fact rows — a label on the left and its value on the right, one
-	   under another with a line between them: the About tab, the Network
+	   under another with a line between them: the System tab, the Network
 	   page's Wi-Fi, a face's page (in a .facts list). A .hint in a row
 	   goes under it, across the whole row. .fact-label and .fact-value
 	   are a face's: its value in bold.

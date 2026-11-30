@@ -713,7 +713,7 @@ test("pages: Background and Frosted glass, on Settings' Appearance tab", async (
 	assert.ok(modal.includes('<canvas id="wheel-canvas"'), "a colour wheel of our own");
 	assert.ok(modal.includes("Black (#000000) with white text: the look OmniCore starts"));
 	assert.ok(modal.includes('id="bg-use" disabled>Use</button>'), "nothing to use until something's chosen");
-	assert.ok(page.indexOf('id="background-modal"') > page.indexOf('data-pane="about"'), "outside every box");
+	assert.ok(page.indexOf('id="background-modal"') > page.indexOf('data-pane="system"'), "outside every box");
 
 	for (const source of [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])) {
 		assert.doesNotThrow(() => new vm.Script(source));

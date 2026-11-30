@@ -375,6 +375,14 @@ the setup. Your look is the Appearance tab itself; from it on, the page
 is drawn in the appearance profile rather than the device's dark or
 light. The Omnia logo's room on Welcome is empty until the SVG exists.
 
+**Factory reset** (done): a box on Settings' System tab (About until
+then; Network and Security moved there too, so the machine's own things
+are together and Resources is what goes on the dashboards). After the
+PIN it erases everything OmniCore keeps and starts it again as new. It
+asks whether to keep the Wi-Fi network the server is on now (every other
+one is forgotten) or forget them all. No copy is kept: keeping one is the
+user's job.
+
 **The datasheet.** Each step leaves its own record, by id with a version
 (`appearance-1`). Core goes through it every time it starts: a step with
 no record, or an older version's, is shown. A version bumped later shows
@@ -499,7 +507,7 @@ needs from you" paragraph, and the right `minOmniCore` in the Registry.
     Resources shows the same version.
 - **A manual Update button for a module or theme.** Today they only update
   in the background after a check. Nothing lets a person press Update on
-  one module. (OmniCore itself has Update now, on Settings' About tab.)
+  one module. (OmniCore itself has Update now, on Settings' System tab.)
 - **No uninstall in the UI.** Removing a module or theme still means
   deleting its folder.
 - **Test CI.** `npm test` has 29 test files, but nothing runs them on a
@@ -531,7 +539,7 @@ needs from you" paragraph, and the right `minOmniCore` in the Registry.
   has no H.264, so MP4 was tested on the server side only; try one in
   Chrome, Edge or Safari. Video plays only in formats the browser plays
   (H.264 MP4, VP9 WebM); anything else is refused when it's picked.
-- **Update now through a real restart.** The About tab's Update now is the
+- **Update now through a real restart.** The System tab's Update now is the
   Updates page's own code, moved; it has only been run against tests and a
   fake Docker. The first real release after v2 will show it working.
 - **Auto on real pictures.** It aims at the brightest tenth of the picture
@@ -633,7 +641,7 @@ Settled, so not to be reopened by accident:
 - Nominatim's policy asks that an application can stop using it if the
   OpenStreetMap Foundation asks, without an update. Each install can pick
   another service on the General tab; that's enough.
-- The data folder isn't shown on the About tab. In Docker it's a volume
+- The data folder isn't shown on the System tab. In Docker it's a volume
   (`/app/data` inside the container), which says nothing useful to the
   person looking.
 - The neumorphism look was considered for OmniCore's own interface and

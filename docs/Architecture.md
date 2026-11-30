@@ -77,7 +77,7 @@ administrative label; `title` is decoration on the screen itself.
 
 | Port    | Purpose                                                                                                                                             |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `1303`  | The About face. What OmniCore is and real system facts; its version tile shows a dot when an update is ready (Settings' About tab has it). Unauthenticated.                        |
+| `1303`  | The About face. What OmniCore is and real system facts; its version tile shows a dot when an update is ready (Settings' System tab has it). Unauthenticated.                        |
 | `3000`  | The admin face. Settings, faces, installed resources. OmniCore's own UI; no third-party code ever runs here.                                        |
 | `3999`  | The wizards, each at its own address: `/getting-started` (Getting Started) and `/create-dashboard` (Create Dashboard, the face wizard). `3999/` on its own isn't an address: anything that sends someone there is a bug. |
 | `4000`  | The control face. Face creation, and the registry OmniView will read.                                                                               |
@@ -163,10 +163,11 @@ until the Marketplace puts something in them.
 | `network-passwords.js`     | Saved Wi-Fi passwords, each sealed with AES-256-GCM, for the Guest Wi-Fi widget and the Network page. What a Wi-Fi QR code holds. See Network Management in §8. |
 | `fallback-page.js`         | The built-in "pick a theme" screen shown when a face has no usable theme. Not part of any theme. Carries the same live connection as a theme page, so it swaps itself for a theme picked in Settings and is counted as a screen.                                                                                                                                                                                                                                                                                                                                                                                 |
 | `control-face.js`          | Port 4000. Face registry API, and the welcome face: its title in a box of glass, the faces in a pane under it, the Settings button in the corner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `admin-face.js`            | Port 3000. All settings UI, built from the Default UI's segments. Renders every settings form from declared schemas. The settings home's four tabs (with `settings-home.js`), including the updates and Update now on the About tab.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `admin-face.js`            | Port 3000. All settings UI, built from the Default UI's segments. Renders every settings form from declared schemas. The settings home's four tabs (with `settings-home.js`), including the updates and Update now on the System tab.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `admin-auth.js`            | The admin PIN (4 digits since 2.0.0: no account, no username, no password), its 5 recovery questions and Forgot PIN?'s steps, and sessions. scrypt hashing, constant-time comparison, in-memory sessions. An old password in `admin.json` is deleted when first read. |
 | `pin-recovery.js`          | Forgot PIN?'s three requests (`/omnicore-pin/forgot`, `answers`, `reset`), answered on every port before anything else, through Getting Started's gate. |
-| `security-page.js`         | Settings' Security page (`/security`), from the General tab's Security box: Change PIN and Change recovery questions. |
+| `security-page.js`         | Settings' Security page (`/security`), from the System tab's Security box: Change PIN and Change recovery questions. |
+| `factory-reset.js`         | Factory reset (`/factory-reset`), from the System tab's box: after the PIN, erases everything in the data, modules and themes folders, keeps or forgets the Wi-Fi as asked, tells every dashboard screen, then stops OmniCore so Docker starts it again as new. |
 | `module-loader.js`         | Finds modules, loads their function. **The module contract is documented here.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `module-config.js`         | Reads a module's `module.json` and `settings.json` (through `schema-fields.js`). Applies defaults, cleans submitted values. Spots the refresh setting (`refreshMinutes`) and holds it to a floor of a minute.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `instance-label.js`        | What a widget is called: the label the user typed, else the module's suggestion from its settings (`module.exports.label`), else the module's name. Used by the tile's title and every page that names a widget.                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -1729,6 +1730,29 @@ kept at the end. The dial is the one element in the central theme with a
 look of its own: brushed metal and fixed light colours, the same whatever
 the background or the font colour.
 
+### Factory reset
+
+`factory-reset.js`, from the Factory reset box on the System tab
+(`/factory-reset`, behind the sign-in). The page asks for the PIN on the
+dial (`POST /factory-reset/check`, which also says what the Wi-Fi question
+can offer: `{ canChange, ssid }`), then shows what's erased and, when
+OmniCore looks after the Wi-Fi, **Keep** or **Forget**. `POST
+/factory-reset { pin, wifi }` is answered at once (202), then `erase()`:
+
+1. The Wi-Fi, through `network-page.js`: every known network but the
+   current one is forgotten; with Forget, the current one too, last
+   (`forget(ssid, deps, { evenCurrent: true })`, the one caller allowed
+   to). Keep holds on to the current network's saved password.
+2. Every dashboard screen is sent `omnicore-reset` (`face-events.js`): it
+   waits for OmniCore to answer again and opens the welcome address.
+3. Everything in the data, modules and themes folders goes; the folders
+   stay (Docker volumes). No copy is kept.
+4. The kept password is saved again, under a new key.
+5. OmniCore stops (`process.exit(0)`); `restart: unless-stopped` starts it
+   again, as new, and Getting Started asks for everything. The page that
+   erased it waits for the screen before Getting Started (a 423) and opens
+   it. A development build started by hand has to be started again.
+
 ### Appearance profiles (`.ocap`)
 
 Since 2.0.0 there's no Light or Dark mode: how OmniCore's own pages look
@@ -1798,11 +1822,13 @@ page, switched by a small script (`settings-home.js`): **General**
 an empty box on a third row kept for what's coming; every tab's second
 row reaches the bottom, so tabs end level),
 **Appearance** (Frosted glass, Background with a Back button: Top left |
-Bottom right switch, the tab's saving box, Typography), **Resources** (Network,
-Manage Faces, Installed Resources, the Marketplace: Manage Faces wide on
-top, Network and Installed Resources under it, the Marketplace tall on the
-right; on a phone in that order, Network first) and **About** (the version and the address, the
-updates, the release notes). A black notch hangs from the top edge (the
+Bottom right switch, the tab's saving box, Typography), **Resources** (what
+goes on the dashboards: Manage Faces wide on top, Installed Resources under
+it, the Marketplace tall on the right; on a phone in that order) and
+**System** (the machine itself: the version and the address, and the
+updates, on the first row; Network, Security and Factory reset, each a box
+opening its own page, on the second; the release notes in what's left. It
+was About until 2.0.0's PIN step, and `/#about` still arrives on it). A black notch hangs from the top edge (the
 top corners curve outward, drawn by two small quarter circles) and holds an
 icon per tab. The picked tab has clear glass on its icon: a tint, a bright
 rim and a little more light from `backdrop-filter`, never a blur, and the
@@ -2230,7 +2256,7 @@ light.
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Themes**                  | Untrusted. Static files, no server side, no write endpoints. Structurally sandboxed.                                                                                                                                                                                                                                |
 | **Modules**                 | Reviewed before listing (§5b), then trusted like any dependency you'd install -- full Node access, narrowed only by what `omni` actually hands over (§5a).                                                                                                                                                          |
-| **Admin face (3xxx)**       | Behind login. Where essentially everything is written; a POST must be JSON (or, on the two background upload routes only, `application/octet-stream`), so a page on another port (a theme's script) can't send one. Open reads: `GET /version` (version, a per-start id, Docker's health verdict), so the About tab can follow an update through the restart that signs everyone out; the UI font; and the background picture, which the sign-in page shows. |
+| **Admin face (3xxx)**       | Behind login. Where essentially everything is written; a POST must be JSON (or, on the two background upload routes only, `application/octet-stream`), so a page on another port (a theme's script) can't send one. Open reads: `GET /version` (version, a per-start id, Docker's health verdict), so the System tab can follow an update through the restart that signs everyone out; the UI font; and the background picture, which the sign-in page shows. |
 | **Control face (4000)**     | Unauthenticated. Face creation and city lookup live here. Worth revisiting.                                                                                                                                                                                                                                         |
 | **Dashboard faces (4001+)** | Unauthenticated. Serves data, `GET /time`, and static files, plus one write: `POST /select-theme`, used by the no-theme fallback screen.                                                                                                                                                                            |
 | **Inports (2001+)**         | Unauthenticated. One write: `POST /<instance-id>/input`, reaching a module's `onInput`. Not yet solved -- see §5c; planned to be covered by the same future auth work as the control face. Because an Inport belongs to a face rather than an instance, that auth will cover every module behind it at once.        |
@@ -2265,7 +2291,7 @@ one thing afterwards**. A wizard is the wrong shape for editing.
 
 Two ways in, one way through. Every six hours `core-update-scheduler.js`
 checks GitHub's release tags for a newer version of the same major and
-installs it. Settings' About tab (admin face, `/#about`) offers **Update
+installs it. Settings' System tab (admin face, `/#system`) offers **Update
 now** for the same install, started on purpose; the button appears only
 once a check has found something, and asks first. Both call
 `coreUpdater.applyUpdate()`, which lets one update run at a time: a second
@@ -2311,7 +2337,7 @@ A major version (2.0.0 on 1.x) is never installed by the scheduler. The
 same check (`checkForUpdate`) also finds the newest release of the **next**
 major (`nextMajor`, kept in `update-checks.json`), and Settings offers it:
 in 1.20, a box at the top of the Settings home and "OmniCore 2 is here!" on
-the version pill; from 2.0, a row at the top of the About tab's Updates box
+the version pill; from 2.0, a row at the top of the System tab's Updates box
 ("OmniCore 3 is here!", not a box of its own, since the tab's six columns
 are full) and the dot on About in the notch. Either opens a pop-up with
 that version's document,

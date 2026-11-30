@@ -519,7 +519,7 @@ const sections = [
 				base: "segment-clickable",
 				title: "Link tile",
 				sel: ".home-tile > svg · .tile-text",
-				desc: "A whole box that is a link, with a big icon at the top and its name and a line under it at the foot: the Resources tab's Network, Manage Faces, Installed Resources and Marketplace. It glows on hover like any clickable box, and takes whatever room its place on the grid gives it.",
+				desc: "A whole box that is a link, with a big icon at the top and its name and a line under it at the foot: the Resources tab's Manage Faces, Installed Resources and Marketplace, and the System tab's Network, Security and Factory reset. It glows on hover like any clickable box, and takes whatever room its place on the grid gives it (on the System tab, no taller than it needs, so the release notes keep their room).",
 				demo: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:1em;max-width:36em"><a class="segment clickable home-tile" href="#link-tile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span class="tile-text"><strong>Manage Faces</strong><span>Create, edit and remove dashboards</span></span></a></div>`,
 				code: '<a class="segment clickable home-tile" href="/faces">\n\t<svg>…</svg>\n\t<span class="tile-text"><strong>Manage Faces</strong><span>Create, edit and remove dashboards</span></span>\n</a>\n\n// or let settings-home.js write it:\ntileHtml("/faces", "faces", "Manage Faces", "Create, edit and remove dashboards", "c4 row1")'
 			},
@@ -880,7 +880,7 @@ const sections = [
 				id: "place-warning",
 				title: "Warning in a box",
 				sel: ".place-warning",
-				desc: "A note in a quiet well that something won't work as it reads: Place search, when the Primary needs a key with none saved.",
+				desc: "A note in a quiet well that something won't work as it reads, or can't be undone: Place search, when the Primary needs a key with none saved; Factory reset, before Erase OmniCore.",
 				demo: `<p class="place-warning" style="max-width:28em">GeoNames has no key saved, so every search goes straight to Nominatim.</p>`,
 				code: "<p class=\"place-warning\" hidden>…</p>"
 			},

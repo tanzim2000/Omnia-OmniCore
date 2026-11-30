@@ -5,9 +5,12 @@
 //                a search
 //   Appearance   Frosted glass, Background (with the Back button's
 //                corner), Appearance Mode, Typography
-//   Resources    Network, Manage Faces, Installed Resources, the
-//                Marketplace
-//   About        OmniCore itself, and its updates
+//   Resources    What goes on the dashboards: Manage Faces, Installed
+//                Resources, the Marketplace
+//   System       The machine itself: OmniCore's version and address, its
+//                updates and release notes, Network, Security and
+//                Factory reset (About until 2.0.0's PIN step; /#about
+//                still arrives here)
 //
 // THE NOTCH
 //
@@ -29,7 +32,7 @@
 // so a tap never leaves a name stuck open). Every tab has its name for
 // screen readers. The tab picked has a piece of clear glass on its icon,
 // with no blur so the icon stays sharp, and the glass slides from tab to
-// tab. A dot on About means an update is ready. The icons are drawn here,
+// tab. A dot on System means an update is ready. The icons are drawn here,
 // by hand, as SVG: no icon font, nothing from the internet.
 //
 // THE MOVEMENT (sideways since the v2 test run)
@@ -97,13 +100,20 @@ const TABS = [
 			'<rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'
 	},
 	{
-		id: "about",
-		label: "About",
-		icon: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r="0.7" fill="currentColor"/>'
+		id: "system",
+		label: "System",
+		icon:
+			'<rect x="4" y="4" width="16" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="16" height="6.5" rx="1.6"/>' +
+			'<circle cx="8" cy="7.25" r="0.9" fill="currentColor" stroke="none"/><circle cx="8" cy="16.75" r="0.9" fill="currentColor" stroke="none"/>'
 	}
 ];
 
-// The icons for the Resources tab's boxes, the same way
+// What the System tab was called before 2.0.0's PIN step. An old link
+// (/#about) or a browser that remembers it still arrives on System.
+const OLD_TAB_IDS = { about: "system" };
+
+// The icons for the boxes that open a page (Resources and System), the
+// same way
 const TILE_ICONS = {
 	network:
 		'<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.2a9.5 9.5 0 0 1 13 0"/><path d="M8.7 15.4a5 5 0 0 1 6.6 0"/>' +
@@ -113,7 +123,8 @@ const TILE_ICONS = {
 	installed: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
 	security:
 		'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>' +
-		'<circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>'
+		'<circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
+	reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'
 };
 
 function svg(paths, size) {
@@ -123,16 +134,16 @@ function svg(paths, size) {
 	);
 }
 
-// The notch. `updateReady` puts the dot on About.
+// The notch. `updateReady` puts the dot on System.
 function notchHtml(updateReady) {
 	return `
 	<nav class="notch" data-omni-notch aria-label="Settings sections">
 		<span class="nb-pill" aria-hidden="true"></span>
 		${TABS.map(
 			(tab) => `<a class="nb" href="#${tab.id}" data-tab="${tab.id}" aria-label="${tab.label}${
-				tab.id === "about" && updateReady ? ", an update is ready" : ""
+				tab.id === "system" && updateReady ? ", an update is ready" : ""
 			}">${svg(tab.icon, 22)}${
-				tab.id === "about" && updateReady ? '<span class="nb-dot" aria-hidden="true"></span>' : ""
+				tab.id === "system" && updateReady ? '<span class="nb-dot" aria-hidden="true"></span>' : ""
 			}<span class="nl" aria-hidden="true">${tab.label}</span></a>`
 		).join("")}
 	</nav>`;
@@ -195,10 +206,16 @@ function homeHtml(panes, updateReady) {
 const STARTING_TAB_SCRIPT = `
 (function () {
 	var ids = ${JSON.stringify(TABS.map((tab) => tab.id))};
+	var old = ${JSON.stringify(OLD_TAB_IDS)};
 	var root = document.documentElement;
 	var wanted = location.hash.slice(1);
+	if (old[wanted]) {
+		wanted = old[wanted];
+		history.replaceState(null, "", "#" + wanted);
+	}
 	if (ids.indexOf(wanted) === -1) {
 		try { wanted = localStorage.getItem("omnicore-settings-tab") || ""; } catch (error) { wanted = ""; }
+		if (old[wanted]) wanted = old[wanted];
 	}
 	var index = Math.max(0, ids.indexOf(wanted));
 	root.classList.add("home-tabs", "home-still");
@@ -590,10 +607,11 @@ const HOME_SCRIPT = `
 		});
 	});
 
-	// A link to /#about from somewhere else on the page, or the browser's
-	// own going back between tabs
+	// A link to /#system from somewhere else on the page, or the browser's
+	// own going back between tabs (an old /#about arrives on System)
 	window.addEventListener("hashchange", function () {
 		var id = location.hash.slice(1);
+		if (id === "about") id = "system";
 		if (ids.indexOf(id) !== -1 && id !== current) show(id, true);
 	});
 

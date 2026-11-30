@@ -1,6 +1,6 @@
 // core/security-page.js
 // Settings' Security page (/security), from the Security box on the
-// General tab: the admin PIN and its recovery questions.
+// System tab: the admin PIN and its recovery questions.
 //
 //   PIN                  Change PIN: the PIN now (with Forgot PIN?), then
 //                        the new one, then the same again
@@ -190,7 +190,7 @@ function pageScript() {
 // page(), so the Security page looks like the rest of Settings.
 function attach(app, { page }) {
 	app.get(PAGE_PATH, (req, res) => {
-		res.send(page("Security", PAGE_BODY, pageScript(), "", "/#general"));
+		res.send(page("Security", PAGE_BODY, pageScript(), "", "/"));
 	});
 
 	// Whether a PIN is the PIN (the first step of Change PIN)

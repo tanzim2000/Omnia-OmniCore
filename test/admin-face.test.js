@@ -169,13 +169,13 @@ async function asRelease(version, run) {
 	}
 }
 
-test("updates: the About tab reports never having checked", async () => {
+test("updates: the System tab reports never having checked", async () => {
 	await asRelease("v1.0.0", async () => {
 		// The Updates page is on the settings home's About tab since v2,
 		// and its old address opens the tab
 		const old = await fetch(`http://127.0.0.1:${PORT}/updates`, { headers: { cookie }, redirect: "manual" });
 		assert.equal(old.status, 302);
-		assert.equal(old.headers.get("location"), "/#about");
+		assert.equal(old.headers.get("location"), "/#system");
 
 		const response = await fetch(`http://127.0.0.1:${PORT}/`, {
 			headers: { cookie }

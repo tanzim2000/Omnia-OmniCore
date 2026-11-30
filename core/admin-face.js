@@ -2475,7 +2475,7 @@ function homeAddress() {
 	return /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(raw) ? raw : null;
 }
 
-// The About tab's updates. Until v2 they were a page of their own,
+// The System tab's updates. Until v2 they were a page of their own,
 // /updates; that address now opens the tab:
 //
 //   aboutBox    which OmniCore this is: version, its address on the home
@@ -2628,7 +2628,7 @@ async function updatesPanel() {
 		</div>`;
 
 	const notesBox = `
-		<div class="segment c6 row2 release-notes" id="release-notes">
+		<div class="segment c6 row3 release-notes" id="release-notes">
 			<h2>Release notes</h2>
 			<div class="notes-body" id="notes-body" aria-live="polite"><p class="hint">Loading the notes...</p></div>
 		</div>`;
@@ -2982,7 +2982,7 @@ async function updatesPanel() {
 	return { aboutBox, updatesBox, notesBox, majorModal, script, updateReady: offered || Boolean(last.nextMajor) };
 }
 
-// The release notes for the About tab, as headings and HTML, in the order
+// The release notes for the System tab, as headings and HTML, in the order
 // they're shown: what a newer version brings, what isn't released yet (a
 // development build only), and what's in this one
 async function releaseNotes() {
@@ -3343,7 +3343,7 @@ function startAdminFace() {
 
 	// Which OmniCore is answering: its version, a name for this particular
 	// start of it, and how healthy Docker thinks it is. Open, because the
-	// About tab asks it while an update restarts OmniCore -- and a
+	// System tab asks it while an update restarts OmniCore -- and a
 	// restart signs everyone out (sessions live in memory), so by the
 	// time the new version answers, the page asking isn't signed in any
 	// more. Nothing here is secret: the About face shows the version and
@@ -3566,36 +3566,46 @@ function startAdminFace() {
 
 		// --- Resources ------------------------------------------------------
 
-		// In the order a phone held upright stacks them. On a wider screen
-		// each has its own place (settings-home.js): Manage Faces wide at
-		// the top, Network and Installed Resources side by side under it,
-		// the Marketplace tall on the right.
-		//
-		// The Network box is a plain box saying why when OmniCore can't
-		// change the Wi-Fi here (no Docker, no Wi-Fi tools, a Wi-Fi it
-		// can't drive). Known at once, or found out once the page is open
-		// (network-page.js, TILE_SCRIPT).
-		const networkAbility = networkPage.ability();
-		const networkTile =
-			networkAbility && networkAbility.canChange === false
-				? settingsHome.staticTileHtml("network", "Network", networkAbility.message, "c2 row2", 'data-tile="network"')
-				: settingsHome.tileHtml("/network", "network", "Network", "The server's Wi&#8209;Fi, and the networks around", "c2 row2", 'data-tile="network"');
+		// What goes on the dashboards. In the order a phone held upright
+		// stacks them. On a wider screen each has its own place (ui-theme.js):
+		// Manage Faces wide at the top, Installed Resources under it, the
+		// Marketplace tall on the right.
 		const resourcesPane =
-			networkTile +
 			settingsHome.tileHtml("/faces", "faces", "Manage Faces", "Create, edit and remove dashboards", "c4 row1", 'data-tile="faces"') +
 			settingsHome.tileHtml(
 				"/installed",
 				"installed",
 				"Installed Resources",
 				"What's installed, its versions, and what has an update waiting",
-				"c2 row2",
+				"c4 row2",
 				'data-tile="installed"'
 			) +
 			settingsHome.tileHtml("/marketplace", "marketplace", "Marketplace", "Modules and themes to install", "c2 r2", 'data-tile="marketplace" data-market-slides');
 
-		// --- About ----------------------------------------------------------
+		// --- System ---------------------------------------------------------
 
+		// The machine itself. OmniCore (its version and address) and Updates
+		// in the first row; Network, Security and Factory reset, each a box
+		// opening a page of its own, in the second; the release notes in
+		// what's left.
+		//
+		// The Network box is a plain box saying why when OmniCore can't
+		// change the Wi-Fi here (no Docker, no Wi-Fi tools, a Wi-Fi it
+		// can't drive). Known at once, or found out once the page is open
+		// (network-page.js, TILE_SCRIPT).
 		const updates = await updatesPanel();
+		const networkAbility = networkPage.ability();
+		const networkTile =
+			networkAbility && networkAbility.canChange === false
+				? settingsHome.staticTileHtml("network", "Network", networkAbility.message, "c2 row2", 'data-tile="network"')
+				: settingsHome.tileHtml("/network", "network", "Network", "The server's Wi&#8209;Fi, and the networks around", "c2 row2", 'data-tile="network"');
+		const systemPane =
+			updates.aboutBox +
+			updates.updatesBox +
+			networkTile +
+			settingsHome.tileHtml("/security", "security", "Security", "Your PIN and recovery questions", "c2 row2", 'data-tile="security"') +
+			settingsHome.tileHtml("/factory-reset", "reset", "Factory reset", "Erase everything and start again as new", "c2 row2", 'data-tile="factory-reset"') +
+			updates.notesBox;
 
 		const body = settingsHome.homeHtml(
 			{
@@ -3604,13 +3614,13 @@ function startAdminFace() {
 					places.placeBox +
 					places.keysBox +
 					places.tryBox +
-					// Security, under Saved keys and Try a city search: the
-					// admin PIN and its recovery questions, on a page of
-					// their own
-					settingsHome.tileHtml("/security", "security", "Security", "Your PIN and recovery questions", "c4 row3", 'data-tile="security"'),
+					// Room kept for what's coming to this tab: an empty box
+					// under Saved keys and Try a city search, so the tab ends
+					// level like the others
+					`<div class="segment c4 row3" id="general-more" aria-hidden="true"></div>`,
 				appearance: pane.boxes,
 				resources: resourcesPane,
-				about: updates.aboutBox + updates.updatesBox + updates.notesBox
+				system: systemPane
 			},
 			updates.updateReady
 		) + `
@@ -4068,11 +4078,11 @@ function startAdminFace() {
 						var answer = await response.json().catch(function () { return {}; });
 						if (!response.ok) throw new Error(answer.error || "It couldn't be started.");
 
-						// The About tab's Updates box follows it from here,
+						// The System tab's Updates box follows it from here,
 						// through the restart: it picks up an update already
 						// under way when the page opens
 						closeModal("major-modal");
-						location.hash = "about";
+						location.hash = "system";
 						location.reload();
 					} catch (error) {
 						starting = false;
@@ -5100,12 +5110,12 @@ function startAdminFace() {
 	// through the same coreUpdater.applyUpdate(), started on purpose. The
 	// page then follows it all the way: downloading, OmniCore restarting,
 	// and the new version coming up healthy (or being rolled back).
-	// The Updates page moved onto the settings home's About tab (v2)
+	// The Updates page moved onto the settings home's System tab (v2)
 	app.get("/updates", (req, res) => {
-		res.redirect("/#about");
+		res.redirect("/#system");
 	});
 
-	// The About tab's release notes, fetched once the page is up
+	// The System tab's release notes, fetched once the page is up
 	app.get("/updates/notes", async (req, res) => {
 		res.setHeader("Cache-Control", "no-store");
 		res.json({ sections: await releaseNotes() });
@@ -5224,6 +5234,10 @@ function startAdminFace() {
 	// The Security page, from the Security box on the General tab: the
 	// admin PIN and its recovery questions (see security-page.js)
 	require("./security-page").attach(app, { page });
+
+	// The Factory reset page, from the Factory reset box on the System
+	// tab (see factory-reset.js)
+	require("./factory-reset").attach(app, { page });
 
 	app.get("/updates/major", async (req, res) => {
 		const offer = await majorOffer.build();
