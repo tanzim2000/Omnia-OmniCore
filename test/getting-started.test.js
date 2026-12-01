@@ -487,6 +487,15 @@ test("steps: Updates, then Done opens OmniCore again", async () => {
 	assert.ok(look.html.includes("function setUpAskFirst"), "with its choices that ask first");
 	assert.ok(look.html.includes('"dash-widget-" + index') && look.html.includes('"dash-theme-settings"'), "a page per widget, then the theme's");
 	assert.ok(look.html.includes("<h1>Review your dashboard</h1>") && look.html.includes(">Create dashboard</button>"), "a review, which makes it");
+	// Landscape: the review is two boxes side by side, its buttons under
+	// them, outside the boxes; a theme's settings are two columns
+	const reviewSheet = look.html.slice(look.html.indexOf('data-step="dash-review"'), look.html.indexOf("</section>", look.html.indexOf('data-step="dash-review"')));
+	assert.ok(look.html.includes('<section class="gs-sheet gs-stack gs-full" data-step="dash-review" hidden>'));
+	assert.ok(reviewSheet.indexOf('<div class="wizard-split">') < reviewSheet.indexOf('class="buttons to-end"'));
+	assert.match(reviewSheet, /<\/div>\s*<\/div>\s*<div class="buttons to-end">/, "the buttons after both boxes, not in one");
+	assert.ok(look.html.includes(`'<div class="form-columns">' + form.themeHtml(themeConfig)`), "the theme's settings in columns");
+	const css = require("../core/ui-theme").uiStyles();
+	assert.ok(/@media \(orientation: landscape\) \{\s*\.form-columns \{ column-count: 2;/.test(css), "two columns on a landscape screen");
 	assert.ok(!look.html.includes("Each widget's settings are in Settings, Manage Faces."), "set up here now");
 	assert.ok(look.html.includes("<h1>Name your first dashboard</h1>") && look.html.includes(">Skip creating dashboard</button>"));
 	assert.ok(look.html.includes('title: "Skip creating a dashboard?"'), "asked first");

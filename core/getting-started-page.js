@@ -352,15 +352,24 @@ function dashboardSheet() {
 			<button type="button" class="glass" data-next>Next</button>
 		</div>
 	</section>
-	<section class="gs-sheet" data-step="dash-review" hidden>
-		<div class="segment">
+	<section class="gs-sheet gs-stack gs-full" data-step="dash-review" hidden>
+		<div class="segment gs-head">
 			<h1>Review your dashboard</h1>
 			<p class="lede">This is what will be made. Go back to change anything; it can all be changed later in Settings, Manage Faces, too.</p>
-			<div id="gs-dash-review"></div>
-			<div class="buttons to-end">
-				<span class="status" id="gs-dash-review-status" aria-live="polite"></span>${backButton(true)}
-				<button type="button" class="glass" data-next>Create dashboard</button>
+		</div>
+		<div class="wizard-split">
+			<div class="segment">
+				<h2>Your dashboard</h2>
+				<div class="segment-scroll" id="gs-dash-review"></div>
 			</div>
+			<div class="segment">
+				<h2>Widgets</h2>
+				<div class="segment-scroll" id="gs-dash-review-widgets"></div>
+			</div>
+		</div>
+		<div class="buttons to-end">
+			<span class="status" id="gs-dash-review-status" aria-live="polite"></span>${backButton(true)}
+			<button type="button" class="glass" data-next>Create dashboard</button>
 		</div>
 	</section>`;
 }
@@ -973,6 +982,7 @@ function pageScript(plan) {
 			var available = document.getElementById("gs-dash-available");
 			var pickedList = document.getElementById("gs-dash-picked");
 			var review = document.getElementById("gs-dash-review");
+			var reviewWidgets = document.getElementById("gs-dash-review-widgets");
 
 			// What's installed (widget-form.js: formModules and formThemes),
 			// and the dashboard being made, held here until Create dashboard
@@ -1121,8 +1131,8 @@ function pageScript(plan) {
 			// --- The pages made as it goes: one per widget, then the theme's
 			// settings when it has any. Made again each time Add widgets is
 			// left, keeping what was set for the widgets still on it.
-			function sheetHtml(id, wide, inside, buttons) {
-				return '<section class="gs-sheet' + (wide ? " gs-stack gs-full" : "") + '" data-step="' + id + '" data-made hidden>' +
+			function sheetHtml(id, kind, inside, buttons) {
+				return '<section class="gs-sheet gs-stack ' + kind + '" data-step="' + id + '" data-made hidden>' +
 					inside +
 					'<div class="buttons to-end">' +
 						'<span class="status" id="gs-' + id + '-status" aria-live="polite"></span>' +
@@ -1173,7 +1183,7 @@ function pageScript(plan) {
 					var id = "dash-widget-" + index;
 					add(
 						id,
-						sheetHtml(id, true,
+						sheetHtml(id, "gs-full",
 							'<div class="segment gs-head">' +
 								"<h1>Set up your widgets</h1>" +
 								'<p class="lede">Widget ' + (index + 1) + " of " + widgets.length + ". It can all be changed later in Settings, Manage Faces.</p>" +
@@ -1202,11 +1212,14 @@ function pageScript(plan) {
 				if (theme && theme.schema && theme.schema.length) {
 					add(
 						"dash-theme-settings",
-						sheetHtml("dash-theme-settings", false,
-							'<div class="segment" data-widget-form>' +
+						// Its fields in two columns on a landscape screen
+						sheetHtml("dash-theme-settings", "gs-wide",
+							'<div class="segment gs-head">' +
 								"<h1>" + form.escapeHtml(theme.name || theme.id) + "</h1>" +
 								'<p class="lede">How your dashboard looks in this theme.</p>' +
-								form.themeHtml(themeConfig) +
+							"</div>" +
+							'<div class="segment" data-widget-form>' +
+								'<div class="form-columns">' + form.themeHtml(themeConfig) + "</div>" +
 							"</div>",
 							"Next"
 						),
@@ -1218,7 +1231,8 @@ function pageScript(plan) {
 				Array.prototype.splice.apply(PAGES, [after + 1, 0].concat(made));
 			}
 
-			// The review: the dashboard's name and theme, and each widget
+			// The review, in two boxes (side by side on a landscape screen):
+			// the dashboard's name and theme, and each widget
 			function drawReview() {
 				var theme = pickedTheme();
 				var rows = widgets.map(function (widget) {
@@ -1227,10 +1241,8 @@ function pageScript(plan) {
 				}).join("");
 				review.innerHTML =
 					'<div class="review-row"><strong>Name</strong><span>' + form.escapeHtml(nameField.value.trim()) + "</span></div>" +
-					'<div class="review-row"><strong>Theme</strong><span>' + form.escapeHtml(theme ? theme.name || theme.id : "none") + "</span></div>" +
-					'<div class="part"><h2>Widgets</h2>' +
-						(rows || '<div class="empty">No widgets: the dashboard starts empty.</div>') +
-					"</div>";
+					'<div class="review-row"><strong>Theme</strong><span>' + form.escapeHtml(theme ? theme.name || theme.id : "none") + "</span></div>";
+				reviewWidgets.innerHTML = rows || '<div class="empty">No widgets: the dashboard starts empty.</div>';
 			}
 
 			// Skip creating dashboard: asked first, then the whole step is

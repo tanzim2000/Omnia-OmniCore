@@ -1936,6 +1936,17 @@ function otherPagesCss() {
 		scrollbar-color: var(--scroll-thumb) transparent;
 	}
 
+	/* A theme's settings (both wizards): on a screen wider than it is
+	   tall, the fields in two columns, top to bottom then on, in a wider
+	   box, so a long list fits the screen rather than running off it */
+	@media (orientation: landscape) {
+		.form-columns { column-count: 2; column-gap: 1.75em; }
+		.form-columns > .field { break-inside: avoid; }
+		.form-columns > .field:first-child { margin-top: 0; }
+		.wizard-single.wide { max-width: clamp(40em, 85vw, 72em); }
+		.gs-sheet.gs-wide { max-width: 72em; }
+	}
+
 	.wizard-single::-webkit-scrollbar { width: 8px; }
 	.wizard-single::-webkit-scrollbar-track { background: transparent; }
 	.wizard-single::-webkit-scrollbar-thumb {

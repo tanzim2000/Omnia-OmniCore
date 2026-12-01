@@ -531,12 +531,15 @@ function renderWizard(data) {
 		function renderThemeStep() {
 			const theme = selectedTheme();
 
-			return '<div class="segment wizard-single">' +
+			// Two columns on a landscape screen (.form-columns)
+			return '<div class="segment wizard-single wide">' +
 				"<h2>" + escapeHtml(theme.name) + "</h2>" +
-				form.themeHtml(face.themeConfig) +
+				'<div class="form-columns">' + form.themeHtml(face.themeConfig) + "</div>" +
 			"</div>";
 		}
 
+		// The review, in Create Dashboard's two boxes: the face itself, and
+		// its modules (side by side on a landscape screen, .wizard-split)
 		function renderReviewStep() {
 			const rows = face.instances.map(function (instance) {
 				return '<div class="review-row">' +
@@ -547,17 +550,25 @@ function renderWizard(data) {
 
 			const theme = THEMES.find(function (t) { return t.id === face.theme; });
 
-			return '<div class="segment wizard-single">' +
-				'<div class="review-row"><strong>Name</strong><span>' +
-					escapeHtml(face.name || NEXT_NAME) + "</span></div>" +
-				'<div class="review-row"><strong>Title</strong><span>' +
-					escapeHtml(face.title || "none") + "</span></div>" +
-				'<div class="review-row"><strong>Theme</strong><span>' +
-					escapeHtml(theme ? theme.name : "none") + "</span></div>" +
-				'<div class="review-row"><strong>ID</strong><span>' +
-					NEXT_NUMBER + "</span></div>" +
-				'<div class="part"><h2>Modules</h2>' +
-					(rows || '<div class="empty">No modules on this face.</div>') +
+			return '<div class="wizard-split">' +
+				'<div class="segment">' +
+					"<h2>This face</h2>" +
+					'<div class="segment-scroll">' +
+						'<div class="review-row"><strong>Name</strong><span>' +
+							escapeHtml(face.name || NEXT_NAME) + "</span></div>" +
+						'<div class="review-row"><strong>Title</strong><span>' +
+							escapeHtml(face.title || "none") + "</span></div>" +
+						'<div class="review-row"><strong>Theme</strong><span>' +
+							escapeHtml(theme ? theme.name : "none") + "</span></div>" +
+						'<div class="review-row"><strong>ID</strong><span>' +
+							NEXT_NUMBER + "</span></div>" +
+					"</div>" +
+				"</div>" +
+				'<div class="segment">' +
+					"<h2>Modules</h2>" +
+					'<div class="segment-scroll">' +
+						(rows || '<div class="empty">No modules on this face.</div>') +
+					"</div>" +
 				"</div>" +
 			"</div>";
 		}

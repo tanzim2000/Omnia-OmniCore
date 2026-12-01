@@ -362,6 +362,9 @@ test("wizard: hands the browser the widget types and OmniCore's own picker", asy
 	assert.ok(html.includes("function widgetsAttribute("), "the shared tagging rule is in the page");
 	assert.ok(html.includes("function pickerHtml("), "and the shared picker");
 	assert.ok(html.includes("function applyWidgetFilter("), "and the script that drives it");
+	assert.ok(html.includes("function widgetForm(context)"), "the settings form shared with Getting Started");
+	assert.ok(html.includes(`'<div class="form-columns">' + form.themeHtml(face.themeConfig)`), "the theme's settings in columns on a landscape screen");
+	assert.ok(html.includes("<h2>This face</h2>") && html.includes("<h2>Modules</h2>"), "the review in two boxes");
 });
 
 test("wizard: a face is created with the picked widget type, cleaned like any save", async () => {
