@@ -22,13 +22,9 @@
 // tip of the notch's right ear, where it meets the top edge, is on the
 // first line, a third of the way across.
 //
-// Beside it, near the top right, the island: three black pieces in a row.
+// Beside it, near the top right with some room above it, the island: two
+// black pieces in a row.
 //
-//   the health circle   green with a tick (up to date), yellow (an update
-//                       is ready), red (the last check failed), or DEV in
-//                       white on blue (a development build, which never
-//                       updates: it pulls code and builds from that).
-//                       It opens the System tab.
 //   the wheel           a pill with a ribbed drum turning inside it, like
 //                       an old radio's tuning wheel, the four tab names
 //                       printed round it. The one in the middle is the
@@ -123,15 +119,6 @@ const TILE_ICONS = {
 	reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'
 };
 
-// The health circle: what each state says to a screen reader, and what it
-// shows. DEV is written, not drawn.
-const HEALTH = {
-	ok: { label: "System: up to date", icon: '<path d="M5 12.5l4.5 4.5L19 7"/>' },
-	update: { label: "System: an update is ready", icon: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>' },
-	failed: { label: "System: the last update check failed", icon: '<path d="M12 6v8"/><circle cx="12" cy="18.5" r="0.6" fill="currentColor"/>' },
-	dev: { label: "System: a development build", text: "DEV" }
-};
-
 function svg(paths, size) {
 	return (
 		`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" ` +
@@ -146,21 +133,15 @@ function notchHtml() {
 	<div class="notch" data-omni-notch><h1 class="notch-title">Settings</h1></div>`;
 }
 
-// The island: the health circle, the wheel and the Wi-Fi circle.
+// The island: the wheel and the Wi-Fi circle.
 //
-// `status` says what the circles show:
-//   health    "ok", "update", "failed" or "dev" (admin-face.js, from the
-//             last update check; anything else is "ok")
-//   network   false when OmniCore can't change the Wi-Fi here: the Wi-Fi
-//             circle is then a plain circle, not a link to the Network page
+// `status.network` is false when OmniCore can't change the Wi-Fi here: the
+// Wi-Fi circle is then a plain circle, not a link to the Network page.
 //
 // The wheel has two parts. Its drum (.wheel-drum) is drawn by the script,
 // a slider for screen readers and the keyboard. Its links (.wheel-links)
 // are for a browser without the script, which never sees the drum.
 function islandHtml(status = {}) {
-	const health = HEALTH[status.health] ? status.health : "ok";
-	const shown = HEALTH[health];
-	const healthInside = shown.text ? `<span class="island-dev">${shown.text}</span>` : svg(shown.icon, 30);
 	const wifiIcon = svg(TILE_ICONS.network, 28);
 	const wifi =
 		status.network === false
@@ -168,7 +149,6 @@ function islandHtml(status = {}) {
 			: `<a class="island-wifi" href="/network" aria-label="Network">${wifiIcon}</a>`;
 	return `
 	<div class="island" data-omni-island>
-		<a class="island-health health-${health}" href="#system" aria-label="${shown.label}">${healthInside}</a>
 		<div class="island-wheel">
 			<div class="wheel-drum" role="slider" tabindex="0" aria-label="Settings tab"
 				aria-valuemin="0" aria-valuemax="${TABS.length - 1}" aria-valuenow="0" aria-valuetext="${TABS[0].label}"><canvas aria-hidden="true"></canvas></div>
@@ -682,15 +662,6 @@ const HOME_SCRIPT = `
 			show(link.getAttribute("data-tab"), true);
 		});
 	});
-
-	// The health circle opens the System tab
-	var health = document.querySelector(".island-health");
-	if (health) {
-		health.addEventListener("click", function (event) {
-			event.preventDefault();
-			show("system", true);
-		});
-	}
 
 	show(root.getAttribute("data-tab") || ids[0], false);
 	fit();

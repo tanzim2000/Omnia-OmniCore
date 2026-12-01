@@ -628,8 +628,7 @@ flick and scroll the wheel (the strip should follow without a jump, and a
 phone's scroll snapping shouldn't pull it back while it's held), swipe the
 tabs (the wheel should turn with them), and hear the click (a browser
 only plays sound once the page has been touched). Look at the island over
-a picture, a bright colour and with black text. The yellow and red health
-circles can only be seen with an update waiting or a check that failed.
+a picture, a bright colour and with black text.
 
 ## Marketplace pictures: left to do
 

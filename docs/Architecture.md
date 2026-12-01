@@ -195,7 +195,7 @@ until the Marketplace puts something in them.
 | `place-search-ui.js`       | The browser half: draws the matches, the note when the Secondary was asked, and the credit line, on all three pages that search.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `backdrop.js`              | The picture behind OmniCore's own pages and the frosted glass over it: checks a file by its first bytes, keeps it in `data/backdrop/`, serves it on every port, works out the glass that keeps text readable (one Auto for Blur, Tint strength and Dim, pins, the font colour as the last resort: `solveGlass`).                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `page-motion.js`           | Page fades: the curtain every page starts with, which links and `omniGo()` fade out, which arrivals fade in (never a reload), and the `omnicore:revealed` signal for a theme's entrance.                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `settings-home.js`         | The settings home's frame: the notch, the island (health, the wheel, Wi-Fi) and the four tabs, the sideways strip they lie on (snapping, the Left and Right keys, the tab in view, the sideways grid), the picture panning along, the remembered tab.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `settings-home.js`         | The settings home's frame: the notch, the island (the wheel and Wi-Fi) and the four tabs, the sideways strip they lie on (snapping, the Left and Right keys, the tab in view, the sideways grid), the picture panning along, the remembered tab.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `time-service.js`          | One place that knows what time OmniCore thinks it is. Read-only; reachable by a module through `omni.time()` and by a theme directly at `GET /time`.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `settings-store.js`        | OmniCore's own install-wide settings (`data/settings.json`), with the look (the font, the background, the glass) from the appearance profile the browser asking uses (`profiles.js`). `readStoredSettings` is the file alone.
 | `profiles.js`              | Appearance profiles: the `.ocap` file (a signed tar holding `profile.json`, its signature, the picture and the font), reading and checking one, the cache its files are sent from, each browser's pick (a cookie), and making, copying, importing and removing them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -1887,14 +1887,9 @@ Above them, since 2.0.0's test run, a black notch hangs from the top edge
 (the top corners curve outward, drawn by two small quarter circles) with
 the page's heading in it, white whatever the font colour. Split the width
 in three: the tip of the notch's right ear is on the first line. Near the
-top right is the island (`islandHtml`), three black pieces with the
-notch's thin light edge:
+top right, with some room above, is the island (`islandHtml`): the wheel
+and the Wi-Fi circle, with the notch's thin light edge.
 
-- The health circle: `health-ok` (a tick), `health-update` (an update or a
-  new major version is ready), `health-failed` (the last check failed) or
-  `health-dev` (DEV on a development build, which never updates).
-  `admin-face.js` works it out in `updatesPanel`, in that order of
-  importance: DEV, then an update, then a failed check. It opens System.
 - The wheel, whose left end stops curving on the second line. Its drum
   (`.wheel-drum`, a `role="slider"`) is a canvas drawn by `OmniWheel`
   (`WHEEL_SCRIPT` in `ui-theme.js`, like the PIN dial: its own fixed
@@ -2409,7 +2404,7 @@ major (`nextMajor`, kept in `update-checks.json`), and Settings offers it:
 in 1.20, a box at the top of the Settings home and "OmniCore 2 is here!" on
 the version pill; from 2.0, a row at the top of the System tab's Updates box
 ("OmniCore 3 is here!", not a box of its own, since the tab's six columns
-are full) and the island's health circle turning yellow. Either opens a pop-up with
+are full). It opens a pop-up with
 that version's document,
 `docs/upgrades/<version>.md` fetched from GitHub **at its release tag**
 (`upgrade-notes.js`, which draws its Markdown itself and escapes

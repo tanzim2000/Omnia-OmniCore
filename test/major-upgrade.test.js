@@ -380,13 +380,12 @@ test("setup: the admin face is up", async () => {
 	cookie = await signIn(PORT);
 });
 
-test("system tab: an upgrade row in Updates, and the dot on System, only while a new major version is out", async () => {
+test("system tab: an upgrade row in Updates, only while a new major version is out", async () => {
 	process.env.OMNICORE_VERSION = "v2.0.0";
 	updateStore.recordCheck({ latestVersion: "2.0.0", updateAvailable: false, nextMajor: null });
 	let html = await (await get("/")).text();
 	assert.ok(!html.includes('id="major-box"'));
 	assert.ok(!html.includes('id="major-modal"'));
-	assert.ok(html.includes('class="island-health health-ok"'), "up to date: nothing to point at");
 
 	updateStore.recordCheck({ latestVersion: "2.0.0", updateAvailable: false, nextMajor: "3.0.0" });
 	html = await (await get("/")).text();
@@ -397,7 +396,6 @@ test("system tab: an upgrade row in Updates, and the dot on System, only while a
 	assert.ok(html.includes("<strong>OmniCore 3 is here!</strong>"));
 	const updates = html.indexOf("<h2>Updates</h2>");
 	assert.ok(updates > 0 && updates < html.indexOf('id="major-box"') && html.indexOf('id="major-box"') < html.indexOf('id="check"'), "first in the Updates box");
-	assert.ok(html.includes('class="island-health health-update"'), "the health circle says an update is ready");
 
 	// Its pop-up, outside every box: Upgrade starts off, says why on hover,
 	// and on a phone under it
@@ -512,24 +510,4 @@ test("applyMajorUpgrade: only ever the next major after the one running", async 
 		assert.match(result.reason, /isn't the next major version after 1\.20\.0/);
 	}
 	assert.equal(coreUpdater.currentProgress().busy, false, "nothing was started");
-});
-
-test("the island's health circle: an update ready before a check that failed, and DEV on a development build", async () => {
-	process.env.OMNICORE_VERSION = "v2.0.0";
-	updateStore.recordCheck({ error: "GitHub couldn't be reached." });
-	let html = await (await get("/")).text();
-	assert.ok(html.includes('class="island-health health-failed"'), "the last check failed");
-
-	updateStore.recordCheck({ latestVersion: "2.0.1", updateAvailable: true, nextMajor: null });
-	html = await (await get("/")).text();
-	assert.ok(html.includes('class="island-health health-update"'));
-
-	// A development build never updates, so DEV whatever the last check said
-	process.env.OMNICORE_VERSION = "dev";
-	html = await (await get("/")).text();
-	assert.ok(html.includes('class="island-health health-dev"'));
-	assert.ok(html.includes('<span class="island-dev">DEV</span>'));
-
-	process.env.OMNICORE_VERSION = "v2.0.0";
-	updateStore.recordCheck({ latestVersion: "2.0.0", updateAvailable: false, nextMajor: null });
 });

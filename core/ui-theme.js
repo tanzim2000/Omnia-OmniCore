@@ -2450,16 +2450,16 @@ const SETTINGS_HOME_CSS = `
 	   it meets the top edge, is on the first line. So the notch itself
 	   ends an ear short of it. */
 	.notch {
-		--ear: 0.9em;
+		--ear: 1.2em;
 		position: fixed;
 		top: 0;
 		right: calc(100vw * 2 / 3 + var(--ear));
 		z-index: 60;
 		/* In em, like every padding, so the notch grows with the text size:
 		   room either side of the word */
-		padding: 0.4em 1.6em 0.6em;
+		padding: 0.55em 2.1em 0.8em;
 		background: #000;
-		border-radius: 0 0 1.75em 1.75em;
+		border-radius: 0 0 2.25em 2.25em;
 		filter: drop-shadow(1px 0 0 rgba(255, 255, 255, 0.2))
 			drop-shadow(-1px 0 0 rgba(255, 255, 255, 0.2))
 			drop-shadow(0 1px 0 rgba(255, 255, 255, 0.2))
@@ -2472,8 +2472,8 @@ const SETTINGS_HOME_CSS = `
 	.notch > h1.notch-title {
 		margin: 0;
 		color: #fff;
-		font-size: 1.5em;
-		line-height: 1.3;
+		font-size: 2.1em;
+		line-height: 1.25;
 		white-space: nowrap;
 	}
 
@@ -2505,24 +2505,25 @@ const SETTINGS_HOME_CSS = `
 	@keyframes notch-drop { from { transform: translateY(-125%); } to { transform: translateY(0); } }
 
 	/* ---------------------------------------------------------------
-	   The island: the health circle, the wheel and the Wi-Fi circle
+	   The island: the wheel and the Wi-Fi circle
 	   ---------------------------------------------------------------
-	   Three black pieces near the top right, each with the same thin
-	   light edge as the notch, so they show on a black page. The second
-	   line of the three (two thirds across) is where the wheel's left end
-	   stops curving and starts being straight: the wheel starts half its
-	   height before it, the health circle before that. On a screen too
-	   narrow for that, the island keeps clear of the right edge instead. */
+	   The wheel and the Wi-Fi circle, near the top right with some room
+	   above them, each with the same thin light edge as the notch, so
+	   they show on a black page. The second line of the three (two thirds
+	   across) is where the wheel's left end stops curving and starts
+	   being straight: the wheel starts half its height before it. On a
+	   screen too narrow for that, the island keeps clear of the right
+	   edge instead. */
 	.island {
 		--island: 3.5em;
 		--island-gap: 0.6em;
 		--wheel-w: clamp(13em, 22vw, 24em);
 		position: fixed;
 		z-index: 60;
-		top: 0.85em;
+		top: 1.75em;
 		left: min(
-			calc(100vw * 2 / 3 - var(--island) * 1.5 - var(--island-gap)),
-			calc(100vw - var(--island) * 2 - var(--wheel-w) - var(--island-gap) * 2 - 1.25em)
+			calc(100vw * 2 / 3 - var(--island) / 2),
+			calc(100vw - var(--wheel-w) - var(--island-gap) - var(--island) - 1.25em)
 		);
 		display: flex;
 		align-items: center;
@@ -2537,8 +2538,7 @@ const SETTINGS_HOME_CSS = `
 		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 8px 20px rgba(0, 0, 0, 0.3);
 	}
 
-	/* The two circles */
-	.island-health,
+	/* The Wi-Fi circle */
 	.island-wifi {
 		width: var(--island);
 		border-radius: 50%;
@@ -2549,19 +2549,9 @@ const SETTINGS_HOME_CSS = `
 		text-decoration: none;
 		transition: filter 0.2s, background 0.25s;
 	}
-	.island-health svg { stroke-width: 3px; }
-	a.island-health:hover, a.island-wifi:hover { filter: brightness(1.15); }
-	.island-health:focus-visible,
+	a.island-wifi:hover { filter: brightness(1.15); }
 	.island-wifi:focus-visible,
 	.island-wheel:has(.wheel-drum:focus-visible) { outline: 2px solid #fff; outline-offset: 3px; }
-
-	/* The health circle: up to date, an update ready, the last check
-	   failed, a development build */
-	.island-health.health-ok { background: #34b84a; }
-	.island-health.health-update { background: #f2c230; color: #000; }
-	.island-health.health-failed { background: #e0352b; }
-	.island-health.health-dev { background: #1f6fe5; }
-	.island-dev { color: #fff; font-weight: 800; font-size: 1.05em; letter-spacing: 0.04em; }
 
 	/* The wheel: a slot in a black pill, the drum drawn inside it */
 	.island-wheel {
@@ -2601,12 +2591,11 @@ const SETTINGS_HOME_CSS = `
 	html:not(.home-tabs) .island-wheel { width: auto; }
 
 	/* Up and out of sight as the page fades out; when the page fades in,
-	   the wheel arrives first and the circles after it */
+	   the wheel arrives first and the Wi-Fi circle after it */
 	.island.island-up { transform: translateY(-160%); transition-duration: 0.18s; }
 	html.omni-arriving .island > * { animation: island-pop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.25) both; }
 	html.omni-arriving .island > .island-wheel { animation-delay: 0.3s; }
-	html.omni-arriving .island > .island-health { animation-delay: 0.4s; }
-	html.omni-arriving .island > .island-wifi { animation-delay: 0.5s; }
+	html.omni-arriving .island > .island-wifi { animation-delay: 0.42s; }
 	@keyframes island-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 
 	/* ---------------------------------------------------------------
@@ -2621,7 +2610,7 @@ const SETTINGS_HOME_CSS = `
 
 		.island {
 			--island: 3.25em;
-			--wheel-w: min(24em, calc(100vw - var(--island) * 2 - var(--island-gap) * 2 - 2em));
+			--wheel-w: min(24em, calc(100vw - var(--island) - var(--island-gap) - 2em));
 			top: auto;
 			bottom: calc(0.9em + env(safe-area-inset-bottom, 0px));
 			left: 50%;
@@ -2916,7 +2905,7 @@ const SETTINGS_HOME_CSS = `
 	   island is at the bottom). Each tab a screen wide, scrolling up and down by itself; a sideways
 	   swipe moves a whole tab at a time. */
 	@media (max-width: 42em) {
-		.home-head { padding: 1.25em 1em 0.5em; min-height: 3.75em; }
+		.home-head { padding: 1.25em 1em 0.5em; min-height: 4.5em; }
 		/* Here the tabs start right under the notch, not 3em above it:
 		   each tab scrolls up and down, and its boxes go out of sight at
 		   the heading's lower edge instead of sliding over the heading

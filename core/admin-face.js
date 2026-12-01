@@ -3000,14 +3000,7 @@ async function updatesPanel() {
 	})();
 	`);
 
-	// The island's health circle (settings-home.js): a development build
-	// never updates, so it says so whatever else is known; an update ready
-	// (or a new major version) before a check that failed, as there's
-	// something to do about it; otherwise up to date
-	const updateReady = offered || Boolean(last.nextMajor);
-	const health = dev ? "dev" : updateReady ? "update" : last.lastCheckedAt && !last.lastCheckSucceeded ? "failed" : "ok";
-
-	return { aboutBox, updatesBox, notesBox, majorModal, script, updateReady, health };
+	return { aboutBox, updatesBox, notesBox, majorModal, script, updateReady: offered || Boolean(last.nextMajor) };
 }
 
 // The release notes for the System tab, as headings and HTML, in the order
@@ -3647,7 +3640,7 @@ function startAdminFace() {
 				resources: resourcesPane,
 				system: systemPane
 			},
-			{ health: updates.health, network: !(networkAbility && networkAbility.canChange === false) }
+			{ network: !(networkAbility && networkAbility.canChange === false) }
 		) + `
 			${pane.modals}
 			${updates.majorModal}

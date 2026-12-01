@@ -10,7 +10,7 @@
 //     signal is sent.
 //   - Page changes from a script go through omniGo, so they fade too.
 //   - The settings home: four tabs on one page, the notch, the island
-//     with its health circle, wheel and Wi-Fi circle, the address
+//     with its wheel and Wi-Fi circle, the address
 //     pointing at a tab's heading, the remembered tab, no version pill,
 //     every box on its tab, the location set right in its box.
 //
@@ -136,10 +136,10 @@ test("the notch: the page's heading, and nothing else", () => {
 	assert.ok(!notch.includes("<svg"));
 });
 
-test("the island: the health circle, the wheel and the Wi-Fi circle", () => {
-	const island = settingsHome.islandHtml({ health: "ok", network: true });
-	assert.ok(island.indexOf("island-health") < island.indexOf("island-wheel") && island.indexOf("island-wheel") < island.indexOf("island-wifi"), "in that order");
-	assert.ok(island.includes('<a class="island-health health-ok" href="#system" aria-label="System: up to date">'), "it opens the System tab");
+test("the island: the wheel and the Wi-Fi circle, nothing else", () => {
+	const island = settingsHome.islandHtml({ network: true });
+	assert.ok(island.indexOf("island-wheel") < island.indexOf("island-wifi"), "in that order");
+	assert.ok(!island.includes("health"), "no health circle");
 	assert.ok(island.includes('<a class="island-wifi" href="/network" aria-label="Network">'), "it opens the Network page");
 	assert.match(island, /<div class="wheel-drum" role="slider" tabindex="0" aria-label="Settings tab"\s+aria-valuemin="0" aria-valuemax="3"/, "a slider for the keyboard and screen readers");
 	for (const [id, label] of [["general", "General"], ["appearance", "Appearance"], ["resources", "Resources"], ["system", "System"]]) {
@@ -147,15 +147,9 @@ test("the island: the health circle, the wheel and the Wi-Fi circle", () => {
 	}
 	assert.ok(!island.includes("http"), "nothing from the internet");
 
-	// The four states of the health circle; anything else is up to date
-	assert.ok(settingsHome.islandHtml({ health: "update" }).includes('class="island-health health-update" href="#system" aria-label="System: an update is ready"'));
-	assert.ok(settingsHome.islandHtml({ health: "failed" }).includes('class="island-health health-failed" href="#system" aria-label="System: the last update check failed"'));
-	assert.ok(settingsHome.islandHtml({ health: "dev" }).includes('aria-label="System: a development build"><span class="island-dev">DEV</span></a>'));
-	assert.ok(settingsHome.islandHtml({ health: "nonsense" }).includes("health-ok"));
-	assert.ok(settingsHome.islandHtml().includes("health-ok"));
-
 	// No Network page to open: a plain circle
 	assert.ok(settingsHome.islandHtml({ network: false }).includes('<span class="island-wifi" role="img" aria-label="Network">'));
+	assert.ok(settingsHome.islandHtml().includes('<a class="island-wifi" href="/network"'));
 });
 
 test("the wheel: drawn by the central theme, turning with the strip", () => {
@@ -179,7 +173,7 @@ test("the wheel: drawn by the central theme, turning with the strip", () => {
 });
 
 test("the tabs: one page, the address points at each tab's heading, the scripts parse", () => {
-	const html = settingsHome.homeHtml({ general: "G", appearance: "A", resources: "R", system: "S" }, { health: "ok" });
+	const html = settingsHome.homeHtml({ general: "G", appearance: "A", resources: "R", system: "S" }, { network: true });
 	assert.ok(html.indexOf("data-omni-notch") < html.indexOf("data-omni-island") && html.indexOf("data-omni-island") < html.indexOf("home-panes"), "the notch and the island at the top");
 	for (const id of ["general", "appearance", "resources", "system"]) {
 		const centred = id === "general" || id === "appearance" ? " pane-centred" : "";
@@ -331,7 +325,7 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 	assert.ok(text.includes("data-omni-notch"));
 	assert.ok(text.includes("data-omni-island"));
 	assert.ok(text.includes("window.OmniWheel"), "the wheel's script is on the page");
-	assert.ok(text.includes('class="island-health health-dev"'), "a development build says DEV");
+	assert.ok(!text.includes("island-health"), "no health circle");
 	assert.ok(!text.includes("version-pill"), "the System tab has the version");
 
 	// Each box on its own tab
@@ -454,13 +448,12 @@ test("the notch: a dewdrop at the first third, its heading white over anything",
 	assert.ok(css.includes(".notch.notch-up { transform: translateY(-125%);"), "up out of sight as the page fades out");
 });
 
-test("the island: the wheel's straight edge on the second third, and on a phone at the bottom", () => {
+test("the island: the wheel's straight edge on the second third, room above it, and on a phone at the bottom", () => {
 	const css = theme.SETTINGS_HOME_CSS;
-	assert.ok(css.includes("calc(100vw * 2 / 3 - var(--island) * 1.5 - var(--island-gap))"), "half the wheel's height, and the health circle, before the second third");
-	assert.ok(css.includes("calc(100vw - var(--island) * 2 - var(--wheel-w) - var(--island-gap) * 2 - 1.25em)"), "never past the right edge");
-	for (const [state, colour] of [["ok", "#34b84a"], ["update", "#f2c230"], ["failed", "#e0352b"], ["dev", "#1f6fe5"]]) {
-		assert.ok(css.includes(`.island-health.health-${state} { background: ${colour};`), state);
-	}
+	assert.ok(css.includes("calc(100vw * 2 / 3 - var(--island) / 2)"), "half the wheel's height before the second third");
+	assert.ok(css.includes("calc(100vw - var(--wheel-w) - var(--island-gap) - var(--island) - 1.25em)"), "never past the right edge");
+	assert.match(css, /\.island \{[^}]*top: 1\.75em;/, "some room above it");
+	assert.ok(!css.includes("island-health"), "no health circle");
 	assert.ok(css.includes("html.home-tabs .wheel-links { display: none; }") && css.includes("html:not(.home-tabs) .wheel-drum { display: none; }"), "links without the script, the drum with it");
 	const phone = css.slice(css.indexOf("A phone held upright: the notch in the middle of the top edge"));
 	assert.ok(phone.includes("@media (max-width: 42em)"), "only a phone held upright");
