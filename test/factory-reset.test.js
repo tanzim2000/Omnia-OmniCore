@@ -363,3 +363,12 @@ test("a torn-down page never waits on a check that hangs", () => {
 	const source = fs.readFileSync(path.join(__dirname, "..", "core", "network-status.js"), "utf-8");
 	assert.ok(source.includes("var giveUp = setTimeout(function () { stop.abort(); }, 5000);"), "each check is given 5 seconds");
 });
+
+test("a clone's .gitkeep stays, so a reset never shows up as a change to commit", () => {
+	resetState();
+	fs.mkdirSync(paths.modulesDir(), { recursive: true });
+	fs.writeFileSync(path.join(paths.modulesDir(), ".gitkeep"), "");
+	fs.mkdirSync(path.join(paths.modulesDir(), "weather"), { recursive: true });
+	assert.deepEqual(factoryReset.sweep(), []);
+	assert.deepEqual(fs.readdirSync(paths.modulesDir()), [".gitkeep"]);
+});

@@ -1704,8 +1704,9 @@ by every port) and `getting-started-page.js` (the page and its routes).
   appearance profile's own look, and every step after is drawn in it),
   Resources (`modules`: Go to Marketplace and Skip, no Next; the
   Marketplace is Settings' own page in a frame over the wizard,
-  `.gs-market`, with Back to Getting Started, and coming back with
-  something installed moves on; on a development build, Import from a
+  `.gs-market`, opened with `?in=getting-started`: its own Back button
+  posts `{ omnicore: "market-back" }` to the wizard, which closes it, and
+  coming back with something installed moves on; on a development build, Import from a
   folder first, `POST /getting-started/modules/link`, `dev-import.js`),
   First dashboard (three pages, `first-dashboard`, `dash-theme` and
   `dash-widgets`, recorded after the third: a name, with Skip creating
@@ -1713,6 +1714,13 @@ by every port) and `getting-started-page.js` (the page and its routes).
   those installed; the widgets, in Create Dashboard's two lists, each a
   module at its own defaults; made by the same `createDashboard` as Create
   Dashboard's `POST /faces`), Done (recorded at once, then Settings).
+  The page on screen is kept in the address (`#look-type`), so a reload
+  halfway through a step (a new font reloads the page) comes back at that
+  page. On a development build the recovery questions have a Skip (the
+  PIN alone, `createAdmin(pin, null, { withoutQuestions: true })`, only
+  on a dev build; Forgot PIN? then says to delete `data/admin.json`), and
+  Updates is "Are you a developer?" with Okay, since a dev build doesn't
+  update itself.
   Resources and First dashboard can be skipped (`skippable`); a first run
   has no modules and no themes. The terms
   join after Updates once they're written.

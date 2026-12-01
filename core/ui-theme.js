@@ -2324,10 +2324,9 @@ function otherPagesCss() {
 	.gs-sheet.gs-full > .wizard-split { flex: 1 1 0; min-height: 0; max-width: none; }
 	.gs-sheet.gs-full .segment h2 { margin: 0 0 14px 0; font-weight: 400; font-size: 0.95em; color: var(--fg-muted); }
 	/* The Marketplace inside the wizard: Settings' own page in a frame
-	   over the whole screen, the way back in a bar above it */
-	.gs-market { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--bg, #000); }
-	.gs-market-bar { flex: none; display: flex; align-items: center; padding: 0.75em 1em; }
-	.gs-market-frame { flex: 1 1 0; min-height: 0; width: 100%; border: 0; display: block; background: transparent; }
+	   over the whole screen, its own Back button the way back */
+	.gs-market { position: fixed; inset: 0; z-index: 90; }
+	.gs-market-frame { width: 100%; height: 100%; border: 0; display: block; }
 	/* Both sheets the same: one screen's width apart, moving together */
 	.gs-sheet.arriving { animation: gs-arrive 0.65s cubic-bezier(0.65, 0, 0.35, 1) both; }
 	.gs-sheet.leaving { animation: gs-leave 0.65s cubic-bezier(0.65, 0, 0.35, 1) both; pointer-events: none; }
@@ -3796,6 +3795,8 @@ function uiStyles(options) {
 	   at a time (Manual Setup's OmniSync view) */
 	.form-stack.centred { align-items: center; text-align: center; }
 	.form-stack.centred > p { margin: 0; max-width: 28em; }
+	/* The screen before Getting Started: its one sentence on one line */
+	.form-stack.centred.connect-stack > p { max-width: 44em; }
 	/* ---------------------------------------------------------------
 	   Buttons in a row — a few buttons side by side, each as wide as its
 	   words, wrapping onto a second line when there isn't room. The

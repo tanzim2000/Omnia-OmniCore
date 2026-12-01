@@ -219,9 +219,16 @@ function sealQuestions(rows, keep) {
 // Make the admin PIN and its recovery questions. Only works once:
 // there's no way to overwrite them through this, which stops anyone who
 // reaches the setup later from taking OmniCore over.
-function createAdmin(pin, questions) {
+// `withoutQuestions`: the PIN alone (a development build's Getting
+// Started can skip them); Forgot PIN? then has nothing to ask
+function createAdmin(pin, questions, options = {}) {
 	if (isSetUp()) return { error: "The admin PIN is already set." };
 	if (!isPin(pin)) return { error: NOT_A_PIN };
+
+	if (options.withoutQuestions) {
+		writeAdmin({ pin: sealed(pin), questions: [] });
+		return { ok: true };
+	}
 
 	const problem = questionsProblem(questions);
 	if (problem) return { error: problem };
@@ -278,7 +285,7 @@ function forgetOld(now) {
 function startRecovery(random) {
 	const admin = readAdmin();
 	if (!admin || !Array.isArray(admin.questions) || admin.questions.length < QUESTIONS_ASKED) {
-		return { error: "There are no recovery questions to ask." };
+		return { error: "No recovery questions were set. On the server, deleting data/admin.json lets you set a new PIN." };
 	}
 
 	const now = Date.now();

@@ -386,7 +386,7 @@ function connectPage(state, options) {
 	}
 
 	const body = `
-	<div class="form-stack centred" id="connect">${resetWords}
+	<div class="form-stack centred connect-stack" id="connect">${resetWords}
 		<p class="lede" id="connect-words">${text}</p>${taken ? "" : `
 		<p class="connect-address" id="connect-address" hidden></p>
 		<div class="qr-box" id="connect-qr" hidden></div>

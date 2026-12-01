@@ -4678,11 +4678,19 @@ function startAdminFace() {
 				if (themes) themes.click();
 			}
 
-			// Inside Getting Started (a frame of its page): its own Back to
-			// Getting Started is the way back, so not Settings' arrow
-			if (window.self !== window.top) {
+			// Inside Getting Started (a frame of its page): the Back button
+			// goes back to the wizard, not to Settings. It tells the wizard,
+			// which closes the frame.
+			if (window.self !== window.top && /[?&]in=getting-started(&|$)/.test(location.search)) {
 				var arrow = document.querySelector("body > .floating");
-				if (arrow) arrow.hidden = true;
+				if (arrow) {
+					arrow.removeAttribute("onclick");
+					arrow.setAttribute("aria-label", "Back to Getting Started");
+					arrow.title = "Back to Getting Started";
+					arrow.addEventListener("click", function () {
+						window.parent.postMessage({ omnicore: "market-back" }, "*");
+					});
+				}
 			}
 		`;
 

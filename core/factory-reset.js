@@ -191,7 +191,12 @@ function whatCantBeErased(limit = 10) {
 // Empty a folder: everything in it goes, the folder itself stays (in
 // Docker it's a volume, which OmniCore can't remove anyway). `keep` is
 // names to leave. Returns the names still there afterwards.
-function emptyFolder(folder, keep = []) {
+//
+// A clone's .gitkeep always stays: it's what keeps the empty modules and
+// themes folders in git, and erasing it would show up as a change to
+// commit.
+function emptyFolder(folder, given = []) {
+	const keep = given.concat(".gitkeep");
 	let names;
 	try {
 		names = fs.readdirSync(folder);

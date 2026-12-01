@@ -369,7 +369,7 @@ fade with reduced motion).
 8. **Resources**: "OmniCore is an empty shell without resources so let's
    get you some!", **Go to Marketplace** and **Skip**, no Next; coming
    back from the Marketplace with something installed moves on. The
-   Marketplace opens inside the wizard, with Back to Getting Started. A
+   Marketplace opens inside the wizard, its own Back button going back. A
    first run has no modules and no themes. On a development build it
    first offers **Import from a folder** (a resources repo, linked in).
 9. **First dashboard**, three pages: Name your first dashboard (with Skip

@@ -190,6 +190,7 @@ test("gate: on a fresh install, every page asks to connect, and nothing else get
 		const { status, html } = await page(port, "/");
 		assert.equal(status, 423, `port ${port}`);
 		assert.ok(html.includes("Please connect to your OmniCore with a browser to get started."));
+		assert.ok(html.includes('class="form-stack centred connect-stack"'), "wide enough for it on one line");
 		assert.ok(!html.includes("via OmniSync"), "no hotspot yet, so not OmniSync this way");
 		assert.ok(html.includes('id="connect-address"') && html.includes('id="connect-qr"'), "room for the address and OmniSync's code");
 		assert.ok(html.includes(">Okay</button>"));
@@ -408,6 +409,18 @@ test("steps: recorded one at a time, and the wizard carries on from there", asyn
 	assert.ok(!wizard.html.includes('data-step="welcome"'));
 	assert.ok(!wizard.html.includes('data-step="location"'));
 	assert.match(wizard.html, /var PLAN = \["updates","look","modules","first-dashboard","done"\]/);
+
+	// A development build's Updates step says hello instead, with Okay
+	assert.ok(wizard.html.includes("<h1>Are you a developer?</h1>"));
+	assert.ok(wizard.html.includes("Or is it the OG, 1303!"));
+	assert.ok(wizard.html.includes('<button type="button" class="glass" data-next>Okay</button>'));
+	assert.ok(!wizard.html.includes('id="gs-updates-line"'), "nothing to check");
+	const { SHEETS } = require("../core/getting-started-page");
+	assert.ok(SHEETS.updates.toString().includes("isDevBuild"));
+
+	// A page reloaded halfway through a step carries on at that page
+	assert.ok(wizard.html.includes('if ("#" + each.page === location.hash && each.step === PAGES[0].step) at = i;'));
+	assert.ok(wizard.html.includes("omniGo(location.pathname + location.search)"), "into the look's own page from the top, not the page it's on");
 });
 
 test("steps: Updates, then Done opens OmniCore again", async () => {
@@ -450,7 +463,9 @@ test("steps: Updates, then Done opens OmniCore again", async () => {
 
 	// The Marketplace opens inside the wizard, with the way back
 	assert.ok(look.html.includes('<iframe class="gs-market-frame" id="gs-market-frame" title="Marketplace"></iframe>'));
-	assert.ok(look.html.includes("&#8592; Back to Getting Started"));
+	assert.ok(look.html.includes('/marketplace?in=getting-started'));
+	assert.ok(look.html.includes('event.data.omnicore !== "market-back"'), "the Marketplace's own Back button closes it");
+	assert.ok(!look.html.includes("gs-market-bar"), "no bar of its own");
 
 	// The first dashboard: three pages, recorded once, after the last
 	const dash = ["first-dashboard", "dash-theme", "dash-widgets"].map((id) => look.html.indexOf(`data-step="${id}"`));

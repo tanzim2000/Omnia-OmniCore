@@ -140,6 +140,22 @@ test("questions: changed after the PIN; one left as it was keeps its answer", ()
 
 // --- Forgot PIN? -------------------------------------------------------------------------
 
+test("questions: a development build's Getting Started can skip them; Forgot PIN? then says what to do", async () => {
+	resetState();
+	assert.deepEqual(auth.createAdmin("2468", null, { withoutQuestions: true }), { ok: true });
+	assert.equal(auth.verify("2468"), true);
+	assert.deepEqual(auth.questionTexts(), []);
+	assert.match(auth.startRecovery().error, /No recovery questions were set\. On the server, deleting data\/admin\.json lets you set a new PIN\./);
+
+	// The wizard's Skip, beside Change the PIN, only on a development build
+	const { SHEETS, pinSheet } = require("../core/getting-started-page");
+	assert.ok(SHEETS["admin-pin"].toString().includes("isDevBuild"));
+	assert.ok(pinSheet(true).includes('<button type="button" class="glass" id="gs-questions-skip" hidden>Skip</button>'));
+	assert.ok(!pinSheet(false).includes("gs-questions-skip"));
+	const source = fs.readFileSync(path.join(__dirname, "..", "core", "getting-started-page.js"), "utf-8");
+	assert.ok(source.includes('const without = body.skipQuestions === true && require("./version").isDevBuild();'), "a release never saves a PIN without them");
+});
+
 test("forgot: 3 of the 5, at random, in the order they were set", () => {
 	resetState();
 	auth.createAdmin("1234", questions());

@@ -48,7 +48,10 @@ function welcomeSheet() {
 // The admin PIN, on the dial (two rows: the PIN, then the same again),
 // then the recovery questions, on the same sheet. Both are saved together
 // when Next is pressed, so the PIN never exists without its questions.
-function pinSheet() {
+// On a development build the recovery questions can be skipped (Skip,
+// beside Change the PIN): the PIN is saved without them, and Forgot PIN?
+// then has nothing to ask.
+function pinSheet(dev) {
 	const { pinDial } = require("./ui-theme");
 	return `
 	<section class="gs-sheet" data-step="admin-pin" hidden>
@@ -65,7 +68,10 @@ function pinSheet() {
 			</div>
 			<div class="buttons to-end">
 				<span class="status" id="gs-pin-status" aria-live="polite"></span>
-				<button type="button" class="glass" id="gs-pin-again" hidden>Change the PIN</button>
+				<button type="button" class="glass" id="gs-pin-again" hidden>Change the PIN</button>${
+					dev ? `
+				<button type="button" class="glass" id="gs-questions-skip" hidden>Skip</button>` : ""
+				}
 				<button type="button" class="glass" data-next>Next</button>
 			</div>
 		</div>
@@ -151,7 +157,21 @@ function locationSheet(settings, current) {
 	</section>`;
 }
 
-function updatesSheet() {
+// A development build doesn't update itself (you pull), so its Updates
+// step says hello instead, with Okay
+function updatesSheet(dev) {
+	if (dev) {
+		return `
+	<section class="gs-sheet" data-step="updates" hidden>
+		<div class="segment">
+			<h1>Are you a developer?</h1>
+			<p class="lede">Or is it the OG, 1303! Well, welcome to the dev build! You've got the bleeding-edge features of OmniCore, the heart of Omnia. It doesn't update itself: you pull. If you're testing your own dev, may the almighty be with you.</p>
+			<div class="buttons to-end">
+				<button type="button" class="glass" data-next>Okay</button>
+			</div>
+		</div>
+	</section>`;
+	}
 	return `
 	<section class="gs-sheet" data-step="updates" hidden>
 		<div class="segment">
@@ -319,14 +339,13 @@ function dashboardSheet() {
 }
 
 // The Marketplace, inside the wizard: Settings' own Marketplace page
-// (3000/marketplace) in a frame over the whole screen, with the way back
-// above it. The gate lets the device doing the setup open it.
+// (3000/marketplace) in a frame over the whole screen. Its own Back
+// button is the way back: inside the wizard it says so to the wizard
+// (admin-face.js, the Marketplace's script), which closes the frame. The
+// gate lets the device doing the setup open it.
 function marketSheet() {
 	return `
 	<div class="gs-market" id="gs-market" hidden>
-		<div class="gs-market-bar">
-			<button type="button" class="glass" id="gs-market-back">&#8592; Back to Getting Started</button>
-		</div>
 		<iframe class="gs-market-frame" id="gs-market-frame" title="Marketplace"></iframe>
 	</div>`;
 }
@@ -341,10 +360,10 @@ function doneSheet() {
 
 const SHEETS = {
 	welcome: () => welcomeSheet(),
-	"admin-pin": () => pinSheet(),
+	"admin-pin": () => pinSheet(require("./version").isDevBuild()),
 	wifi: () => wifiSheet(),
 	location: (settings, current) => locationSheet(settings, current),
-	updates: () => updatesSheet(),
+	updates: () => updatesSheet(require("./version").isDevBuild()),
 	look: (settings, current, pane) => lookSheet(pane),
 	modules: () => modulesSheet(require("./version").isDevBuild()),
 	"first-dashboard": () => dashboardSheet(),
@@ -371,7 +390,16 @@ function pageScript(plan) {
 			});
 		});
 
+		// A page of a step reloaded halfway through (a new font reloads the
+		// page, say) carries on at that page: the address says which
+		// (#look-type), but only for a page of the step the wizard starts at
 		var at = 0;
+		PAGES.forEach(function (each, i) {
+			if ("#" + each.page === location.hash && each.step === PAGES[0].step) at = i;
+		});
+		function remember() {
+			try { history.replaceState(null, "", location.pathname + location.search + "#" + PAGES[at].page); } catch (error) {}
+		}
 		var moving = false;
 
 		function sheet(id) { return document.querySelector('.gs-sheet[data-step="' + id + '"]'); }
@@ -428,7 +456,7 @@ function pageScript(plan) {
 			// The Look step is drawn in the profile's own look, not the
 			// device's: the page comes back in it, at that step
 			if (PAGES[at + 1] && PAGES[at + 1].page === "look" && !OWN_LOOK) {
-				if (window.omniGo) omniGo(location.href);
+				if (window.omniGo) omniGo(location.pathname + location.search);
 				else location.reload();
 				return;
 			}
@@ -447,6 +475,7 @@ function pageScript(plan) {
 				var first = to.querySelector("input:not([type=hidden]), button");
 				if (first && first.focus) first.focus({ preventScroll: true });
 			}, 700);
+			remember();
 			if (STEPS[PAGES[at].page] && STEPS[PAGES[at].page].show) STEPS[PAGES[at].page].show();
 		}
 
@@ -483,8 +512,10 @@ function pageScript(plan) {
 			var pinPart = document.getElementById("gs-pin-part");
 			var questionsPart = document.getElementById("gs-questions-part");
 			var again = document.getElementById("gs-pin-again");
+			var skipQuestions = document.getElementById("gs-questions-skip");
 			var pinSheet = sheet("admin-pin");
 			var pin = null;
+			var saved = false;
 			var questions = OmniPin.questions(document.getElementById("gs-questions"), { list: ${JSON.stringify(auth.QUESTION_LIST)} });
 
 			function dial() {
@@ -503,6 +534,7 @@ function pageScript(plan) {
 							pinSheet.classList.add("gs-roomy");
 							questionsPart.hidden = false;
 							again.hidden = false;
+							if (skipQuestions) skipQuestions.hidden = false;
 							var first = questionsPart.querySelector("select");
 							if (first) first.focus({ preventScroll: true });
 						}, 450);
@@ -519,13 +551,31 @@ function pageScript(plan) {
 				say("gs-pin-status", "");
 				pinPart.hidden = false;
 				again.hidden = true;
+				if (skipQuestions) skipQuestions.hidden = true;
 				pinDial = dial();
 				pinDial.focus();
 			});
 
+			// A development build: the PIN alone, no questions
+			if (skipQuestions) {
+				skipQuestions.addEventListener("click", async function () {
+					skipQuestions.disabled = true;
+					try {
+						await send("/getting-started/pin", { pin: pin, skipQuestions: true });
+						saved = true;
+						await next();
+					} catch (error) {
+						say("gs-pin-status", error.message, true);
+					} finally {
+						skipQuestions.disabled = false;
+					}
+				});
+			}
+
 			STEPS["admin-pin"] = {
 				show: function () { setTimeout(function () { pinDial.focus(); }, 650); },
 				leave: async function () {
+					if (saved) return;
 					if (!pin) { say("gs-pin-status", "Type a PIN, then the same again.", true); return false; }
 					var problem = questions.problem();
 					if (problem) { say("gs-pin-status", problem, true); return false; }
@@ -765,21 +815,23 @@ function pageScript(plan) {
 		}
 
 		// --- The Marketplace, inside the wizard ---------------------------------------
-		// Settings' Marketplace page in a frame over the whole screen;
-		// Back to Getting Started closes it, and whoever opened it is told,
-		// to see what's installed now
+		// Settings' Marketplace page in a frame over the whole screen; its
+		// own Back button closes it (the page posts "market-back" to this
+		// one), and whoever opened it is told, to see what's installed now
 		var market = document.getElementById("gs-market");
 		var marketFrame = document.getElementById("gs-market-frame");
 		var marketClosed = null;
 
 		function openMarket(tab, closed) {
 			marketClosed = closed || null;
-			marketFrame.src = faceUrl(3000) + "/marketplace" + (tab === "theme" ? "?tab=theme" : "");
+			marketFrame.src = faceUrl(3000) + "/marketplace?in=getting-started" + (tab === "theme" ? "&tab=theme" : "");
 			market.hidden = false;
-			document.getElementById("gs-market-back").focus({ preventScroll: true });
+			marketFrame.focus();
 		}
 
-		document.getElementById("gs-market-back").addEventListener("click", function () {
+		window.addEventListener("message", function (event) {
+			if (market.hidden || event.source !== marketFrame.contentWindow) return;
+			if (!event.data || event.data.omnicore !== "market-back") return;
 			market.hidden = true;
 			marketFrame.src = "about:blank";
 			if (marketClosed) marketClosed();
@@ -1027,8 +1079,9 @@ function pageScript(plan) {
 		};
 
 		// The first sheet, and whatever it does when it comes in
-		sheet(PAGES[0].page).hidden = false;
-		if (STEPS[PAGES[0].page] && STEPS[PAGES[0].page].show) STEPS[PAGES[0].page].show();
+		sheet(PAGES[at].page).hidden = false;
+		remember();
+		if (STEPS[PAGES[at].page] && STEPS[PAGES[at].page].show) STEPS[PAGES[at].page].show();
 	})();`;
 }
 
@@ -1226,7 +1279,9 @@ ${pageStart(own ? {} : { plain: true })}
 	app.post("/getting-started/pin", (req, res) => {
 		if (!stillOn(res)) return;
 		const body = req.body || {};
-		const result = auth.createAdmin(body.pin, body.questions);
+		// Without the questions only on a development build
+		const without = body.skipQuestions === true && require("./version").isDevBuild();
+		const result = auth.createAdmin(body.pin, body.questions, { withoutQuestions: without });
 		if (result.error) {
 			res.status(400).json(result);
 			return;
@@ -1369,4 +1424,4 @@ function wifiWords(now) {
 	return { line: "OmniCore is online.", note: later };
 }
 
-module.exports = { attach, wifiWords, ownLook, modulesSheet, SHEETS, LOOK_PAGES, DASHBOARD_PAGES, STEP_PATH, ALIVE_PATH, ALIVE_MS };
+module.exports = { attach, wifiWords, ownLook, pinSheet, updatesSheet, modulesSheet, SHEETS, LOOK_PAGES, DASHBOARD_PAGES, STEP_PATH, ALIVE_PATH, ALIVE_MS };
