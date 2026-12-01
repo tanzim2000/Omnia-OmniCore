@@ -489,9 +489,14 @@ const CLIENT_SCRIPT = `
 
 		var welcome = faceUrlForReset(${WELCOME_PORT});
 		var started = Date.now();
+		// Each check given up after 5 seconds: a port that's gone can leave
+		// a request hanging (a Codespace's forwarding does), and a hanging
+		// one would stop the checks, and the message below, for good
 		function look() {
-			fetch(welcome + ${JSON.stringify(resetNote.BOOT_PATH)}, { cache: "no-store" })
-				.then(function (response) { return response.json(); })
+			var stop = new AbortController();
+			var giveUp = setTimeout(function () { stop.abort(); }, 5000);
+			fetch(welcome + ${JSON.stringify(resetNote.BOOT_PATH)}, { cache: "no-store", signal: stop.signal })
+				.then(function (response) { clearTimeout(giveUp); return response.json(); })
 				.then(function (answer) {
 					if (answer && answer.boot && answer.boot !== before) {
 						location.replace(welcome + "/");
@@ -499,7 +504,7 @@ const CLIENT_SCRIPT = `
 					}
 					again();
 				})
-				.catch(again);
+				.catch(function () { clearTimeout(giveUp); again(); });
 		}
 		function again() {
 			if (Date.now() - started > 90000) {

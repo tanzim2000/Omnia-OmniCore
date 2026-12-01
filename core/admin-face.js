@@ -1149,6 +1149,7 @@ function backgroundPanel(settings, options) {
 		${backdropStore.solveGlass.toString()}
 		${backdropStore.fontToKeep.toString()}
 		${backdropStore.tintWithDim.toString()}
+		${backdropStore.glassTint.toString()}
 		${backdropStore.startingBrightness.toString()}
 		${backdropStore.onPictureText.toString()}
 
@@ -1278,7 +1279,7 @@ function backgroundPanel(settings, options) {
 			if (window.omniFillRanges) window.omniFillRanges();
 
 			root.style.setProperty("--glass-blur", glass.blur + "px");
-			root.style.setProperty("--glass-tint", tintWithDim(tintOf(tint, PICTURE), glass.tintStrength, glass.dim));
+			root.style.setProperty("--glass-tint", tintWithDim(glassTint(tintOf(tint, PICTURE), glass.font), glass.tintStrength, glass.dim));
 
 			if (brightness) {
 				document.getElementById("brightness-value").textContent = brightnessWords(bright);
@@ -1673,7 +1674,7 @@ function backgroundPanel(settings, options) {
 			const stage = document.getElementById("bg-preview");
 			stage.style.setProperty("--preview-brightness", (100 + bright) / 100);
 			stage.style.setProperty("--card-fill", "rgba(255, 255, 255, " + (picture ? MODEL.fill : 0.06) + ")");
-			stage.style.setProperty("--card-tint", tintWithDim(tintOf(tint, picture), glass.tintStrength, glass.dim));
+			stage.style.setProperty("--card-tint", tintWithDim(glassTint(tintOf(tint, picture), glass.font), glass.tintStrength, glass.dim));
 			stage.style.setProperty("--card-blur", glass.blur + "px");
 			stage.style.setProperty("--card-fg", glass.font === "black" ? "#111" : "#fff");
 
@@ -4669,6 +4670,19 @@ function startAdminFace() {
 			// searched: searching Modules shouldn't surface a Theme.
 			if (search) {
 				search.addEventListener("input", applySearch);
+			}
+
+			// ?tab=theme opens on Themes (Getting Started's Pick a theme)
+			if (/[?&]tab=theme(&|$)/.test(location.search)) {
+				var themes = document.querySelector('[data-tab-btn="theme"]');
+				if (themes) themes.click();
+			}
+
+			// Inside Getting Started (a frame of its page): its own Back to
+			// Getting Started is the way back, so not Settings' arrow
+			if (window.self !== window.top) {
+				var arrow = document.querySelector("body > .floating");
+				if (arrow) arrow.hidden = true;
 			}
 		`;
 

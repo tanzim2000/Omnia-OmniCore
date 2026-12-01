@@ -11,6 +11,10 @@ does is already in place, so OmniSync only has to follow this page.
 OmniCore's half is `core/omnisync.js` (the messages) and
 `core/network-hotspot.js` (the hotspot and the routes).
 
+The same kind of QR code also starts Getting Started on a server that is
+on the home network already: see [The setup code](#the-setup-code) at the
+end.
+
 ## What happens
 
 1. The server's Wi-Fi is disconnected. Every face shows the takeover,
@@ -61,6 +65,7 @@ The JSON inside:
 ```json
 {
 	"v": 1,
+	"kind": "wifi",
 	"ssid": "OmniCore-7kQm2x",
 	"password": "a3Kp9wXr2mTq8vLn",
 	"host": "10.42.0.1",
@@ -153,3 +158,58 @@ await fetch(`http://${qr.host}:${qr.port}/omnicore-network/omnisync`, {
 	body: JSON.stringify(body)
 });
 ```
+
+## The setup code
+
+Before Getting Started, the server's screen says "Please connect to your
+OmniCore with a browser to get started", with the server's address under
+it and a QR code for OmniSync. The QR code is made exactly as above, with
+this JSON inside:
+
+```json
+{
+	"v": 1,
+	"kind": "setup",
+	"host": "192.168.1.50",
+	"port": 4000,
+	"session": "<12 letters and digits>",
+	"code": "<8 letters and digits>"
+}
+```
+
+`kind` tells the two codes apart: `"wifi"` for the hotspot above, `"setup"`
+for this one. A code without `kind` is a hotspot code from before it was
+added. OmniSync must ignore a code whose `kind` it doesn't know.
+
+`host` is the server's address on the home network: `OMNICORE_ADDRESS` from
+the compose file when it's set (inside Docker, OmniCore can't see the
+server's own address), the Wi-Fi card's address when OmniCore looks after
+the Wi-Fi, or else the address the screen was opened at. There's no QR code
+while OmniCore knows none of these. The phone has to be on the same network.
+
+To start the setup, OmniSync sends:
+
+```
+POST http://<host>:<port>/omnicore-pair/claim
+Content-Type: application/json
+
+{ "session": "...", "code": "...", "pin": "1234" }
+```
+
+`pin` is the admin PIN, needed only once there is one (after a factory
+reset there isn't; after a half-finished setup there may be). OmniCore
+answers:
+
+- `200` `{ "ok": true, "token": "...", "wizard": "http://<host>:3999/getting-started" }`
+  with a `Set-Cookie` for the setup. The phone is now the device doing the
+  setup: open `wizard` in a web view that keeps the cookie, or send the
+  cookie `omnicore_setup=<token>` yourself. The server's screen changes to
+  "OmniCore is being set up on another device."
+- `403` `{ "error": "..." }`: the code isn't the one on the screen now, or
+  the PIN is wrong. Scan again.
+- `404`: the server is set up already.
+
+A code is good for ten minutes, and only once: the screen shows a new one
+as soon as it's used. Like the hotspot code, it only keeps an ordinary
+camera app from reading it. What it carries is no secret: it does what
+Okay does on the server's own screen, and nothing more.

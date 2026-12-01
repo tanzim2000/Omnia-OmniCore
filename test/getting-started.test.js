@@ -189,7 +189,9 @@ test("gate: on a fresh install, every page asks to connect, and nothing else get
 	for (const port of [3000, 3999, 4000]) {
 		const { status, html } = await page(port, "/");
 		assert.equal(status, 423, `port ${port}`);
-		assert.ok(html.includes("Please connect to your OmniCore with a browser or via OmniSync to get started."));
+		assert.ok(html.includes("Please connect to your OmniCore with a browser to get started."));
+		assert.ok(!html.includes("via OmniSync"), "no hotspot yet, so not OmniSync this way");
+		assert.ok(html.includes('id="connect-address"') && html.includes('id="connect-qr"'), "room for the address and OmniSync's code");
 		assert.ok(html.includes(">Okay</button>"));
 		assert.ok(!html.includes('class="pin-dial"'), "no PIN to ask for yet");
 		assert.ok(html.includes("prefers-color-scheme: light"), "following the device's own setting");
@@ -198,6 +200,83 @@ test("gate: on a fresh install, every page asks to connect, and nothing else get
 	const api = await fetch("http://127.0.0.1:3000/faces", { headers: { accept: "application/json" } });
 	assert.equal(api.status, 423);
 	assert.equal((await fetch("http://127.0.0.1:3000/ui-font.woff2")).status, 404, "what a page draws with stays open");
+});
+
+test("setup screen: the server's address, and a code only OmniSync reads", async () => {
+	const omnisync = require("../core/omnisync");
+	const serverAddress = require("../core/server-address");
+	const setupPairing = require("../core/setup-pairing");
+	process.env.OMNICORE_ADDRESS = "http://192.168.1.50:4000/";
+	serverAddress.forget();
+	setupPairing.forget();
+	try {
+		const code = await fetch("http://127.0.0.1:4000/omnicore-pair/code?host=localhost");
+		assert.equal(code.status, 200);
+		assert.equal(code.headers.get("cache-control"), "no-store");
+		const answer = await code.json();
+		assert.equal(answer.state, "free");
+		assert.equal(answer.address, "192.168.1.50", "from the compose file, made plain");
+		assert.equal(answer.offline, false);
+		assert.ok(answer.qr.startsWith("<svg"));
+
+		// Inside: where the server is, and a one-time code, sealed for
+		// OmniSync (an ordinary camera finds nothing but the prefix)
+		const now = setupPairing.pairing();
+		const text = omnisync.setupQrText(now, "192.168.1.50", 4000);
+		assert.ok(text.startsWith("OMNISYNC:1:"));
+		assert.ok(!text.includes(now.code) && !text.includes("192.168"));
+		const inside = omnisync.readQr(text);
+		assert.deepEqual(inside, { v: 1, kind: "setup", host: "192.168.1.50", port: 4000, session: now.session, code: now.code });
+		assert.equal(omnisync.readQr(omnisync.qrText(omnisync.createSession())).kind, "wifi", "the hotspot's code says which it is");
+
+		// A wrong code doesn't start anything
+		const wrong = await post(4000, "/omnicore-pair/claim", { session: now.session, code: "nope" });
+		assert.equal(wrong.status, 403);
+		assert.equal(gettingStarted.holderState({ headers: {} }), "free");
+
+		// The right one does what Okay does, once
+		const paired = await post(4000, "/omnicore-pair/claim", { session: now.session, code: now.code });
+		assert.equal(paired.status, 200);
+		assert.equal(paired.body.ok, true);
+		assert.match(paired.body.token, /^[0-9a-f]{64}$/);
+		assert.equal(paired.body.wizard, "http://127.0.0.1:3999/getting-started");
+		assert.match(paired.cookie, /^omnicore_setup=[0-9a-f]{64};/);
+		assert.equal(gettingStarted.holderState({ headers: {} }), "taken", "the phone is doing the setup now");
+		const again = await post(4000, "/omnicore-pair/claim", { session: now.session, code: now.code });
+		assert.equal(again.status, 403, "used: the screen has a new one");
+		assert.notEqual(setupPairing.pairing().code, now.code);
+
+		// The screen, asking again, hears somebody started it
+		const after = await (await fetch("http://127.0.0.1:4000/omnicore-pair/code")).json();
+		assert.equal(after.state, "taken");
+	} finally {
+		delete process.env.OMNICORE_ADDRESS;
+		serverAddress.forget();
+	}
+});
+
+test("setup screen: no address it can name, no code; no network at all, it says so", async () => {
+	const serverAddress = require("../core/server-address");
+	const setupPairing = require("../core/setup-pairing");
+	const networkPage = { ability: () => ({ canChange: false }) };
+
+	assert.deepEqual(await serverAddress.find({ fresh: true, given: null, networkPage, inContainer: true }), { address: null, offline: false }, "in Docker, it can't tell");
+	assert.deepEqual(await serverAddress.find({ fresh: true, given: null, networkPage, inContainer: false, ownAddresses: () => [] }), { address: null, offline: true });
+	assert.deepEqual(await serverAddress.find({ fresh: true, given: null, networkPage, inContainer: false, ownAddresses: () => ["10.0.0.7"] }), { address: "10.0.0.7", offline: false });
+
+	// The page's own host, when another device could use it
+	assert.equal(setupPairing.usableHost("omnia.local"), "omnia.local");
+	assert.equal(setupPairing.usableHost("192.168.1.50"), "192.168.1.50");
+	assert.equal(setupPairing.usableHost("localhost"), null);
+	assert.equal(setupPairing.usableHost("127.0.0.1"), null);
+	assert.equal(setupPairing.usableHost("<script>"), null);
+
+	const { connectPage } = gettingStarted;
+	const html = connectPage("free");
+	assert.ok(html.includes("This server isn\'t on a network yet. Connect it to Wi\u2011Fi or a cable, and this screen updates by itself."));
+	assert.ok(html.includes("setInterval(where, 5000)"), "and changes by itself");
+	assert.ok(!connectPage("taken").includes('id="connect-qr"'), "only while nobody is setting it up");
+	serverAddress.forget();
 });
 
 test("gate: Okay makes this browser the one, and other screens are told", async () => {
@@ -244,6 +323,7 @@ test("gate: once the PIN exists, taking over asks for it, and the first device i
 
 	const taken = await claim(4000, "1234");
 	assert.equal(taken.status, 200);
+	assert.match(taken.headers.get("set-cookie"), /omnicore_session=/, "with the PIN, signed in to Settings too (the Marketplace in the wizard is Settings')");
 	const before = holder;
 	holder = cookieOf(taken);
 
@@ -278,6 +358,23 @@ test("gate: a device that goes quiet lets go", () => {
 	sheet.holder.seen = Date.now();
 	writeSheet(sheet);
 	assert.equal(gettingStarted.holderState({ headers: { cookie: holder } }), "holder");
+});
+
+test("gate: the device doing the setup can open Settings' Marketplace, and nothing else of Settings", () => {
+	const through = (port, address, cookie) => {
+		let passed = false;
+		let sent = "";
+		const req = { path: address, method: "GET", headers: { accept: "text/html", cookie: cookie || "" }, socket: { localPort: port } };
+		const res = { status() { return res; }, send(html) { sent = html; }, json() {}, setHeader() {} };
+		gettingStarted.gate(req, res, () => { passed = true; });
+		return passed ? "through" : sent;
+	};
+	assert.equal(through(3000, "/marketplace", holder), "through");
+	assert.equal(through(3000, "/marketplace/themes/windows8", holder), "through");
+	assert.match(through(3000, "/", holder), /getting-started/, "Settings itself: back to the wizard");
+	assert.match(through(3000, "/marketplacey", holder), /getting-started/);
+	assert.match(through(4000, "/marketplace", holder), /getting-started/, "only on Settings' port");
+	assert.match(through(3000, "/marketplace"), /being set up on another device/, "nobody else");
 });
 
 // --- The steps --------------------------------------------------------------------------
@@ -332,12 +429,40 @@ test("steps: Updates, then Done opens OmniCore again", async () => {
 	assert.ok(!between(1, 2).includes("Everything on this tab is saved"), "Next saves: no saving box");
 	assert.ok(between(2).includes('id="size"'), "the Typography");
 	assert.equal((look.html.match(/<div class="home-bento gs-one">/g) || []).length, 3);
-	assert.ok(look.html.includes('var SUBPAGES = { look: ["look","look-glass","look-type"] };'), "recorded once, after the last");
+	assert.ok(look.html.includes('var SUBPAGES = { look: ["look","look-glass","look-type"], '), "recorded once, after the last");
 	assert.ok(look.html.includes('id="glass"') && look.html.includes('id="background"') && look.html.includes('id="size"'));
 	assert.ok(look.html.includes('const BASE = "/getting-started";'));
 	assert.ok(look.html.includes('id="background-modal"') && look.html.includes('id="font-modal"'), "its pop-ups");
 	assert.ok(!look.html.includes('id="open-profiles"'), "no profile strip: this is the first");
 	assert.ok(look.html.includes("window.omniAppearanceSave"), "Next saves what Save would");
+
+	// Resources: no Next, Go to Marketplace and Skip (and, on this
+	// development build, Import from a folder first)
+	const resources = look.html.slice(look.html.indexOf('data-step="modules"'), look.html.indexOf('data-step="first-dashboard"'));
+	assert.ok(!resources.includes("data-next"), "no Next");
+	assert.ok(resources.includes(">Go to Marketplace</button>") && resources.includes(">Skip</button>"));
+	assert.ok(resources.includes(">Import from a folder</button>"), "a development build can link a folder in");
+	const { modulesSheet } = require("../core/getting-started-page");
+	const release = modulesSheet(false);
+	assert.ok(release.includes("OmniCore is an empty shell without resources so let's get you some!"));
+	assert.ok(!release.includes("Import from a folder") && !release.includes("data-next"));
+	assert.ok(modulesSheet(true).includes('id="gs-import-folder"'));
+
+	// The Marketplace opens inside the wizard, with the way back
+	assert.ok(look.html.includes('<iframe class="gs-market-frame" id="gs-market-frame" title="Marketplace"></iframe>'));
+	assert.ok(look.html.includes("&#8592; Back to Getting Started"));
+
+	// The first dashboard: three pages, recorded once, after the last
+	const dash = ["first-dashboard", "dash-theme", "dash-widgets"].map((id) => look.html.indexOf(`data-step="${id}"`));
+	assert.ok(dash.every((at, i) => at !== -1 && (i === 0 || at > dash[i - 1])), "in that order");
+	assert.ok(look.html.includes('"first-dashboard": ["first-dashboard","dash-theme","dash-widgets"]'));
+	assert.ok(look.html.includes("<h1>Name your first dashboard</h1>") && look.html.includes(">Skip creating dashboard</button>"));
+	assert.ok(look.html.includes('title: "Skip creating a dashboard?"'), "asked first");
+	assert.ok(look.html.includes("<h1>Pick a theme</h1>") && look.html.includes(">Get themes from the Marketplace</button>"));
+	assert.ok(look.html.includes("<h1>Add widgets to your dashboard</h1>"));
+	assert.ok(look.html.includes('<section class="gs-sheet gs-stack gs-full" data-step="dash-widgets" hidden>'), "the whole screen");
+	assert.ok(look.html.includes('<div class="wizard-split">') && look.html.includes("<h2>On your dashboard</h2>"), "Create Dashboard's two boxes");
+	assert.ok(look.html.includes("A module is something you install"), "modules and widgets, told apart");
 
 	const colour = await fetch("http://127.0.0.1:3999/getting-started/background/colour", {
 		method: "POST",
@@ -355,10 +480,20 @@ test("steps: Updates, then Done opens OmniCore again", async () => {
 	assert.equal(stranger.status, 423, "nobody else");
 	assert.equal(await step({ id: "look" }), 200);
 
-	// Modules: the one that can be skipped
+	// Resources can be skipped
 	assert.equal(await step({ id: "modules", skipped: true }), 200);
 
-	// First dashboard: what it can be made of, and making it
+	// A folder linked in only on a development build, and only a real one
+	const link = await fetch("http://127.0.0.1:3999/getting-started/modules/link", {
+		method: "POST",
+		headers: { "Content-Type": "application/json", cookie: holder },
+		body: JSON.stringify({ folder: "relative/path" })
+	});
+	assert.equal(link.status, 400);
+	assert.match((await link.json()).error, /whole path/);
+
+	// First dashboard: what it can be made of, and making it. Nothing is
+	// installed on a first run: no themes, no modules
 	const parts = await (await fetch("http://127.0.0.1:3999/getting-started/dashboard", { headers: { cookie: holder } })).json();
 	assert.equal(typeof parts.existing, "number");
 	assert.ok(Array.isArray(parts.themes) && Array.isArray(parts.modules));

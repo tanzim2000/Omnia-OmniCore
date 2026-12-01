@@ -333,3 +333,33 @@ test("the setup screen after a reset: says it was reset, until somebody starts t
 	assert.equal(resetNote.read(), null);
 	assert.ok(!gettingStarted.connectPage("free").includes("OmniCore was reset"));
 });
+
+test("starting again as new: OmniCore restarts itself after a reset, under npm start too", async () => {
+	assert.equal(factoryReset.RESTART_CODE, 75);
+	const source = fs.readFileSync(path.join(__dirname, "..", "start.OmniCore"), "utf-8");
+	assert.ok(source.includes("process.env.OMNICORE_RUNNING"), "a watcher, with OmniCore as its child");
+	assert.ok(source.includes("code === RESTART_CODE"), "started again on the reset's code");
+
+	// The watcher, for real: a child that exits with the code is started
+	// again; one that exits with any other code ends the watcher with it
+	const { spawn } = require("child_process");
+	const os = require("os");
+	const folder = fs.mkdtempSync(path.join(os.tmpdir(), "omnia-watcher-"));
+	const counter = path.join(folder, "count");
+	const watcherOnly = source.slice(0, source.indexOf("\treturn;\n}") + "\treturn;\n}".length).replace('require("./core/factory-reset")', `{ RESTART_CODE: 75 }`);
+	const script = path.join(folder, "start.js");
+	fs.writeFileSync(
+		script,
+		`(function () {\n${watcherOnly}\nconst fs = require("fs");\nconst n = Number(fs.existsSync(${JSON.stringify(counter)}) ? fs.readFileSync(${JSON.stringify(counter)}, "utf-8") : 0) + 1;\nfs.writeFileSync(${JSON.stringify(counter)}, String(n));\nprocess.exit(n < 3 ? 75 : 4);\n})();`
+	);
+	const env = { ...process.env };
+	delete env.OMNICORE_RUNNING;
+	const code = await new Promise((resolve) => spawn(process.execPath, [script], { env, stdio: "ignore" }).on("exit", resolve));
+	assert.equal(fs.readFileSync(counter, "utf-8"), "3", "started three times: twice again after the reset's code");
+	assert.equal(code, 4, "any other code is passed on");
+});
+
+test("a torn-down page never waits on a check that hangs", () => {
+	const source = fs.readFileSync(path.join(__dirname, "..", "core", "network-status.js"), "utf-8");
+	assert.ok(source.includes("var giveUp = setTimeout(function () { stop.abort(); }, 5000);"), "each check is given 5 seconds");
+});

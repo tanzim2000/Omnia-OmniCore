@@ -317,8 +317,12 @@ central theme like every other page.
 
 **Before Getting Started.** Whenever Getting Started has a step to show,
 every screen first shows only "Please connect to your OmniCore with a
-browser or via OmniSync to get started" and **Okay**: no background,
-nothing else. Okay makes that browser the one doing the setup (a token in
+browser to get started", the server's address under it, a QR code only
+OmniSync reads, and **Okay**: no background, nothing else. On no network
+at all it says "This server isn't on a network yet. Connect it to Wi-Fi
+or a cable, and this screen updates by itself." Okay (or OmniSync sending
+back the QR code's one-time code: `docs/OmniSync-setup.md`, "The setup
+code") makes that browser the one doing the setup (a token in
 a cookie), and Core refuses every other connection until it's finished.
 Every other screen shows "OmniCore is being set up on another device" with
 **Use this screen instead**, which moves the setup there. Once the admin
@@ -362,9 +366,17 @@ fade with reduced motion).
 7. **Your look**: three pages, one after another: Background, Frosted
    glass, Typography (the font colour is kept readable against the glass
    either way). One step in the datasheet. This makes the first `.ocap`.
-8. **Modules**: the only step that can be skipped ("Skip for now"), and
-   skipping counts as done.
-9. **First dashboard**.
+8. **Resources**: "OmniCore is an empty shell without resources so let's
+   get you some!", **Go to Marketplace** and **Skip**, no Next; coming
+   back from the Marketplace with something installed moves on. The
+   Marketplace opens inside the wizard, with Back to Getting Started. A
+   first run has no modules and no themes. On a development build it
+   first offers **Import from a folder** (a resources repo, linked in).
+9. **First dashboard**, three pages: Name your first dashboard (with Skip
+   creating dashboard, asked first), Pick a theme (with the Marketplace a
+   button away), Add widgets to your dashboard (Create Dashboard's two
+   lists across the screen). Each widget at its own settings; they're
+   changed later in Settings, Manage Faces.
 10. **Done! Enjoy!**: an animation, then the Settings page.
 
 **Built** (Phase C, steps 1 to 4, then the PIN): the addresses on 3999,
@@ -384,7 +396,9 @@ asks whether to keep the Wi-Fi network the server is on now (every other
 one is forgotten) or forget them all. No copy is kept: keeping one is the
 user's job. All or nothing: anything it couldn't erase stops it before
 anything changes. Every open page, of every kind of face, is torn down and
-sent to the setup, which then says "OmniCore was reset".
+sent to the setup, which then says "OmniCore was reset". OmniCore starts
+itself again: `start.OmniCore` runs it as a child and starts it again
+when it exits with code 75, under `npm start` as well as in Docker.
 
 **The datasheet.** Each step leaves its own record, by id with a version
 (`appearance-1`). Core goes through it every time it starts: a step with
@@ -396,6 +410,18 @@ Having an `.ocap` doesn't count as having done the appearance step: only
 the record does.
 
 ### Later, after 2.0.0
+
+- **OmniCore announces itself on the home network (mDNS)**, as
+  `omnia.local` or the like, so the setup screen's address, OmniSync and a
+  browser can find it by name rather than an IP that may change. Inside
+  Docker that needs the host's network or an avahi on the host: the
+  reason it waits.
+- **A code design of OmniSync's own** for the setup screen and the Wi-Fi
+  takeover, like Spotify Codes: something only OmniSync reads at all, not
+  a QR code that only OmniSync can make sense of. Today's QR codes stay
+  encrypted (the key is in the open source, so it only keeps an ordinary
+  camera app out); the new design would replace how they're drawn and
+  read, not what they carry.
 
 - **Seasonal themes for `1303/about-core`** only (Lunar New Year, Christmas,
   Halloween, Easter, ...), from an open-source **theme distributor**: the

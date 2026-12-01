@@ -389,12 +389,13 @@ function isLoggedIn(req) {
 // Send the session cookie. HttpOnly means page JavaScript can't read it,
 // which blocks a whole class of token theft. SameSite=Strict means the
 // browser won't attach it to requests coming from other sites.
+// The sign-in cookie, as a Set-Cookie value
+function sessionCookie(token) {
+	return SESSION_COOKIE + "=" + token + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800";
+}
+
 function setSessionCookie(res, token) {
-	res.setHeader(
-		"Set-Cookie",
-		SESSION_COOKIE + "=" + token +
-			"; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800"
-	);
+	res.setHeader("Set-Cookie", sessionCookie(token));
 }
 
 function clearSessionCookie(res) {
@@ -426,6 +427,7 @@ module.exports = {
 	isLoggedIn,
 	readCookie,
 	setSessionCookie,
+	sessionCookie,
 	clearSessionCookie,
 	SESSION_COOKIE
 };

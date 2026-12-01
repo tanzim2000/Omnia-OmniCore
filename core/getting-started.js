@@ -48,6 +48,7 @@ const crypto = require("crypto");
 const paths = require("./paths");
 const auth = require("./admin-auth");
 const pinRecovery = require("./pin-recovery");
+const setupPairing = require("./setup-pairing");
 const resetNote = require("./reset-note");
 
 // The steps, in order. `version` goes up when a step is reworked enough
@@ -55,7 +56,8 @@ const resetNote = require("./reset-note");
 // OmniCore can look at for itself: done when it says so, whatever the
 // record. `frame`: Welcome and Done, shown whenever the wizard runs, but
 // never a reason on their own to run it. `skippable`: the one step that
-// has a "Skip for now", where skipping counts as done.
+// can be skipped (Resources' Skip, Skip creating dashboard), where
+// skipping counts as done.
 //
 // Steps join this list as they're built. (The terms join it once they're
 // written, after Updates: adding a step is all it takes for every install
@@ -72,7 +74,7 @@ const STEPS = [
 	{ id: "updates", version: 1 },
 	{ id: "look", version: 1 },
 	{ id: "modules", version: 1, skippable: true },
-	{ id: "first-dashboard", version: 1 },
+	{ id: "first-dashboard", version: 1, skippable: true },
 	{ id: "done", version: 1, frame: true }
 ];
 
@@ -224,9 +226,15 @@ function claim(pin) {
 	const sheet = readDatasheet();
 	sheet.holder = { token: fingerprintOf(token), seen: Date.now() };
 	writeDatasheet(sheet);
+	const cookie = `${COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400`;
 	return {
 		ok: true,
-		cookie: `${COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400`
+		token,
+		cookie,
+		// With the PIN, the device is signed in to Settings too, as it
+		// would be after typing it there: the Marketplace inside the
+		// wizard is Settings' own page
+		cookies: auth.isSetUp() ? [cookie, auth.sessionCookie(auth.createSession())] : [cookie]
 	};
 }
 
@@ -257,10 +265,12 @@ const CLAIM_PATH = "/getting-started/claim";
 // thing every port runs before its own routes.
 //
 // So is the boot id (reset-note.js), which screens torn down by a factory
-// reset ask for to know OmniCore is back as new.
+// reset ask for to know OmniCore is back as new, and the setup screen's
+// address and OmniSync code (setup-pairing.js).
 function gate(req, res, next) {
 	if (req.path === resetNote.BOOT_PATH) return resetNote.bootRoute(req, res, next);
 	if (req.path.startsWith(pinRecovery.PATH)) return pinRecovery.handle(req, res, next);
+	if (req.path.startsWith(setupPairing.PATH)) return setupPairing.handle(req, res, next);
 	if (process.env.OMNICORE_GETTING_STARTED === "off" || !needed()) return next();
 	if (ALWAYS_OPEN.some((open) => req.path.startsWith(open))) return next();
 
@@ -271,7 +281,7 @@ function gate(req, res, next) {
 				res.status(403).json({ error: result.error });
 				return;
 			}
-			res.setHeader("Set-Cookie", result.cookie);
+			res.setHeader("Set-Cookie", result.cookies);
 			res.json({ ok: true });
 		});
 		return;
@@ -282,8 +292,12 @@ function gate(req, res, next) {
 
 	if (state === "holder") {
 		touch(req);
-		// The wizard itself (on 3999), and what it asks for, go through
-		if (!page || (req.socket.localPort === 3999 && req.path.startsWith("/getting-started"))) return next();
+		// The wizard itself (on 3999), and what it asks for, go through,
+		// and Settings' Marketplace (on 3000), which the wizard opens
+		// inside itself
+		if (!page) return next();
+		if (req.socket.localPort === 3999 && req.path.startsWith("/getting-started")) return next();
+		if (req.socket.localPort === 3000 && (req.path === "/marketplace" || req.path.startsWith("/marketplace/"))) return next();
 		res.send(goToWizardPage());
 		return;
 	}
@@ -332,6 +346,13 @@ ${pageStart({ plain: true })}
 // instead moves it here; `takenOver` when it's this browser that was
 // doing it until then. Once there's an admin PIN, the button brings up
 // the PIN dial, and the PIN's last digit is what moves the setup here.
+//
+// "free" also shows where to point another device's browser (the
+// server's address) and the code OmniSync scans (setup-pairing.js),
+// asked for again every few seconds: a new code once it's used or old,
+// the address once the server has one, and the page itself again once
+// somebody has started the setup. On no network at all, it says so
+// instead, and changes by itself once there is one.
 function connectPage(state, options) {
 	const { pinDial } = require("./ui-theme");
 	const asks = auth.isSetUp();
@@ -341,7 +362,7 @@ function connectPage(state, options) {
 		? "Another device took over setting up OmniCore."
 		: taken
 		? "OmniCore is being set up on another device."
-		: "Please connect to your OmniCore with a browser or via OmniSync to get started.";
+		: "Please connect to your OmniCore with a browser to get started.";
 	const button = taken ? "Use this screen instead" : "Okay";
 
 	// Just after a factory reset (reset-note.js): said once, on every
@@ -366,7 +387,10 @@ function connectPage(state, options) {
 
 	const body = `
 	<div class="form-stack centred" id="connect">${resetWords}
-		<p class="lede">${text}</p>
+		<p class="lede" id="connect-words">${text}</p>${taken ? "" : `
+		<p class="connect-address" id="connect-address" hidden></p>
+		<div class="qr-box" id="connect-qr" hidden></div>
+		<p class="hint" id="connect-qr-words" hidden>Or scan this with OmniSync.</p>`}
 		<button type="button" class="glass big" id="go">${button}</button>
 		${asks ? `<div id="connect-pin" hidden>${pinDial("connect-dial")}</div>` : ""}
 		<p class="status" id="status" aria-live="polite"></p>
@@ -394,6 +418,41 @@ function connectPage(state, options) {
 			} catch (error) {
 				return "Couldn't reach OmniCore.";
 			}
+		}
+
+		// Where OmniCore is, and OmniSync's code ("free" only)
+		const words = document.getElementById("connect-words");
+		const address = document.getElementById("connect-address");
+		const qr = document.getElementById("connect-qr");
+		const qrWords = document.getElementById("connect-qr-words");
+		const WORDS = words.textContent;
+		const OFFLINE = "This server isn't on a network yet. Connect it to Wi\u2011Fi or a cable, and this screen updates by itself.";
+		let lastQr = "";
+
+		async function where() {
+			try {
+				const response = await fetch(${JSON.stringify(setupPairing.CODE_PATH)} + "?host=" + encodeURIComponent(location.hostname), { cache: "no-store" });
+				// Set up already: this screen changes
+				if (response.status === 404) { location.reload(); return; }
+				const answer = await response.json();
+				// Somebody started the setup: so does this screen
+				if (answer.state && answer.state !== "free") { location.reload(); return; }
+				words.textContent = answer.offline ? OFFLINE : WORDS;
+				const shown = answer.address || (answer.qr ? location.hostname : "");
+				address.textContent = shown ? "http://" + shown + ":" + ${JSON.stringify(String(require("./face-links").WELCOME_PORT))} : "";
+				address.hidden = !shown || answer.offline;
+				if (answer.qr && answer.qr !== lastQr) {
+					qr.innerHTML = answer.qr;
+					lastQr = answer.qr;
+				}
+				qr.hidden = qrWords.hidden = !answer.qr || answer.offline;
+			} catch (error) {
+				// OmniCore is restarting, or busy: next time
+			}
+		}
+		if (address) {
+			where();
+			setInterval(where, 5000);
 		}
 
 		go.addEventListener("click", async function () {

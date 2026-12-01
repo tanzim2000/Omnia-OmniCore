@@ -51,11 +51,11 @@
 //
 // AFTERWARDS
 //
-// OmniCore stops. In Docker (restart: unless-stopped) it starts again on
-// its own, as new: Getting Started asks for everything, a PIN first. The
-// screen before it says "OmniCore was reset" (reset-note.js, the one file
-// a reset leaves, gone once somebody starts the setup). A development
-// build started by hand has to be started again.
+// OmniCore stops, asking to be started again (RESTART_CODE), and
+// start.OmniCore's watcher starts it straight away, as new, however it was
+// started (Docker or "npm start"): Getting Started asks for everything, a
+// PIN first. The screen before it says "OmniCore was reset" (reset-note.js,
+// the one file a reset leaves, gone once somebody starts the setup).
 
 const fs = require("fs");
 const path = require("path");
@@ -64,6 +64,11 @@ const paths = require("./paths");
 const resetNote = require("./reset-note");
 
 const PAGE_PATH = "/factory-reset";
+
+// How OmniCore stops after a reset: "start me again". start.OmniCore's
+// watcher starts a fresh OmniCore when it sees this (75 is the usual code
+// for "try again").
+const RESTART_CODE = 75;
 const CHECK_PATH = "/factory-reset/check";
 
 // The folders a reset empties
@@ -276,7 +281,7 @@ async function erase({ keepWifi }, deps = {}) {
 		(() =>
 			setTimeout(() => {
 				sweep({ [paths.dataDir()]: leaveInData });
-				process.exit(0);
+				process.exit(RESTART_CODE);
 			}, 300));
 	exit(() => sweep({ [paths.dataDir()]: leaveInData }));
 }
@@ -508,5 +513,6 @@ module.exports = {
 	CHECK_PATH,
 	PAGE_BODY,
 	PAGE_SCRIPT,
+	RESTART_CODE,
 	resetForTests
 };

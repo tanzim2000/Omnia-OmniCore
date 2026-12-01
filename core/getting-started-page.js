@@ -53,12 +53,13 @@ function pinSheet() {
 	return `
 	<section class="gs-sheet" data-step="admin-pin" hidden>
 		<div class="segment">
-			<h1>Admin PIN</h1>
 			<div id="gs-pin-part">
+				<h1>Set up your PIN</h1>
 				<p class="lede">A 4-digit PIN for OmniCore's Settings. It's kept on this machine only, and nobody can change anything without it. Type it, then the same again.</p>
 				${pinDial("gs-pin")}
 			</div>
 			<div id="gs-questions-part" hidden>
+				<h1>Set up your recovery questions</h1>
 				<p class="lede">Now 5 recovery questions, for a forgotten PIN: OmniCore asks 3 of them, picked at random. Pick each from the list or write your own. A question only you know the answer to is the hardest to guess.</p>
 				<div id="gs-questions"></div>
 			</div>
@@ -212,52 +213,122 @@ function lookSheet(pane) {
 	);
 }
 
-// Modules from the Marketplace: what the dashboards are made of. The one
-// step that can be skipped.
-function modulesSheet() {
+// Resources: modules and themes, from the Marketplace (opened inside the
+// wizard, marketSheet). There's no Next: Go to Marketplace, and coming
+// back with something installed moves on; Skip moves on without. On a
+// development build it asks first whether to link a folder of your own
+// in (dev-import.js): Import from a folder.
+function modulesSheet(dev) {
+	const { suggestedFolder } = require("./dev-import");
+	const lede = dev
+		? "This is a development build. Link your own resources repo in, to try what you're making, or get some from the Marketplace."
+		: "OmniCore is an empty shell without resources so let's get you some!";
+	const folder = dev
+		? `
+			<div id="gs-import" hidden>
+				<div class="field">
+					<label for="gs-import-folder">Folder</label>
+					<input type="text" id="gs-import-folder" value="${escapeHtml(suggestedFolder())}" placeholder="/workspaces/Omnia-Essentials" spellcheck="false" autocomplete="off">
+					<p class="hint">A resources repo, with a modules folder, a themes folder or both. They're linked, not copied: what you change there is what OmniCore runs.</p>
+				</div>
+			</div>`
+		: "";
 	return `
 	<section class="gs-sheet" data-step="modules" hidden>
 		<div class="segment">
-			<h1>Modules</h1>
-			<p class="lede">What your dashboards show: the weather, the time, your calendar and more. Install a few now; more can be added any time from Settings, Resources.</p>
-			<div class="list tight" id="gs-modules"><p class="hint"><span class="spinner" aria-hidden="true"></span>Looking in the Marketplace…</p></div>
+			<h1>Resources</h1>
+			<p class="lede">${lede}</p>
+			<p class="hint">Modules are what your dashboards show: the weather, the time, your calendar. Themes are how a dashboard looks.</p>${folder}
 			<div class="buttons to-end">
 				<span class="status" id="gs-modules-status" aria-live="polite"></span>
-				<button type="button" class="glass" id="gs-modules-skip">Skip for now</button>
-				<button type="button" class="glass" data-next id="gs-modules-next" hidden>Next</button>
+				<button type="button" class="glass" id="gs-modules-skip">Skip</button>${
+					dev
+						? `
+				<button type="button" class="glass" id="gs-import-open">Import from a folder</button>
+				<button type="button" class="glass" id="gs-import-cancel" hidden>Cancel</button>
+				<button type="button" class="glass" id="gs-import-link" hidden>Link</button>`
+						: ""
+				}
+				<button type="button" class="glass" id="gs-modules-market">Go to Marketplace</button>
 			</div>
 		</div>
 	</section>`;
 }
 
-// The first dashboard: a name, a theme, and the modules on it
+// The first dashboard, in three pages: its name (or Skip creating
+// dashboard), its theme, then its widgets. One step in the datasheet
+// ("first-dashboard"), recorded once the last page is done.
+const DASHBOARD_PAGES = ["first-dashboard", "dash-theme", "dash-widgets"];
+
 function dashboardSheet() {
 	return `
 	<section class="gs-sheet" data-step="first-dashboard" hidden>
 		<div class="segment">
-			<h1>Your first dashboard</h1>
-			<p class="lede" id="gs-dash-line">A dashboard is a screen of widgets, for a wall display or any browser. Name it, pick its look, and choose what goes on it.</p>
-			<div id="gs-dash-form">
-				<div class="field">
-					<label for="gs-dash-name">Name</label>
-					<input type="text" id="gs-dash-name" maxlength="60">
-				</div>
-				<div class="field">
-					<label for="gs-dash-theme">Theme</label>
-					<select id="gs-dash-theme"></select>
-				</div>
-				<div class="field">
-					<span class="label">On it</span>
-					<div class="form-stack" id="gs-dash-modules"></div>
-				</div>
+			<h1>Name your first dashboard</h1>
+			<p class="lede" id="gs-dash-line">A dashboard is a screen of your own: the clock, the weather, your calendar, whatever you put on it, on a wall display, a spare tablet or any browser. You can have as many as you like.</p>
+			<div class="field">
+				<label for="gs-dash-name">Name</label>
+				<input type="text" id="gs-dash-name" maxlength="60" autocomplete="off">
 			</div>
-			<button type="button" class="glass" id="gs-dash-another" hidden>Make another one</button>
 			<div class="buttons to-end">
 				<span class="status" id="gs-dash-status" aria-live="polite"></span>
+				<button type="button" class="glass" id="gs-dash-skip">Skip creating dashboard</button>
 				<button type="button" class="glass" data-next>Next</button>
 			</div>
 		</div>
+	</section>
+	<section class="gs-sheet" data-step="dash-theme" hidden>
+		<div class="segment">
+			<h1>Pick a theme</h1>
+			<p class="lede">A theme is how a dashboard looks: its layout, its colours and its type. The same widgets look quite different in another theme, and you can change it any time.</p>
+			<div class="field">
+				<label for="gs-dash-theme">Theme</label>
+				<select id="gs-dash-theme"></select>
+				<p class="hint" id="gs-dash-no-theme" hidden>No themes are installed yet. Get one from the Marketplace.</p>
+			</div>
+			<div class="buttons to-end">
+				<span class="status" id="gs-dash-theme-status" aria-live="polite"></span>
+				<button type="button" class="glass" id="gs-dash-theme-market">Get themes from the Marketplace</button>
+				<button type="button" class="glass" data-next>Next</button>
+			</div>
+		</div>
+	</section>
+	<section class="gs-sheet gs-stack gs-full" data-step="dash-widgets" hidden>
+		<div class="segment gs-head">
+			<h1>Add widgets to your dashboard</h1>
+			<p class="lede">A module is something you install, like Weather. A widget is one of it on a dashboard: add Weather twice for two cities. Each widget's settings are in Settings, Manage Faces.</p>
+		</div>
+		<div class="wizard-split">
+			<div class="segment">
+				<div class="segment-head">
+					<h2>Your modules</h2>
+					<button type="button" class="mini" id="gs-dash-modules-market">Get more</button>
+				</div>
+				<div class="list-fill" id="gs-dash-available"></div>
+			</div>
+			<div class="segment">
+				<h2>On your dashboard</h2>
+				<div class="list-fill" id="gs-dash-picked"></div>
+			</div>
+		</div>
+		<div class="buttons to-end">
+			<span class="status" id="gs-dash-widgets-status" aria-live="polite"></span>
+			<button type="button" class="glass" data-next>Next</button>
+		</div>
 	</section>`;
+}
+
+// The Marketplace, inside the wizard: Settings' own Marketplace page
+// (3000/marketplace) in a frame over the whole screen, with the way back
+// above it. The gate lets the device doing the setup open it.
+function marketSheet() {
+	return `
+	<div class="gs-market" id="gs-market" hidden>
+		<div class="gs-market-bar">
+			<button type="button" class="glass" id="gs-market-back">&#8592; Back to Getting Started</button>
+		</div>
+		<iframe class="gs-market-frame" id="gs-market-frame" title="Marketplace"></iframe>
+	</div>`;
 }
 
 function doneSheet() {
@@ -275,7 +346,7 @@ const SHEETS = {
 	location: (settings, current) => locationSheet(settings, current),
 	updates: () => updatesSheet(),
 	look: (settings, current, pane) => lookSheet(pane),
-	modules: () => modulesSheet(),
+	modules: () => modulesSheet(require("./version").isDevBuild()),
 	"first-dashboard": () => dashboardSheet(),
 	done: () => doneSheet()
 };
@@ -289,9 +360,10 @@ function pageScript(plan) {
 		var PLAN = ${JSON.stringify(plan)};
 		var ALIVE_MS = ${ALIVE_MS};
 		var OWN_LOOK = ${JSON.stringify(ownLook(plan))};
-		// The sheets in order. A step is one sheet, except Your look, which
-		// is three (its pages), recorded once the last is done.
-		var SUBPAGES = { look: ${JSON.stringify(LOOK_PAGES)} };
+		// The sheets in order. A step is one sheet, except Your look and
+		// the first dashboard, which are three each (their pages), recorded
+		// once the last is done.
+		var SUBPAGES = { look: ${JSON.stringify(LOOK_PAGES)}, "first-dashboard": ${JSON.stringify(DASHBOARD_PAGES)} };
 		var PAGES = [];
 		PLAN.forEach(function (step) {
 			(SUBPAGES[step] || [step]).forEach(function (page, i, all) {
@@ -327,21 +399,24 @@ function pageScript(plan) {
 		var STEPS = {};
 
 		// The step's done: it's recorded, and the next sheet slides in,
-		// pushing this one off like a sheet of paper
+		// pushing this one off like a sheet of paper. Skipped, a step's
+		// pages still to come are passed over with it.
 		async function next(options) {
 			if (moving) return;
 			var id = PAGES[at].page;
 			var step = STEPS[id];
+			var skipped = Boolean(options && options.skipped);
 			moving = true;
 			try {
-				if (step && step.leave && (await step.leave()) === false) {
+				if (!skipped && step && step.leave && (await step.leave()) === false) {
 					moving = false;
 					return;
 				}
 				// Recorded once a step's last page is done
-				if (PAGES[at].last) {
-					await send(${JSON.stringify(STEP_PATH)}, { id: PAGES[at].step, skipped: Boolean(options && options.skipped) });
+				if (PAGES[at].last || skipped) {
+					await send(${JSON.stringify(STEP_PATH)}, { id: PAGES[at].step, skipped: skipped });
 				}
+				if (skipped) while (!PAGES[at].last) at += 1;
 			} catch (error) {
 				moving = false;
 				// Said on the step's own status line, when it has one
@@ -689,149 +764,253 @@ function pageScript(plan) {
 			});
 		}
 
-		// --- Modules -------------------------------------------------------------------
+		// --- The Marketplace, inside the wizard ---------------------------------------
+		// Settings' Marketplace page in a frame over the whole screen;
+		// Back to Getting Started closes it, and whoever opened it is told,
+		// to see what's installed now
+		var market = document.getElementById("gs-market");
+		var marketFrame = document.getElementById("gs-market-frame");
+		var marketClosed = null;
+
+		function openMarket(tab, closed) {
+			marketClosed = closed || null;
+			marketFrame.src = faceUrl(3000) + "/marketplace" + (tab === "theme" ? "?tab=theme" : "");
+			market.hidden = false;
+			document.getElementById("gs-market-back").focus({ preventScroll: true });
+		}
+
+		document.getElementById("gs-market-back").addEventListener("click", function () {
+			market.hidden = true;
+			marketFrame.src = "about:blank";
+			if (marketClosed) marketClosed();
+		});
+
+		// What's installed: { existing, nextName, themes, modules }
+		async function installed() {
+			var response = await fetch("/getting-started/dashboard", { cache: "no-store" });
+			if (!response.ok) throw new Error("What's installed couldn't be read.");
+			return response.json();
+		}
+
+		// --- Resources -----------------------------------------------------------------
 		(function () {
-			var list = document.getElementById("gs-modules");
-			if (!list) return;
-			var nextButton = document.getElementById("gs-modules-next");
 			var skip = document.getElementById("gs-modules-skip");
-
-			function row(entry) {
-				var item = document.createElement("div");
-				item.className = "item";
-				var text = document.createElement("div");
-				text.className = "item-text";
-				var name = document.createElement("span");
-				name.textContent = entry.name;
-				var sub = document.createElement("span");
-				sub.className = "item-sub";
-				sub.textContent = entry.description || "";
-				text.appendChild(name);
-				text.appendChild(sub);
-				item.appendChild(text);
-
-				var actions = document.createElement("div");
-				actions.className = "item-actions";
-				var button = document.createElement("button");
-				button.type = "button";
-				button.className = "glass small";
-				function installed() {
-					button.textContent = "Installed";
-					button.disabled = true;
-					item.classList.add("current");
-					nextButton.hidden = false;
-				}
-				if (entry.installed) installed();
-				else button.textContent = "Install";
-				button.addEventListener("click", async function () {
-					button.disabled = true;
-					button.textContent = "Installing…";
-					try {
-						await send("/getting-started/modules/install", { id: entry.id });
-						installed();
-					} catch (error) {
-						button.disabled = false;
-						button.textContent = "Install";
-						say("gs-modules-status", error.message, true);
-					}
-				});
-				actions.appendChild(button);
-				item.appendChild(actions);
-				return item;
-			}
+			if (!skip) return;
+			var importBox = document.getElementById("gs-import");
+			var importOpen = document.getElementById("gs-import-open");
+			var importLink = document.getElementById("gs-import-link");
+			var importCancel = document.getElementById("gs-import-cancel");
+			var marketButton = document.getElementById("gs-modules-market");
 
 			skip.addEventListener("click", function () {
 				skip.disabled = true;
 				next({ skipped: true }).finally(function () { skip.disabled = false; });
 			});
 
-			STEPS.modules = {
-				show: async function () {
+			// Back from the Marketplace with something installed: on to the
+			// next step. With nothing, still here.
+			document.getElementById("gs-modules-market").addEventListener("click", function () {
+				openMarket("module", async function () {
 					try {
-						var response = await fetch("/getting-started/modules", { cache: "no-store" });
-						var answer = await response.json();
-						if (!response.ok) throw new Error(answer.error || "The Marketplace couldn't be reached.");
-						list.replaceChildren();
-						for (var i = 0; i < answer.modules.length; i++) list.appendChild(row(answer.modules[i]));
-						if (!answer.modules.length) list.innerHTML = '<p class="hint">The Marketplace has nothing to offer right now.</p>';
+						var now = await installed();
+						if (now.modules.length || now.themes.length) next();
+						else say("gs-modules-status", "Nothing was installed. Go to the Marketplace again, or skip this for now.");
 					} catch (error) {
-						list.innerHTML = "";
-						var line = document.createElement("p");
-						line.className = "hint";
-						line.textContent = error.message + " You can skip this for now and install modules later from Settings, Resources.";
-						list.appendChild(line);
+						say("gs-modules-status", error.message, true);
 					}
+				});
+			});
+
+			// A development build: link a folder in
+			if (!importOpen) return;
+			// The folder in place of the Marketplace's button; Cancel puts
+			// it back
+			function importing(on) {
+				importBox.hidden = !on;
+				importOpen.hidden = on;
+				marketButton.hidden = on;
+				importLink.hidden = !on;
+				importCancel.hidden = !on;
+				say("gs-modules-status", "");
+			}
+			importOpen.addEventListener("click", function () {
+				importing(true);
+				document.getElementById("gs-import-folder").focus({ preventScroll: true });
+			});
+			importCancel.addEventListener("click", function () { importing(false); });
+			importLink.addEventListener("click", async function () {
+				importLink.disabled = true;
+				say("gs-modules-status", "Linking…");
+				try {
+					var answer = await send("/getting-started/modules/link", { folder: document.getElementById("gs-import-folder").value });
+					say("gs-modules-status", answer.summary);
+					setTimeout(function () { next(); }, 1600);
+				} catch (error) {
+					say("gs-modules-status", error.message, true);
+					importLink.disabled = false;
 				}
-			};
+			});
+			document.getElementById("gs-import-folder").addEventListener("keydown", function (event) {
+				if (event.key === "Enter") importLink.click();
+			});
 		})();
 
 		// --- First dashboard -----------------------------------------------------------
 		(function () {
-			var form = document.getElementById("gs-dash-form");
-			if (!form) return;
-			var another = document.getElementById("gs-dash-another");
-			var making = true;
+			var nameField = document.getElementById("gs-dash-name");
+			if (!nameField) return;
+			var themeField = document.getElementById("gs-dash-theme");
+			var noTheme = document.getElementById("gs-dash-no-theme");
+			var available = document.getElementById("gs-dash-available");
+			var pickedList = document.getElementById("gs-dash-picked");
+			var modules = [];
+			var picked = [];
 
-			another.addEventListener("click", function () {
-				form.hidden = false;
-				another.hidden = true;
-				making = true;
+			function empty(list, words) {
+				var line = document.createElement("div");
+				line.className = "empty";
+				line.textContent = words;
+				list.appendChild(line);
+			}
+
+			// The two lists, the way Create Dashboard draws them: a module
+			// on the left adds a widget, a widget on the right comes off.
+			// Adding or taking one off redraws only the right-hand list, so
+			// the left keeps where it was scrolled to.
+			function drawWidgets() {
+				available.replaceChildren();
+				modules.forEach(function (module) {
+					var button = document.createElement("button");
+					button.type = "button";
+					button.className = "flat";
+					button.textContent = module.name;
+					button.addEventListener("click", function () {
+						picked.push(module.id);
+						drawPicked();
+						pickedList.scrollTop = pickedList.scrollHeight;
+					});
+					available.appendChild(button);
+				});
+				if (!modules.length) empty(available, "No modules installed yet. Get some from the Marketplace, or leave the dashboard empty for now.");
+				drawPicked();
+			}
+
+			function drawPicked() {
+				pickedList.replaceChildren();
+				picked.forEach(function (id, index) {
+					var module = modules.find(function (each) { return each.id === id; });
+					var row = document.createElement("div");
+					row.className = "picked removable";
+					row.setAttribute("role", "button");
+					row.tabIndex = 0;
+					row.textContent = module ? module.name : id;
+					var small = document.createElement("small");
+					small.textContent = "click to remove";
+					row.appendChild(small);
+					function remove() {
+						picked.splice(index, 1);
+						drawPicked();
+					}
+					row.addEventListener("click", remove);
+					row.addEventListener("keydown", function (event) {
+						if (event.key === "Enter" || event.key === " ") { event.preventDefault(); remove(); }
+					});
+					pickedList.appendChild(row);
+				});
+				if (!picked.length) empty(pickedList, "Nothing added yet.");
+			}
+
+			function drawThemes(themes) {
+				var was = themeField.value;
+				themeField.replaceChildren();
+				themes.forEach(function (each) {
+					var option = document.createElement("option");
+					option.value = each.id;
+					option.textContent = each.name;
+					themeField.appendChild(option);
+				});
+				if (themes.some(function (each) { return each.id === was; })) themeField.value = was;
+				themeField.hidden = !themes.length;
+				noTheme.hidden = Boolean(themes.length);
+			}
+
+			// What's installed, again: after the Marketplace, and as each
+			// page comes in
+			async function refresh() {
+				try {
+					var now = await installed();
+					drawThemes(now.themes);
+					modules = now.modules;
+					picked = picked.filter(function (id) { return modules.some(function (each) { return each.id === id; }); });
+					drawWidgets();
+					return now;
+				} catch (error) {
+					say("gs-dash-status", error.message, true);
+					return null;
+				}
+			}
+
+			// Skip creating dashboard: asked first, then the whole step is
+			// passed over
+			var skip = document.getElementById("gs-dash-skip");
+			skip.addEventListener("click", async function () {
+				var sure = await confirmDialog({
+					title: "Skip creating a dashboard?",
+					text: "OmniCore won't have a dashboard to show yet. You can make one any time in Settings, Manage Faces.",
+					confirm: "Skip"
+				});
+				if (!sure) return;
+				skip.disabled = true;
+				next({ skipped: true }).finally(function () { skip.disabled = false; });
+			});
+
+			document.getElementById("gs-dash-theme-market").addEventListener("click", function () {
+				openMarket("theme", refresh);
+			});
+			document.getElementById("gs-dash-modules-market").addEventListener("click", function () {
+				openMarket("module", refresh);
 			});
 
 			STEPS["first-dashboard"] = {
 				show: async function () {
-					try {
-						var parts = await (await fetch("/getting-started/dashboard", { cache: "no-store" })).json();
-						document.getElementById("gs-dash-name").value = parts.nextName || "";
-						var theme = document.getElementById("gs-dash-theme");
-						theme.replaceChildren();
-						parts.themes.forEach(function (each) {
-							var option = document.createElement("option");
-							option.value = each.id;
-							option.textContent = each.name;
-							theme.appendChild(option);
-						});
-						var modules = document.getElementById("gs-dash-modules");
-						modules.replaceChildren();
-						parts.modules.forEach(function (each) {
-							var label = document.createElement("label");
-							label.className = "option";
-							var box = document.createElement("input");
-							box.type = "checkbox";
-							box.value = each.id;
-							box.checked = true;
-							var name = document.createElement("span");
-							name.textContent = each.name;
-							label.appendChild(box);
-							label.appendChild(name);
-							modules.appendChild(label);
-						});
-						if (!parts.modules.length) modules.innerHTML = '<p class="hint">No modules are installed yet: the dashboard starts empty, and widgets can be added later in Settings, Manage Faces.</p>';
-						// An install that already has dashboards needn't make one
-						if (parts.existing > 0) {
-							document.getElementById("gs-dash-line").textContent =
-								"You already have " + parts.existing + (parts.existing === 1 ? " dashboard" : " dashboards") + ". Carry on, or make another one now.";
-							form.hidden = true;
-							another.hidden = false;
-							making = false;
-						}
-					} catch (error) {
-						say("gs-dash-status", "What's installed couldn't be read.", true);
+					var now = await refresh();
+					if (now && !nameField.value) nameField.value = now.nextName || "";
+					// An install from before that has dashboards already
+					if (now && now.existing > 0) {
+						document.getElementById("gs-dash-line").textContent =
+							"You already have " + now.existing + (now.existing === 1 ? " dashboard" : " dashboards") + ". Make another one now, or skip this.";
 					}
 				},
+				leave: function () {
+					if (!nameField.value.trim()) {
+						say("gs-dash-status", "Give it a name first.", true);
+						return false;
+					}
+					say("gs-dash-status", "");
+				}
+			};
+			STEPS["dash-theme"] = {
+				show: refresh,
+				leave: function () {
+					if (!themeField.value) {
+						say("gs-dash-theme-status", "Get a theme first.", true);
+						return false;
+					}
+					say("gs-dash-theme-status", "");
+				}
+			};
+			STEPS["dash-widgets"] = {
+				show: refresh,
+				// Made here, with every widget at its own settings
 				leave: async function () {
-					if (!making) return;
-					var name = document.getElementById("gs-dash-name").value.trim();
-					if (!name) { say("gs-dash-status", "Give it a name first.", true); return false; }
-					var chosen = Array.prototype.map.call(document.querySelectorAll("#gs-dash-modules input:checked"), function (box) { return box.value; });
 					try {
 						await send("/getting-started/dashboard", {
-							name: name,
-							theme: document.getElementById("gs-dash-theme").value,
-							modules: chosen
+							name: nameField.value.trim(),
+							theme: themeField.value,
+							modules: picked
 						});
 					} catch (error) {
-						say("gs-dash-status", error.message, true);
+						say("gs-dash-widgets-status", error.message, true);
 						return false;
 					}
 				}
@@ -872,30 +1051,15 @@ function attach(app, options) {
 		if (stillOn(res)) next();
 	});
 
-	// --- Modules: what the Marketplace offers, and installing one
-	app.get("/getting-started/modules", async (req, res) => {
+	// --- Resources: on a development build, a folder linked in
+	// (dev-import.js). The Marketplace itself is Settings' own, opened
+	// inside the wizard (the gate lets this device through to it).
+	app.post("/getting-started/modules/link", (req, res) => {
 		if (!stillOn(res)) return;
-		res.setHeader("Cache-Control", "no-store");
+		const devImport = require("./dev-import");
 		try {
-			const available = await require("./marketplace").listAvailable();
-			res.json({
-				modules: available.modules.map((entry) => ({
-					id: entry.id,
-					name: entry.name || entry.id,
-					description: entry.description || "",
-					installed: Boolean(entry.installed)
-				}))
-			});
-		} catch (error) {
-			res.status(502).json({ error: "The Marketplace couldn't be reached." });
-		}
-	});
-
-	app.post("/getting-started/modules/install", async (req, res) => {
-		if (!stillOn(res)) return;
-		try {
-			await require("./marketplace").installEntry("module", String((req.body || {}).id || ""), false);
-			res.json({ ok: true });
+			const result = devImport.importFolder((req.body || {}).folder);
+			res.json({ ok: true, ...result, summary: devImport.summary(result) });
 		} catch (error) {
 			res.status(400).json({ error: error.message });
 		}
@@ -1003,7 +1167,7 @@ function attach(app, options) {
 			.map((id) => (SHEETS[id] ? SHEETS[id](settings, current, pane) : ""))
 			.join("");
 
-		const { uiStyles, styleTag, PIN_SCRIPT } = require("./ui-theme");
+		const { uiStyles, styleTag, PIN_SCRIPT, DIALOG_SCRIPT } = require("./ui-theme");
 		const { pageStart } = require("./page-motion");
 		const { ICON_LINK } = require("./icon");
 		const { portLinkScript } = require("./face-links");
@@ -1021,8 +1185,9 @@ function attach(app, options) {
 <body class="getting-started">
 ${pageStart(own ? {} : { plain: true })}
 	<main class="gs-stage">${sheets}</main>
+	${plan.includes("modules") || plan.includes("first-dashboard") ? marketSheet() : ""}
 	${pane ? pane.modals : ""}
-	<script>${portLinkScript}${PIN_SCRIPT}${pane ? MODAL_SCRIPT + pane.script : ""}${pageScript(plan)}</script>
+	<script>${portLinkScript}${PIN_SCRIPT}${DIALOG_SCRIPT}${pane ? MODAL_SCRIPT + pane.script : ""}${pageScript(plan)}</script>
 </body>
 </html>`);
 	});
@@ -1204,4 +1369,4 @@ function wifiWords(now) {
 	return { line: "OmniCore is online.", note: later };
 }
 
-module.exports = { attach, wifiWords, ownLook, SHEETS, STEP_PATH, ALIVE_PATH, ALIVE_MS };
+module.exports = { attach, wifiWords, ownLook, modulesSheet, SHEETS, LOOK_PAGES, DASHBOARD_PAGES, STEP_PATH, ALIVE_PATH, ALIVE_MS };

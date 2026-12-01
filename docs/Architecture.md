@@ -167,7 +167,10 @@ until the Marketplace puts something in them.
 | `admin-auth.js`            | The admin PIN (4 digits since 2.0.0: no account, no username, no password), its 5 recovery questions and Forgot PIN?'s steps, and sessions. scrypt hashing, constant-time comparison, in-memory sessions. An old password in `admin.json` is deleted when first read. |
 | `pin-recovery.js`          | Forgot PIN?'s three requests (`/omnicore-pin/forgot`, `answers`, `reset`), answered on every port before anything else, through Getting Started's gate. |
 | `security-page.js`         | Settings' Security page (`/security`), from the System tab's Security box: Change PIN and Change recovery questions. |
-| `factory-reset.js`         | Factory reset (`/factory-reset`), from the System tab's box: after the PIN, and only if everything can go, tears down every open page, keeps or forgets the Wi-Fi as asked, erases everything in the data, modules and themes folders, then stops OmniCore so Docker starts it again as new. |
+| `factory-reset.js`         | Factory reset (`/factory-reset`), from the System tab's box: after the PIN, and only if everything can go, tears down every open page, keeps or forgets the Wi-Fi as asked, erases everything in the data, modules and themes folders, then stops OmniCore with code 75 so it starts again as new. |
+| `server-address.js`        | The server's address on the home network, for the setup screen: `OMNICORE_ADDRESS`, the Wi-Fi card's address, or the machine's own outside Docker; and whether it's on no network at all. |
+| `setup-pairing.js`         | The setup screen's OmniSync code (`/omnicore-pair/code`, `/omnicore-pair/claim`): a one-time code in an encrypted QR code, which does what Okay does. See `docs/OmniSync-setup.md`. |
+| `dev-import.js`            | A development build's Import from a folder (Getting Started's Resources step): a resources repo's modules and themes linked into OmniCore, not copied. |
 | `reset-note.js`            | The one file a factory reset leaves (`data/reset-note.json`), for the setup screen's "OmniCore was reset", and the boot id (`/omnicore-boot`) torn-down pages wait on. |
 | `module-loader.js`         | Finds modules, loads their function. **The module contract is documented here.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `module-config.js`         | Reads a module's `module.json` and `settings.json` (through `schema-fields.js`). Applies defaults, cleans submitted values. Spots the refresh setting (`refreshMinutes`) and holds it to a floor of a minute.                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -1649,13 +1652,17 @@ by every port) and `getting-started-page.js` (the page and its routes).
   everyone sees it once, filled in with what's already set. A step about
   something OmniCore can check for itself (`check`: the admin PIN
   exists) is checked for real. Welcome and Done (`frame`) are never a
-  reason on their own to run it. Only one step may be skipped
-  (`skippable`), and skipping counts as done.
+  reason on their own to run it. A step that may be skipped
+  (`skippable`: Resources, First dashboard) counts as done when skipped.
 - **One device at a time:** `gate`, on every port's app right after
   `rememberProfile`. While a step is left (`needed()`), every page shows
   only the screen before Getting Started (`connectPage`): "Please connect
-  ... to get started" and Okay, or, while another device has it, "being
-  set up on another device" and Use this screen instead. Both post to
+  ... to get started", the server's address (`server-address.js`), the
+  OmniSync code (`setup-pairing.js`) and Okay, asked for again every 5
+  seconds (a new code, the address once there is one, "This server isn't
+  on a network yet" when it's on none, the page itself once somebody
+  started); or, while another device has it, "being set up on another
+  device" and Use this screen instead. Both post to
   `/getting-started/claim` on whatever port they're on (the gate answers
   it), and both ask for the admin PIN on the PIN dial once there is one.
   The device that claims it gets a token in a cookie (`omnicore_setup`,
@@ -1666,8 +1673,12 @@ by every port) and `getting-started-page.js` (the page and its routes).
   (3 seconds): a 423 means another device took over, and the page reloads
   into the screen before Getting Started, which says "Another device took
   over setting up OmniCore" to a browser whose cookie no longer matches.
-  Forgot PIN?'s requests (`pin-recovery.js`) are answered by the gate
-  first, on every port, even while everything else is locked.
+  Forgot PIN?'s requests (`pin-recovery.js`) and the OmniSync code's
+  (`/omnicore-pair/`) are answered by the gate first, on every port, even
+  while everything else is locked. Claiming with the PIN signs the device
+  in to Settings too. The device doing the setup may open Settings'
+  Marketplace (`3000/marketplace...`), which the wizard shows inside
+  itself; nothing else of Settings.
   The Wi-Fi takeover's routes, the picture and the font stay open. A
   device quiet for `IDLE_MS` (15 minutes) is let go. Done lets go too.
   `OMNICORE_GETTING_STARTED=off` turns the gate off, for the test suite.
@@ -1691,11 +1702,19 @@ by every port) and `getting-started-page.js` (the page and its routes).
   Save does,
   `window.omniAppearanceSave`; arriving at it reloads the page into the
   appearance profile's own look, and every step after is drawn in it),
-  Modules (the Marketplace's modules with Install, `marketplace.js`; the
-  one step that can be skipped), First dashboard (a name, a theme and the
-  installed modules on it, made by the same `createDashboard` as Create
-  Dashboard's `POST /faces`; an install that has dashboards can carry on
-  or make another), Done (recorded at once, then Settings). The terms
+  Resources (`modules`: Go to Marketplace and Skip, no Next; the
+  Marketplace is Settings' own page in a frame over the wizard,
+  `.gs-market`, with Back to Getting Started, and coming back with
+  something installed moves on; on a development build, Import from a
+  folder first, `POST /getting-started/modules/link`, `dev-import.js`),
+  First dashboard (three pages, `first-dashboard`, `dash-theme` and
+  `dash-widgets`, recorded after the third: a name, with Skip creating
+  dashboard, which asks first and passes over all three; a theme from
+  those installed; the widgets, in Create Dashboard's two lists, each a
+  module at its own defaults; made by the same `createDashboard` as Create
+  Dashboard's `POST /faces`), Done (recorded at once, then Settings).
+  Resources and First dashboard can be skipped (`skippable`); a first run
+  has no modules and no themes. The terms
   join after Updates once they're written.
 
 ### The admin PIN and the PIN dial
@@ -1767,11 +1786,14 @@ landscape, stacked upright). `POST /factory-reset { pin, wifi }`:
 4. The kept password is saved again, under a new key, and the reset note
    (`data/reset-note.json`: when, what became of the Wi-Fi, how many
    networks couldn't be forgotten; never a name) is written.
-5. One last sweep (keeping those), then `process.exit(0)`; `restart:
-   unless-stopped` starts OmniCore again, as new. The screen before
-   Getting Started says "OmniCore was reset" from the note, which goes
-   when somebody claims the setup. A development build started by hand
-   has to be started again.
+5. One last sweep (keeping those), then `process.exit(RESTART_CODE)`
+   (75). `start.OmniCore` runs OmniCore as a child of a small watcher
+   (`OMNICORE_RUNNING` tells the two apart), which starts it again on that
+   code and passes any other on, so it starts again as new under `npm
+   start` as well as in Docker. The screen before Getting Started says
+   "OmniCore was reset" from the note, which goes when somebody claims the
+   setup. A torn-down page gives each `/omnicore-boot` check 5 seconds,
+   so a request that hangs while OmniCore is down can't keep it waiting.
 
 ### Appearance profiles (`.ocap`)
 

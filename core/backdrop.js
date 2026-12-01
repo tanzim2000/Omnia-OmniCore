@@ -564,6 +564,10 @@ function solveGlass(input, model) {
 	var pinned = Array.isArray(input.pinned) ? input.pinned : [];
 	var tint = /^#[0-9a-f]{6}$/i.test(input.tint || "") ? parseInt(input.tint.slice(1), 16) : null;
 	var tintRgb = tint === null ? null : [((tint >> 16) & 255) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255];
+	// Under black text the tint is a pale version of itself (glassTint),
+	// so more of it makes the glass lighter, which is what black text needs
+	var LIGHT = 0.75;
+	var paleRgb = tintRgb === null ? null : tintRgb.map(function (value) { return value + (1 - value) * LIGHT; });
 
 	// Brightness (luminance) to a colour value and back
 	function encode(light) {
@@ -582,10 +586,11 @@ function solveGlass(input, model) {
 		var colour = [grey, grey, grey];
 		var fill = model.fill;
 		var strength = tintRgb ? values.tintStrength / 100 : 0;
+		var tinted = font === "black" ? paleRgb : tintRgb;
 		var dim = values.dim / 100;
 		for (var i = 0; i < 3; i++) {
 			colour[i] = colour[i] * (1 - fill) + fill;
-			if (strength) colour[i] = colour[i] * (1 - strength) + tintRgb[i] * strength;
+			if (strength) colour[i] = colour[i] * (1 - strength) + tinted[i] * strength;
 			colour[i] = colour[i] * (1 - dim);
 		}
 		var glass = 0.2126 * decode(colour[0]) + 0.7152 * decode(colour[1]) + 0.0722 * decode(colour[2]);
@@ -781,6 +786,24 @@ function rgba(hex, alpha) {
 	return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
 }
 
+// The tint's colour as it's laid on the glass. Under white text, the tint
+// itself. Under black text, a pale version of it (three quarters of the
+// way to white): black text needs light glass behind it, and a tint as
+// dark as the picture's own colour would only make more of the glass
+// dark, the more of it Auto used. (Light frosted glass everywhere is
+// tinted like this.) Must stay the same as LIGHT in solveGlass.
+//
+// A plain function, so the settings page can be sent its source too.
+function glassTint(tint, font) {
+	if (!tint || font !== "black") return tint;
+	var value = parseInt(tint.slice(1), 16);
+	function pale(shift) {
+		var part = (value >> shift) & 255;
+		return Math.round(part + (255 - part) * 0.75);
+	}
+	return "#" + ((1 << 24) + (pale(16) << 16) + (pale(8) << 8) + pale(0)).toString(16).slice(1);
+}
+
 // The tint and the Dim as ONE colour laid over the glass: the tint at its
 // strength, then black at the Dim's over that. Every piece of glass already
 // has a tint layer (--glass-tint), so Dim darkening the glass needs nothing
@@ -835,7 +858,7 @@ function glassVariables(settings) {
 
 	return `
 		--glass-blur: ${glass.blur}px;
-		--glass-tint: ${tintWithDim(tint, glass.tintStrength, glass.dim)};
+		--glass-tint: ${tintWithDim(glassTint(tint, glass.font), glass.tintStrength, glass.dim)};
 		--backdrop-brightness: ${(100 + brightness) / 100};
 		/* A colour behind the pages: darker by brightness() like a
 		   picture, brighter by white laid over it (brightness() can't
@@ -1102,6 +1125,7 @@ module.exports = {
 	recheckFont,
 	glassFor,
 	tintWithDim,
+	glassTint,
 	onPictureText,
 	hasPicture,
 	glassVariables,

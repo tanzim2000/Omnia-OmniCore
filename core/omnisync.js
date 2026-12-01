@@ -1,7 +1,13 @@
 // core/omnisync.js
-// What OmniCore and OmniSync say to each other when a server has lost its
-// Wi-Fi (since 2.0.0). The full description, for whoever builds OmniSync,
-// is docs/OmniSync-setup.md; this file is OmniCore's half of it.
+// What OmniCore and OmniSync say to each other (since 2.0.0). The full
+// description, for whoever builds OmniSync, is docs/OmniSync-setup.md;
+// this file is OmniCore's half of it. Two codes, the same kind:
+//
+//   "wifi"    a server that has lost its Wi-Fi (below)
+//   "setup"   the screen before Getting Started: where this OmniCore is
+//             on the home network, and a one-time code that starts the
+//             setup from OmniSync, as Okay does on the screen
+//             (setup-pairing.js)
 //
 // THE IDEA
 //
@@ -83,6 +89,7 @@ function createSession() {
 function qrText(session) {
 	const plain = JSON.stringify({
 		v: 1,
+		kind: "wifi",
 		ssid: session.ssid,
 		password: session.password,
 		host: HOTSPOT_ADDRESS,
@@ -93,6 +100,20 @@ function qrText(session) {
 	const nonce = crypto.randomBytes(12);
 	const cipher = crypto.createCipheriv("aes-256-gcm", QR_KEY, nonce);
 	const sealed = Buffer.concat([cipher.update(plain, "utf-8"), cipher.final(), cipher.getAuthTag()]);
+	return PREFIX + base64url(Buffer.concat([nonce, sealed]));
+}
+
+// The setup code: the same encryption, with where OmniCore is on the home
+// network and the one-time code. `pairing` is { session, code }.
+function setupQrText(pairing, host, port) {
+	return seal({ v: 1, kind: "setup", host, port, session: pairing.session, code: pairing.code });
+}
+
+// What goes in a QR code, encrypted with QR_KEY, with OmniSync's prefix
+function seal(content) {
+	const nonce = crypto.randomBytes(12);
+	const cipher = crypto.createCipheriv("aes-256-gcm", QR_KEY, nonce);
+	const sealed = Buffer.concat([cipher.update(JSON.stringify(content), "utf-8"), cipher.final(), cipher.getAuthTag()]);
 	return PREFIX + base64url(Buffer.concat([nonce, sealed]));
 }
 
@@ -149,6 +170,7 @@ module.exports = {
 	HOTSPOT_PORT,
 	createSession,
 	qrText,
+	setupQrText,
 	readQr,
 	readReply,
 	makeReply,

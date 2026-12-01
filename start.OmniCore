@@ -8,6 +8,50 @@
 //   4001+ = Dashboard Faces, auto-assigned by OmniCore.
 //   5001+ = Control faces, one per instance that declares one.
 
+// THE WATCHER
+//
+// This file starts twice. The first time (here) it's only a watcher: it
+// runs OmniCore itself as a second process and waits. When OmniCore stops
+// asking to be started again (a factory reset, exit code RESTART_CODE,
+// factory-reset.js), the watcher starts a fresh one straight away. Any
+// other stop (Ctrl+C, docker stop, a crash, an update handing over to a
+// new version) ends the watcher too, exactly as before, so Docker's own
+// restart policy still decides what happens then.
+//
+// So a factory reset comes back on its own however OmniCore was started:
+// in Docker, and with "npm start" from a clone, where nothing else would.
+// OMNICORE_RUNNING tells the second start it's OmniCore itself.
+if (!process.env.OMNICORE_RUNNING) {
+	const { spawn } = require("child_process");
+	const { RESTART_CODE } = require("./core/factory-reset");
+	let running = null;
+
+	function start() {
+		running = spawn(process.execPath, [...process.execArgv, __filename, ...process.argv.slice(2)], {
+			stdio: "inherit",
+			env: { ...process.env, OMNICORE_RUNNING: "1" }
+		});
+		running.on("exit", (code, signal) => {
+			if (code === RESTART_CODE) {
+				console.log("Starting OmniCore again, as new");
+				start();
+				return;
+			}
+			process.exit(code === null ? (signal ? 1 : 0) : code);
+		});
+	}
+
+	// "Please stop" goes on to OmniCore, which stops; then so does this
+	for (const signal of ["SIGTERM", "SIGINT"]) {
+		process.on(signal, () => {
+			if (running) running.kill(signal);
+		});
+	}
+
+	start();
+	return;
+}
+
 const { readFaces } = require("./core/face-store");
 const { startFace } = require("./core/face-loader");
 const { startInputFace } = require("./core/input-face-loader");

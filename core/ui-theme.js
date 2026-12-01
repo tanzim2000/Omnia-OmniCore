@@ -2317,6 +2317,17 @@ function otherPagesCss() {
 	/* A sheet that needs the room for a while (the recovery questions, a
 	   row each on a landscape screen) */
 	.gs-sheet.gs-roomy { max-width: 64em; }
+	/* A sheet that fills the screen (Add widgets to your dashboard): the
+	   title box, then Create Dashboard's two boxes (.wizard-split) taking
+	   whatever height is left, their lists scrolling inside them */
+	.gs-sheet.gs-full { max-width: 72em; height: min(48em, calc(100vh - 3em)); }
+	.gs-sheet.gs-full > .wizard-split { flex: 1 1 0; min-height: 0; max-width: none; }
+	.gs-sheet.gs-full .segment h2 { margin: 0 0 14px 0; font-weight: 400; font-size: 0.95em; color: var(--fg-muted); }
+	/* The Marketplace inside the wizard: Settings' own page in a frame
+	   over the whole screen, the way back in a bar above it */
+	.gs-market { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--bg, #000); }
+	.gs-market-bar { flex: none; display: flex; align-items: center; padding: 0.75em 1em; }
+	.gs-market-frame { flex: 1 1 0; min-height: 0; width: 100%; border: 0; display: block; background: transparent; }
 	/* Both sheets the same: one screen's width apart, moving together */
 	.gs-sheet.arriving { animation: gs-arrive 0.65s cubic-bezier(0.65, 0, 0.35, 1) both; }
 	.gs-sheet.leaving { animation: gs-leave 0.65s cubic-bezier(0.65, 0, 0.35, 1) both; pointer-events: none; }
@@ -3819,6 +3830,11 @@ function uiStyles(options) {
 	   more than about half the screen's height */
 	.qr-box { width: min(14em, 65vw, 45vh); margin: 0.25em auto 0.5em; }
 	.qr-box svg { display: block; width: 100%; height: auto; border-radius: 0.5em; }
+
+	/* The screen before Getting Started: the server's address, big enough
+	   to read from across the room and type on another device, selected
+	   whole with one click */
+	.connect-address { margin: 0; font-size: 1.6em; font-weight: 600; letter-spacing: 0.02em; user-select: all; overflow-wrap: anywhere; }
 
 	/* Something to read out or copy exactly, like a password shown on
 	   request: one tap selects all of it */

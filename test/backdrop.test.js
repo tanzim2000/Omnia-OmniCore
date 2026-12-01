@@ -506,6 +506,24 @@ test("the tint and the Dim as one colour over the glass", () => {
 	assert.equal(backdrop.tintWithDim("#ff0000", 20, 50), "rgba(43, 0, 0, 0.6)");
 });
 
+test("the tint under black text: a pale version of itself, so changing the font colour doesn't turn the glass muddy", () => {
+	assert.equal(backdrop.glassTint("#203040", "white"), "#203040", "as it is under white text");
+	assert.equal(backdrop.glassTint("#000000", "black"), "#bfbfbf", "three quarters of the way to white");
+	assert.equal(backdrop.glassTint("#ff0000", "black"), "#ffbfbf");
+	assert.equal(backdrop.glassTint("", "black"), "");
+	assert.equal(backdrop.glassTint(null, "black"), null);
+
+	// The glass in the stylesheet uses the pale one too
+	const under = (fontColour) => backdrop.glassVariables({ glassTint: "#000000", glassTintStrength: 40, glassAuto: false, fontColour });
+	assert.match(under("white"), /rgba\(0, 0, 0, 0\.4\)/);
+	assert.match(under("black"), /rgba\(191, 191, 191, 0\.4\)/, "no dark tint under black text");
+
+	// And Auto, working it out, sees the glass as it will be: black text
+	// over a dark tint at full strength still reads
+	const dark = solve(BRIGHT, { font: "black", tint: "#202020", tintStrength: 40, pinned: ["tintStrength"] });
+	assert.equal(dark.readable, true);
+});
+
 test("a colour behind the pages: its own brightness, and Colour brightness lifting even black", () => {
 	assert.equal(backdrop.luminance("#ffffff"), 1);
 	assert.equal(backdrop.luminance("#000000"), 0);
