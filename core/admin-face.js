@@ -1100,9 +1100,9 @@ function backgroundPanel(settings, options) {
 					<button type="button" class="glass" id="open-profiles">Profiles</button>
 				</div>`
 				}
-				<p class="hint" id="appearance-state">Everything on this tab is saved${settings.profile ? ", in this profile" : ""}.</p>
 				<p class="help glass-warning" id="glass-warning"${glass.readable ? " hidden" : ""}></p>
 				<div class="buttons to-end keeps-room" id="appearance-buttons" hidden>
+					<p class="hint row-note" id="appearance-state">Everything on this tab is saved${settings.profile ? ", in this profile" : ""}.</p>
 					<span class="status" id="glass-status" aria-live="polite"></span>
 					<button type="button" class="btn-glossy btn-glossy-neutral" id="glass-cancel">Cancel</button>
 					<button type="button" class="btn-glossy btn-glossy-green" id="glass-save">Save</button>

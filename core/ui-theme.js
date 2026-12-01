@@ -4180,16 +4180,22 @@ function uiStyles(options) {
 	   hidden: unseen and can't be pressed, but the box around it never
 	   changes height, so the rows of a tab never reshape as it comes and
 	   goes. Written with [hidden] and !important to win over the rule that
-	   takes anything hidden out of the page. */
-	.buttons.keeps-room[hidden] { display: flex !important; visibility: hidden; }
+	   takes anything hidden out of the page. A line in the row that says
+	   how things stand (.row-note, the Appearance tab's "Everything on
+	   this tab is saved") stays: it's on the row's left, beside where the
+	   buttons come, so the box needs no extra room under it for them. */
+	.buttons.keeps-room[hidden] { display: flex !important; }
+	.buttons.keeps-room[hidden] > :not(.row-note) { visibility: hidden; }
+	.buttons.to-end > .row-note { flex: 1 1 12em; min-width: 0; margin: 0 auto 0 0; }
+	.buttons.to-end > .row-note ~ .status { margin: 0; }
 
 	/* A tab's saving box (Appearance), with no heading: what's saved, a
 	   warning when there's one, and Cancel and Save at its bottom right
 	   only while something isn't saved. Its height never changes with
 	   what it says. */
 	.tab-actions { display: flex; flex-direction: column; gap: 0.6em; }
-	.tab-actions > p { margin: 0; font-size: 0.9em; line-height: 1.45; }
-	.tab-actions > .hint { color: var(--fg); }
+	.tab-actions p { margin: 0; font-size: 0.9em; line-height: 1.45; }
+	.tab-actions .hint { color: var(--fg); }
 
 	/* A QR code on its own, in a pop-up or a frame: Core's drawing
 	   (qr.js), kept square, never bigger than a phone needs, and never

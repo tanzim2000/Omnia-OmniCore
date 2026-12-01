@@ -691,11 +691,14 @@ test("pages: Background and Frosted glass, on Settings' Appearance tab", async (
 	const actions = page.slice(page.indexOf('id="appearance-actions"'), page.indexOf('class="type-head"'));
 	assert.match(page, /<div class="segment c3 row2 lends-room tab-actions" id="appearance-actions">/);
 	assert.ok(!actions.includes("<h2"), "no heading");
-	assert.match(actions, /<p class="hint" id="appearance-state">Everything on this tab is saved\.<\/p>/);
+	assert.match(actions, /<p class="hint row-note" id="appearance-state">Everything on this tab is saved\.<\/p>/);
 	assert.match(actions, /<p class="help glass-warning" id="glass-warning"/);
-	// Hidden, but keeping their room, so the box never changes height
-	assert.match(uiTheme.uiStyles(), /\.buttons\.keeps-room\[hidden\] \{ display: flex !important; visibility: hidden; \}/);
-	assert.match(actions, /<div class="buttons to-end keeps-room" id="appearance-buttons" hidden>\s*<span class="status" id="glass-status" aria-live="polite"><\/span>\s*<button type="button" class="btn-glossy btn-glossy-neutral" id="glass-cancel">Cancel<\/button>\s*<button type="button" class="btn-glossy btn-glossy-green" id="glass-save">Save<\/button>/);
+	// Hidden, but keeping their room, so the box never changes height; the
+	// line saying it's all saved is in their row, on its left, so the box
+	// needs no room under it for them
+	assert.match(uiTheme.uiStyles(), /\.buttons\.keeps-room\[hidden\] \{ display: flex !important; \}/);
+	assert.match(uiTheme.uiStyles(), /\.buttons\.keeps-room\[hidden\] > :not\(\.row-note\) \{ visibility: hidden; \}/);
+	assert.match(actions, /<div class="buttons to-end keeps-room" id="appearance-buttons" hidden>\s*<p class="hint row-note" id="appearance-state">[^<]*<\/p>\s*<span class="status" id="glass-status" aria-live="polite"><\/span>\s*<button type="button" class="btn-glossy btn-glossy-neutral" id="glass-cancel">Cancel<\/button>\s*<button type="button" class="btn-glossy btn-glossy-green" id="glass-save">Save<\/button>/);
 	const glassBox = page.slice(page.indexOf('id="glass"'), page.indexOf('id="background"'));
 	assert.ok(!glassBox.includes("glass-warning") && !glassBox.includes("glass-save"), "nothing in Frosted glass comes and goes");
 	assert.ok(!page.includes('data-mode="device"'), "Appearance Mode is gone");
