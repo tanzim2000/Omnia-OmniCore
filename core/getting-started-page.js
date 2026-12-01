@@ -193,6 +193,17 @@ function updatesSheet(dev) {
 	</section>`;
 }
 
+// Back, on a page of a step that has more than one (Your look, the first
+// dashboard), from its second page on. It goes back a page within the
+// step, never into a step already done: nothing in the step has been
+// recorded yet, and what was set on the pages is kept.
+function backButton(shown) {
+	return shown
+		? `
+			<button type="button" class="glass" data-back>Back</button>`
+		: "";
+}
+
 // Background, Frosted glass and Font: the Appearance tab itself
 // (admin-face.js appearancePane), with Next doing what its Save does.
 // This makes the device's first appearance profile.
@@ -205,7 +216,7 @@ const LOOK_PAGES = ["look", "look-glass", "look-type"];
 
 function lookSheet(pane) {
 	// Each page is titled Your look; its box (Background, Frosted glass,
-	// Typography) has its own name
+	// Typography) has its own name. The second and third have Back.
 	const page = (id, lede, box) => `
 	<section class="gs-sheet gs-stack" data-step="${id}" hidden>
 		<div class="segment gs-head">
@@ -214,7 +225,7 @@ function lookSheet(pane) {
 		</div>
 		<div class="home-bento gs-one">${box}</div>
 		<div class="buttons to-end">
-			<span class="status" id="gs-${id}-status" aria-live="polite"></span>
+			<span class="status" id="gs-${id}-status" aria-live="polite"></span>${backButton(id !== LOOK_PAGES[0])}
 			<button type="button" class="glass" data-next>Next</button>
 		</div>
 	</section>`;
@@ -275,10 +286,15 @@ function modulesSheet(dev) {
 	</section>`;
 }
 
-// The first dashboard, in three pages: its name (or Skip creating
-// dashboard), its theme, then its widgets. One step in the datasheet
-// ("first-dashboard"), recorded once the last page is done.
-const DASHBOARD_PAGES = ["first-dashboard", "dash-theme", "dash-widgets"];
+// The first dashboard: its name (or Skip creating dashboard), its theme,
+// its widgets, then a page for each widget's settings (Create Dashboard's
+// own form, widget-form.js), the theme's settings when it has any, and a
+// review. The pages for the widgets and the theme are made by the page's
+// script once the widgets are picked (dash-widget-0, dash-widget-1, ...,
+// dash-theme-settings), so they're not in this list. One step in the
+// datasheet ("first-dashboard"): the dashboard is made, and the step
+// recorded, when the review's Create dashboard is pressed.
+const DASHBOARD_PAGES = ["first-dashboard", "dash-theme", "dash-widgets", "dash-review"];
 
 function dashboardSheet() {
 	return `
@@ -308,7 +324,7 @@ function dashboardSheet() {
 			</div>
 			<div class="buttons to-end">
 				<span class="status" id="gs-dash-theme-status" aria-live="polite"></span>
-				<button type="button" class="glass" id="gs-dash-theme-market">Get themes from the Marketplace</button>
+				<button type="button" class="glass" id="gs-dash-theme-market">Get themes from the Marketplace</button>${backButton(true)}
 				<button type="button" class="glass" data-next>Next</button>
 			</div>
 		</div>
@@ -316,7 +332,7 @@ function dashboardSheet() {
 	<section class="gs-sheet gs-stack gs-full" data-step="dash-widgets" hidden>
 		<div class="segment gs-head">
 			<h1>Add widgets to your dashboard</h1>
-			<p class="lede">A module is something you install, like Weather. A widget is one of it on a dashboard: add Weather twice for two cities. Each widget's settings are in Settings, Manage Faces.</p>
+			<p class="lede">A module is something you install, like Weather. A widget is one of it on a dashboard: add Weather twice for two cities. Next, you set each one up.</p>
 		</div>
 		<div class="wizard-split">
 			<div class="segment">
@@ -332,8 +348,19 @@ function dashboardSheet() {
 			</div>
 		</div>
 		<div class="buttons to-end">
-			<span class="status" id="gs-dash-widgets-status" aria-live="polite"></span>
+			<span class="status" id="gs-dash-widgets-status" aria-live="polite"></span>${backButton(true)}
 			<button type="button" class="glass" data-next>Next</button>
+		</div>
+	</section>
+	<section class="gs-sheet" data-step="dash-review" hidden>
+		<div class="segment">
+			<h1>Review your dashboard</h1>
+			<p class="lede">This is what will be made. Go back to change anything; it can all be changed later in Settings, Manage Faces, too.</p>
+			<div id="gs-dash-review"></div>
+			<div class="buttons to-end">
+				<span class="status" id="gs-dash-review-status" aria-live="polite"></span>${backButton(true)}
+				<button type="button" class="glass" data-next>Create dashboard</button>
+			</div>
 		</div>
 	</section>`;
 }
@@ -380,8 +407,8 @@ function pageScript(plan) {
 		var ALIVE_MS = ${ALIVE_MS};
 		var OWN_LOOK = ${JSON.stringify(ownLook(plan))};
 		// The sheets in order. A step is one sheet, except Your look and
-		// the first dashboard, which are three each (their pages), recorded
-		// once the last is done.
+		// the first dashboard, which have pages (the first dashboard makes
+		// more as it goes: one per widget), recorded once the last is done.
 		var SUBPAGES = { look: ${JSON.stringify(LOOK_PAGES)}, "first-dashboard": ${JSON.stringify(DASHBOARD_PAGES)} };
 		var PAGES = [];
 		PLAN.forEach(function (step) {
@@ -461,30 +488,60 @@ function pageScript(plan) {
 				return;
 			}
 
+			slide(id, at + 1, false);
+		}
+
+		// Back a page, within the step: the sheet slides back in from the
+		// left, the way it went. What was set on the page stays as it is
+		// (a page that keeps things of its own has "back" to keep them).
+		// Never into a step that's already done.
+		function back() {
+			if (moving || at === 0 || PAGES[at - 1].step !== PAGES[at].step) return;
+			var id = PAGES[at].page;
+			var step = STEPS[id];
+			moving = true;
+			if (step && step.back) step.back();
+			slide(id, at - 1, true);
+		}
+
+		// From one sheet to another: forwards, the new one comes in from
+		// the right and pushes the old one off to the left; backwards, the
+		// other way round
+		function slide(id, to, backwards) {
 			var from = sheet(id);
-			at += 1;
-			var to = sheet(PAGES[at].page);
-			from.classList.add("leaving");
-			to.hidden = false;
-			to.classList.add("arriving");
+			at = to;
+			var coming = sheet(PAGES[at].page);
+			var leaving = backwards ? "leaving-back" : "leaving";
+			var arriving = backwards ? "arriving-back" : "arriving";
+			from.classList.add(leaving);
+			coming.hidden = false;
+			coming.classList.add(arriving);
 			setTimeout(function () {
 				from.hidden = true;
-				from.classList.remove("leaving");
-				to.classList.remove("arriving");
+				from.classList.remove(leaving);
+				coming.classList.remove(arriving);
 				moving = false;
-				var first = to.querySelector("input:not([type=hidden]), button");
+				var first = coming.querySelector("input:not([type=hidden]), button");
 				if (first && first.focus) first.focus({ preventScroll: true });
 			}, 700);
 			remember();
 			if (STEPS[PAGES[at].page] && STEPS[PAGES[at].page].show) STEPS[PAGES[at].page].show();
 		}
 
-		document.querySelectorAll("[data-next]").forEach(function (button) {
-			button.addEventListener("click", function () {
-				button.disabled = true;
-				next().finally(function () { button.disabled = false; });
+		// Next and Back on a sheet: the ones the page starts with, and the
+		// ones the first dashboard makes as it goes
+		function wireMoves(within) {
+			within.querySelectorAll("[data-next]").forEach(function (button) {
+				button.addEventListener("click", function () {
+					button.disabled = true;
+					next().finally(function () { button.disabled = false; });
+				});
 			});
-		});
+			within.querySelectorAll("[data-back]").forEach(function (button) {
+				button.addEventListener("click", back);
+			});
+		}
+		wireMoves(document);
 
 		// Still here: the setup stays this device's while the page is open.
 		// Asked every few seconds, so that when another screen takes the
@@ -915,14 +972,50 @@ function pageScript(plan) {
 			var noTheme = document.getElementById("gs-dash-no-theme");
 			var available = document.getElementById("gs-dash-available");
 			var pickedList = document.getElementById("gs-dash-picked");
+			var review = document.getElementById("gs-dash-review");
+
+			// What's installed (widget-form.js: formModules and formThemes),
+			// and the dashboard being made, held here until Create dashboard
+			// on the review: its widgets, each { module, label, config,
+			// themeConfig }, and the theme's own settings
 			var modules = [];
-			var picked = [];
+			var themes = [];
+			var widgets = [];
+			var themeConfig = {};
+			var themeOf = null;     // the theme the widgets' theme settings are for
+
+			function pickedTheme() {
+				return themes.find(function (each) { return each.id === themeField.value; }) || null;
+			}
+
+			// A widget's settings and the theme's: Create Dashboard's own form
+			// (core/widget-form.js)
+			var form = widgetForm({
+				modules: modules,
+				theme: pickedTheme,
+				instances: function () { return widgets; }
+			});
+			function newForm() {
+				form = widgetForm({
+					modules: modules,
+					theme: pickedTheme,
+					instances: function () { return widgets; }
+				});
+			}
 
 			function empty(list, words) {
 				var line = document.createElement("div");
 				line.className = "empty";
 				line.textContent = words;
 				list.appendChild(line);
+			}
+
+			// What the theme starts a new widget with: its own, for a module
+			// with a tile or one that works behind the scenes
+			function themeStart(module) {
+				var theme = pickedTheme();
+				if (!theme) return {};
+				return Object.assign({}, module.tile === false ? theme.hiddenDefaults : theme.instanceDefaults);
 			}
 
 			// The two lists, the way Create Dashboard draws them: a module
@@ -937,7 +1030,15 @@ function pageScript(plan) {
 					button.className = "flat";
 					button.textContent = module.name;
 					button.addEventListener("click", function () {
-						picked.push(module.id);
+						// Starting from the module's own settings. Empty label:
+						// once saved, it follows its settings (a weather widget
+						// becomes its city) or is called by the module's name.
+						widgets.push({
+							module: module.id,
+							label: "",
+							config: JSON.parse(JSON.stringify(module.defaults || {})),
+							themeConfig: themeStart(module)
+						});
 						drawPicked();
 						pickedList.scrollTop = pickedList.scrollHeight;
 					});
@@ -947,20 +1048,31 @@ function pageScript(plan) {
 				drawPicked();
 			}
 
+			// Any theme setting that names a widget, cleared when the list
+			// changes under it: widgets are named by their place in the list
+			// until the dashboard is made, so one coming off would leave it
+			// pointing at the wrong one
+			function clearWidgetNames() {
+				var theme = pickedTheme();
+				((theme && theme.schema) || []).forEach(function (field) {
+					if (field.type === "instance") themeConfig[field.key] = "";
+				});
+			}
+
 			function drawPicked() {
 				pickedList.replaceChildren();
-				picked.forEach(function (id, index) {
-					var module = modules.find(function (each) { return each.id === id; });
+				widgets.forEach(function (widget, index) {
 					var row = document.createElement("div");
 					row.className = "picked removable";
 					row.setAttribute("role", "button");
 					row.tabIndex = 0;
-					row.textContent = module ? module.name : id;
+					row.textContent = form.shownLabel(widget);
 					var small = document.createElement("small");
 					small.textContent = "click to remove";
 					row.appendChild(small);
 					function remove() {
-						picked.splice(index, 1);
+						widgets.splice(index, 1);
+						clearWidgetNames();
 						drawPicked();
 					}
 					row.addEventListener("click", remove);
@@ -969,16 +1081,16 @@ function pageScript(plan) {
 					});
 					pickedList.appendChild(row);
 				});
-				if (!picked.length) empty(pickedList, "Nothing added yet.");
+				if (!widgets.length) empty(pickedList, "Nothing added yet.");
 			}
 
-			function drawThemes(themes) {
+			function drawThemes() {
 				var was = themeField.value;
 				themeField.replaceChildren();
 				themes.forEach(function (each) {
 					var option = document.createElement("option");
 					option.value = each.id;
-					option.textContent = each.name;
+					option.textContent = each.name || each.id;
 					themeField.appendChild(option);
 				});
 				if (themes.some(function (each) { return each.id === was; })) themeField.value = was;
@@ -987,19 +1099,138 @@ function pageScript(plan) {
 			}
 
 			// What's installed, again: after the Marketplace, and as each
-			// page comes in
+			// page comes in. A widget whose module has gone comes off.
 			async function refresh() {
 				try {
 					var now = await installed();
-					drawThemes(now.themes);
+					themes = now.themes;
 					modules = now.modules;
-					picked = picked.filter(function (id) { return modules.some(function (each) { return each.id === id; }); });
+					newForm();
+					drawThemes();
+					widgets = widgets.filter(function (widget) {
+						return modules.some(function (each) { return each.id === widget.module; });
+					});
 					drawWidgets();
 					return now;
 				} catch (error) {
 					say("gs-dash-status", error.message, true);
 					return null;
 				}
+			}
+
+			// --- The pages made as it goes: one per widget, then the theme's
+			// settings when it has any. Made again each time Add widgets is
+			// left, keeping what was set for the widgets still on it.
+			function sheetHtml(id, wide, inside, buttons) {
+				return '<section class="gs-sheet' + (wide ? " gs-stack gs-full" : "") + '" data-step="' + id + '" data-made hidden>' +
+					inside +
+					'<div class="buttons to-end">' +
+						'<span class="status" id="gs-' + id + '-status" aria-live="polite"></span>' +
+						'<button type="button" class="glass" data-back>Back</button>' +
+						'<button type="button" class="glass" data-next>' + buttons + "</button>" +
+					"</div>" +
+				"</section>";
+			}
+
+			// The list down the side of a widget's page, the one being set
+			// up picked out
+			function bucket(index) {
+				return widgets.map(function (widget, at) {
+					return '<div class="picked' + (at === index ? " current" : "") + '">' +
+						form.escapeHtml(form.shownLabel(widget)) +
+						"<small>" + form.escapeHtml(form.moduleLine(widget)) + "</small>" +
+					"</div>";
+				}).join("");
+			}
+
+			function makePages() {
+				// The ones made last time go, from the list and the page
+				PAGES = PAGES.filter(function (each) { return !each.made; });
+				document.querySelectorAll(".gs-sheet[data-made]").forEach(function (old) {
+					delete STEPS[old.dataset.step];
+					old.remove();
+				});
+
+				var reviewSheet = sheet("dash-review");
+				var made = [];
+				function add(id, html, keep, show) {
+					reviewSheet.insertAdjacentHTML("beforebegin", html);
+					var section = sheet(id);
+					var root = section.querySelector("[data-widget-form]");
+					form.wire(root);
+					wireMoves(section);
+					// What's set is kept on Next and on Back alike
+					STEPS[id] = {
+						show: show,
+						leave: function () { keep(root); },
+						back: function () { keep(root); }
+					};
+					made.push({ page: id, step: "first-dashboard", last: false, made: true });
+				}
+
+				widgets.forEach(function (widget, index) {
+					var module = form.moduleById(widget.module);
+					var id = "dash-widget-" + index;
+					add(
+						id,
+						sheetHtml(id, true,
+							'<div class="segment gs-head">' +
+								"<h1>Set up your widgets</h1>" +
+								'<p class="lede">Widget ' + (index + 1) + " of " + widgets.length + ". It can all be changed later in Settings, Manage Faces.</p>" +
+							"</div>" +
+							'<div class="wizard-split">' +
+								'<div class="segment">' +
+									"<h2>On your dashboard</h2>" +
+									'<div class="list-fill" data-bucket>' + bucket(index) + "</div>" +
+								"</div>" +
+								'<div class="segment" data-widget-form>' +
+									"<h2>" + form.escapeHtml(module.name) + "</h2>" +
+									'<div class="segment-scroll">' +
+										form.settingsHtml(widget, { label: "gs-widget-label-" + index, prefix: "w" + index + "-" }) +
+									"</div>" +
+								"</div>" +
+							"</div>",
+							"Next"
+						),
+						function (root) { form.capture(root, widget); },
+						// The list beside it, with the labels typed so far
+						function () { sheet(id).querySelector("[data-bucket]").innerHTML = bucket(index); }
+					);
+				});
+
+				var theme = pickedTheme();
+				if (theme && theme.schema && theme.schema.length) {
+					add(
+						"dash-theme-settings",
+						sheetHtml("dash-theme-settings", false,
+							'<div class="segment" data-widget-form>' +
+								"<h1>" + form.escapeHtml(theme.name || theme.id) + "</h1>" +
+								'<p class="lede">How your dashboard looks in this theme.</p>' +
+								form.themeHtml(themeConfig) +
+							"</div>",
+							"Next"
+						),
+						function (root) { form.captureTheme(root, themeConfig); }
+					);
+				}
+
+				var after = PAGES.findIndex(function (each) { return each.page === "dash-widgets"; });
+				Array.prototype.splice.apply(PAGES, [after + 1, 0].concat(made));
+			}
+
+			// The review: the dashboard's name and theme, and each widget
+			function drawReview() {
+				var theme = pickedTheme();
+				var rows = widgets.map(function (widget) {
+					return '<div class="review-row"><strong>' + form.escapeHtml(form.shownLabel(widget)) +
+						"</strong><span>" + form.escapeHtml(form.moduleLine(widget)) + "</span></div>";
+				}).join("");
+				review.innerHTML =
+					'<div class="review-row"><strong>Name</strong><span>' + form.escapeHtml(nameField.value.trim()) + "</span></div>" +
+					'<div class="review-row"><strong>Theme</strong><span>' + form.escapeHtml(theme ? theme.name || theme.id : "none") + "</span></div>" +
+					'<div class="part"><h2>Widgets</h2>' +
+						(rows || '<div class="empty">No widgets: the dashboard starts empty.</div>') +
+					"</div>";
 			}
 
 			// Skip creating dashboard: asked first, then the whole step is
@@ -1049,20 +1280,36 @@ function pageScript(plan) {
 						return false;
 					}
 					say("gs-dash-theme-status", "");
+					// Another theme: its own settings, and its own for each
+					// widget, from its defaults
+					if (themeOf !== themeField.value) {
+						themeOf = themeField.value;
+						var theme = pickedTheme();
+						themeConfig = Object.assign({}, (theme && theme.defaults) || {});
+						widgets.forEach(function (widget) {
+							widget.themeConfig = themeStart(form.moduleById(widget.module) || {});
+						});
+					}
 				}
 			};
 			STEPS["dash-widgets"] = {
 				show: refresh,
-				// Made here, with every widget at its own settings
+				// A page for each widget, then the theme's settings
+				leave: function () { makePages(); }
+			};
+			STEPS["dash-review"] = {
+				show: drawReview,
+				// Made here, with every widget as it was set up
 				leave: async function () {
 					try {
 						await send("/getting-started/dashboard", {
 							name: nameField.value.trim(),
 							theme: themeField.value,
-							modules: picked
+							instances: widgets,
+							themeConfig: themeConfig
 						});
 					} catch (error) {
-						say("gs-dash-widgets-status", error.message, true);
+						say("gs-dash-review-status", error.message, true);
 						return false;
 					}
 				}
@@ -1118,22 +1365,27 @@ function attach(app, options) {
 		}
 	});
 
-	// --- First dashboard: what it can be made of, and making it
+	// --- First dashboard: what it can be made of, and making it. The
+	// modules and themes come with their settings, as Create Dashboard
+	// gets them (widget-form.js), for a page per widget.
 	app.get("/getting-started/dashboard", (req, res) => {
 		if (!stillOn(res)) return;
 		res.setHeader("Cache-Control", "no-store");
 		const faceStore = require("./face-store");
-		const themeLoader = require("./theme-loader");
-		const { listModules } = require("./module-loader");
-		const { readManifest } = require("./module-config");
+		const { formModules, formThemes } = require("./widget-form");
 		res.json({
 			existing: faceStore.readFaces().length,
 			nextName: faceStore.defaultFaceName(faceStore.nextDashboardPort()),
-			themes: themeLoader.listThemes().map((theme) => ({ id: theme.id, name: theme.name || theme.id })),
-			modules: listModules().map((id) => ({ id, name: readManifest(id).name || id }))
+			themes: formThemes(),
+			modules: formModules()
 		});
 	});
 
+	// Made with what was set on the wizard's pages: { name, theme,
+	// instances: [{ module, label, config, themeConfig }], themeConfig },
+	// cleaned the way Create Dashboard's are (createDashboard, in
+	// wizard-face.js). `modules: [ids]` instead of instances makes each at
+	// its own defaults.
 	app.post("/getting-started/dashboard", async (req, res) => {
 		if (!stillOn(res)) return;
 		if (!createDashboard) {
@@ -1150,25 +1402,33 @@ function attach(app, options) {
 			return;
 		}
 		const installed = listModules();
-		const wanted = (Array.isArray(body.modules) ? body.modules : []).map(String).filter((id) => installed.includes(id));
+		const object = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
 
-		// Each module as Create Dashboard would add it with nothing changed:
-		// its own defaults, and the theme's for a module with a tile or
+		// Each widget as it was set up; one sent as a bare module id starts
+		// at its own defaults, and the theme's for a module with a tile or
 		// one that works behind the scenes
+		const given = Array.isArray(body.instances)
+			? body.instances.map((each) => object(each))
+			: (Array.isArray(body.modules) ? body.modules : []).map((id) => ({ module: id }));
+		const instances = given
+			.filter((each) => installed.includes(String(each.module)))
+			.map((each) => {
+				const id = String(each.module);
+				const tile = readManifest(id).tile !== false;
+				return {
+					module: id,
+					label: String(each.label || "").trim().slice(0, 80),
+					config: each.config ? object(each.config) : applyDefaults(id, {}),
+					themeConfig: each.themeConfig ? object(each.themeConfig) : themeLoader.instanceDefaults(theme, tile)
+				};
+			});
+
 		const face = await createDashboard({
 			name: String(body.name || "").trim().slice(0, 60),
 			title: String(body.name || "").trim().slice(0, 60),
 			theme,
-			instances: wanted.map((id) => {
-				const tile = readManifest(id).tile !== false;
-				return {
-					module: id,
-					label: "",
-					config: applyDefaults(id, {}),
-					themeConfig: themeLoader.instanceDefaults(theme, tile)
-				};
-			}),
-			themeConfig: themeLoader.applyDefaults(theme, {})
+			instances,
+			themeConfig: body.themeConfig ? object(body.themeConfig) : themeLoader.applyDefaults(theme, {})
 		});
 		if (face.error) {
 			res.status(400).json(face);
@@ -1221,6 +1481,11 @@ function attach(app, options) {
 			.join("");
 
 		const { uiStyles, styleTag, PIN_SCRIPT, DIALOG_SCRIPT } = require("./ui-theme");
+		// The first dashboard's pages per widget: Create Dashboard's form
+		// (widget-form.js), with the pop-ups a choice that asks first uses
+		const widgetFormScript = plan.includes("first-dashboard")
+			? require("./ask-first").ASK_FIRST_SCRIPT + require("./widget-form").WIDGET_FORM_SCRIPT
+			: "";
 		const { pageStart } = require("./page-motion");
 		const { ICON_LINK } = require("./icon");
 		const { portLinkScript } = require("./face-links");
@@ -1240,7 +1505,7 @@ ${pageStart(own ? {} : { plain: true })}
 	<main class="gs-stage">${sheets}</main>
 	${plan.includes("modules") || plan.includes("first-dashboard") ? marketSheet() : ""}
 	${pane ? pane.modals : ""}
-	<script>${portLinkScript}${PIN_SCRIPT}${DIALOG_SCRIPT}${pane ? MODAL_SCRIPT + pane.script : ""}${pageScript(plan)}</script>
+	<script>${portLinkScript}${PIN_SCRIPT}${DIALOG_SCRIPT}${widgetFormScript}${pane ? MODAL_SCRIPT + pane.script : ""}${pageScript(plan)}</script>
 </body>
 </html>`);
 	});

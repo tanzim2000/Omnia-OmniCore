@@ -185,6 +185,7 @@ until the Marketplace puts something in them.
 | `marketplace.js`           | Fetches the registry, downloads a pinned commit, verifies it, places it. Never executes anything it downloads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `priority.js`              | The `priority` field type's reconciliation and reveal math (`normalize`, `visible`, `share`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `priority-ui.js`           | How a `priority` setting is drawn and moved, on a widget's page and in the wizard: rows to drag, or a button and a pop-up for more than four.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `widget-form.js`           | A widget's settings and a theme's, as a form in the browser (`WIDGET_FORM_SCRIPT`, `widgetForm(context)`), with the modules and themes it's drawn from (`formModules`, `formThemes`): one copy for Create Dashboard and Getting Started's first dashboard. Everything it does stays inside the element it's drawn in, so a page can hold several (`data-widget-form`). |
 | `widget-types.js`          | Widget types: a module offering more than one shape for its data. Reads and checks the declarations, the `widgets` tags, and draws the picker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `theme-loader.js`          | Finds themes, reads their manifest and both settings schemas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `envelope.js`              | Normalises whatever a module returned into content blocks. Swaps image URLs for proxy paths.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -1708,12 +1709,19 @@ by every port) and `getting-started-page.js` (the page and its routes).
   posts `{ omnicore: "market-back" }` to the wizard, which closes it, and
   coming back with something installed moves on; on a development build, Import from a
   folder first, `POST /getting-started/modules/link`, `dev-import.js`),
-  First dashboard (three pages, `first-dashboard`, `dash-theme` and
-  `dash-widgets`, recorded after the third: a name, with Skip creating
-  dashboard, which asks first and passes over all three; a theme from
-  those installed; the widgets, in Create Dashboard's two lists, each a
-  module at its own defaults; made by the same `createDashboard` as Create
-  Dashboard's `POST /faces`), Done (recorded at once, then Settings).
+  First dashboard (`first-dashboard`, `dash-theme`, `dash-widgets`, then
+  pages the script makes as it goes, `dash-widget-0` and on, one per
+  widget, and `dash-theme-settings` when the theme has settings of its
+  own, then `dash-review`; recorded after the review: a name, with Skip
+  creating dashboard, which asks first and passes over all of them; a
+  theme from those installed; the widgets, in Create Dashboard's two
+  lists; each widget's settings and the theme's, drawn by Create
+  Dashboard's own form, `widget-form.js`; a review, whose Create dashboard
+  makes it with the same `createDashboard` as Create Dashboard's
+  `POST /faces`), Done (recorded at once, then Settings). From a step's
+  second page on there's Back (`back()`, the slide the other way), never
+  into a step already done: a page that keeps things of its own (a
+  widget's form) keeps them on Back as on Next.
   The page on screen is kept in the address (`#look-type`), so a reload
   halfway through a step (a new font reloads the page) comes back at that
   page. On a development build the recovery questions have a Skip (the

@@ -443,6 +443,16 @@ test("steps: Updates, then Done opens OmniCore again", async () => {
 	assert.ok(between(2).includes('id="size"'), "the Typography");
 	assert.equal((look.html.match(/<div class="home-bento gs-one">/g) || []).length, 3);
 	assert.ok(look.html.includes('var SUBPAGES = { look: ["look","look-glass","look-type"], '), "recorded once, after the last");
+
+	// Back, from a step's second page on, never into a step already done
+	const sheetOf = (id) => look.html.slice(look.html.indexOf(`data-step="${id}"`), look.html.indexOf("</section>", look.html.indexOf(`data-step="${id}"`)));
+	assert.ok(!sheetOf("look").includes("data-back"), "not on the first page");
+	for (const id of ["look-glass", "look-type", "dash-theme", "dash-widgets", "dash-review"]) {
+		assert.ok(sheetOf(id).includes('<button type="button" class="glass" data-back>Back</button>'), `Back on ${id}`);
+	}
+	assert.ok(!sheetOf("first-dashboard").includes("data-back"));
+	assert.ok(look.html.includes("if (moving || at === 0 || PAGES[at - 1].step !== PAGES[at].step) return;"), "only within the step");
+	assert.ok(look.html.includes('var leaving = backwards ? "leaving-back" : "leaving";'), "the slide the other way");
 	assert.ok(look.html.includes('id="glass"') && look.html.includes('id="background"') && look.html.includes('id="size"'));
 	assert.ok(look.html.includes('const BASE = "/getting-started";'));
 	assert.ok(look.html.includes('id="background-modal"') && look.html.includes('id="font-modal"'), "its pop-ups");
@@ -467,10 +477,17 @@ test("steps: Updates, then Done opens OmniCore again", async () => {
 	assert.ok(look.html.includes('event.data.omnicore !== "market-back"'), "the Marketplace's own Back button closes it");
 	assert.ok(!look.html.includes("gs-market-bar"), "no bar of its own");
 
-	// The first dashboard: three pages, recorded once, after the last
-	const dash = ["first-dashboard", "dash-theme", "dash-widgets"].map((id) => look.html.indexOf(`data-step="${id}"`));
+	// The first dashboard: its pages, recorded once, after the last (the
+	// review). The page for each widget, and the theme's settings, are
+	// made as it goes, from Create Dashboard's own form
+	const dash = ["first-dashboard", "dash-theme", "dash-widgets", "dash-review"].map((id) => look.html.indexOf(`data-step="${id}"`));
 	assert.ok(dash.every((at, i) => at !== -1 && (i === 0 || at > dash[i - 1])), "in that order");
-	assert.ok(look.html.includes('"first-dashboard": ["first-dashboard","dash-theme","dash-widgets"]'));
+	assert.ok(look.html.includes('"first-dashboard": ["first-dashboard","dash-theme","dash-widgets","dash-review"]'));
+	assert.ok(look.html.includes("function widgetForm(context)"), "Create Dashboard's form, the same code");
+	assert.ok(look.html.includes("function setUpAskFirst"), "with its choices that ask first");
+	assert.ok(look.html.includes('"dash-widget-" + index') && look.html.includes('"dash-theme-settings"'), "a page per widget, then the theme's");
+	assert.ok(look.html.includes("<h1>Review your dashboard</h1>") && look.html.includes(">Create dashboard</button>"), "a review, which makes it");
+	assert.ok(!look.html.includes("Each widget's settings are in Settings, Manage Faces."), "set up here now");
 	assert.ok(look.html.includes("<h1>Name your first dashboard</h1>") && look.html.includes(">Skip creating dashboard</button>"));
 	assert.ok(look.html.includes('title: "Skip creating a dashboard?"'), "asked first");
 	assert.ok(look.html.includes("<h1>Pick a theme</h1>") && look.html.includes(">Get themes from the Marketplace</button>"));
@@ -518,6 +535,51 @@ test("steps: Updates, then Done opens OmniCore again", async () => {
 		body: JSON.stringify({ name: "Hallway", theme: "no-such-theme", modules: [] })
 	});
 	assert.equal(badTheme.status, 400);
+
+	// Made with each widget as it was set up on its own page: a module with
+	// settings and a theme, written here for the test
+	{
+		const helpers = require("./helpers");
+		const fsx = require("fs");
+		const pathx = require("path");
+		const moduleDir = pathx.join(helpers.modulesDir, "gs-clock");
+		fsx.mkdirSync(moduleDir, { recursive: true });
+		fsx.writeFileSync(pathx.join(moduleDir, "module.json"), JSON.stringify({ name: "Clock" }));
+		fsx.writeFileSync(pathx.join(moduleDir, "settings.json"), JSON.stringify({ settings: [{ key: "zone", label: "Time zone", type: "text", default: "UTC" }] }));
+		fsx.writeFileSync(pathx.join(moduleDir, "index.js"), "module.exports = async () => ({ title: 'Clock', content: [] });\n");
+		const themeDir = pathx.join(helpers.themesDir, "gs-plain");
+		fsx.mkdirSync(themeDir, { recursive: true });
+		fsx.writeFileSync(pathx.join(themeDir, "theme.json"), JSON.stringify({ name: "Plain" }));
+		fsx.writeFileSync(pathx.join(themeDir, "index.html"), "<!DOCTYPE html><html><head><title>t</title></head><body></body></html>");
+
+		const offered = await (await fetch("http://127.0.0.1:3999/getting-started/dashboard", { headers: { cookie: holder } })).json();
+		const clock = offered.modules.find((each) => each.id === "gs-clock");
+		assert.ok(clock && Array.isArray(clock.schema) && clock.defaults.zone === "UTC", "each module with its settings, for its page");
+		assert.ok(offered.themes.some((each) => each.id === "gs-plain" && Array.isArray(each.schema)), "each theme with its own");
+
+		const faceStore = require("../core/face-store");
+		const made = await fetch("http://127.0.0.1:3999/getting-started/dashboard", {
+			method: "POST",
+			headers: { "Content-Type": "application/json", cookie: holder },
+			body: JSON.stringify({
+				name: "Kitchen",
+				theme: "gs-plain",
+				instances: [
+					{ module: "gs-clock", label: "Home time", config: { zone: "America/Regina" }, themeConfig: {} },
+					{ module: "not-installed", label: "x", config: {} }
+				],
+				themeConfig: {}
+			})
+		});
+		assert.equal(made.status, 200);
+		const kitchen = faceStore.readFaces().find((each) => each.name === "Kitchen");
+		assert.ok(kitchen, "made");
+		assert.equal(kitchen.instances.length, 1, "only what's installed");
+		assert.equal(kitchen.instances[0].label, "Home time", "its label as typed");
+		assert.equal(kitchen.instances[0].config.zone, "America/Regina", "its settings as set, not the defaults");
+		faceStore.deleteFace ? faceStore.deleteFace(kitchen.id) : null;
+	}
+
 	if (parts.themes.length) {
 		const faceStore = require("../core/face-store");
 		const before = faceStore.readFaces().length;

@@ -127,8 +127,9 @@ const ASK_FIRST_SCRIPT = `
 
 				// The setting the answer goes into: same owner (a module's
 				// settings or a theme's), same name
+				// (in the same form, on a page with several: data-widget-form)
 				const target = ask && ask.into
-					? document.querySelector(
+					? ((select.closest && select.closest("[data-widget-form]")) || document).querySelector(
 						'[data-key="' + CSS.escape(ask.into) + '"]' +
 						'[data-scope="' + CSS.escape(select.dataset.scope || "") + '"]'
 					)

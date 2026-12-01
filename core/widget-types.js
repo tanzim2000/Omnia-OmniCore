@@ -283,18 +283,23 @@ function pickerHtml(widgets, current, escape) {
 //
 // Picking also fires a "change" on the hidden input, the event every
 // other field fires, so a showWhen that looks at widgetType updates too.
+//
+// A page with more than one form on it (Getting Started has a page per
+// widget) marks each with data-widget-form: the picker then only ever
+// touches the form it's in. A page with one form needs nothing.
 const pickerScript = `
-	function applyWidgetFilter() {
-		const store = document.querySelector('[data-type="widgetType"]');
+	function applyWidgetFilter(root) {
+		const within = root || document;
+		const store = within.querySelector('[data-type="widgetType"]');
 		const current = store ? store.value : null;
 
-		for (const field of document.querySelectorAll("[data-widgets]")) {
+		for (const field of within.querySelectorAll("[data-widgets]")) {
 			const fits = current === null ||
 				field.dataset.widgets.split("|").indexOf(current) !== -1;
 			field.classList.toggle("widget-off", !fits);
 		}
 
-		for (const choice of document.querySelectorAll("[data-widget-choice]")) {
+		for (const choice of within.querySelectorAll("[data-widget-choice]")) {
 			const on = choice.dataset.widgetChoice === current;
 			choice.classList.toggle("active", on);
 			choice.setAttribute("aria-checked", on ? "true" : "false");
@@ -307,13 +312,14 @@ const pickerScript = `
 
 		event.preventDefault();
 
-		const store = document.querySelector('[data-type="widgetType"]');
+		const within = choice.closest("[data-widget-form]") || document;
+		const store = within.querySelector('[data-type="widgetType"]');
 		if (store) {
 			store.value = choice.dataset.widgetChoice;
 			store.dispatchEvent(new Event("change"));
 		}
 
-		applyWidgetFilter();
+		applyWidgetFilter(within);
 	});
 `;
 

@@ -2327,14 +2327,20 @@ function otherPagesCss() {
 	   over the whole screen, its own Back button the way back */
 	.gs-market { position: fixed; inset: 0; z-index: 90; }
 	.gs-market-frame { width: 100%; height: 100%; border: 0; display: block; }
-	/* Both sheets the same: one screen's width apart, moving together */
+	/* Both sheets the same: one screen's width apart, moving together.
+	   Back (.arriving-back, .leaving-back) is the same slide the other
+	   way: the page comes back in from the left. */
 	.gs-sheet.arriving { animation: gs-arrive 0.65s cubic-bezier(0.65, 0, 0.35, 1) both; }
 	.gs-sheet.leaving { animation: gs-leave 0.65s cubic-bezier(0.65, 0, 0.35, 1) both; pointer-events: none; }
+	.gs-sheet.arriving-back { animation: gs-arrive-back 0.65s cubic-bezier(0.65, 0, 0.35, 1) both; }
+	.gs-sheet.leaving-back { animation: gs-leave-back 0.65s cubic-bezier(0.65, 0, 0.35, 1) both; pointer-events: none; }
 	@keyframes gs-arrive { from { transform: translateX(100vw); } to { transform: none; } }
 	@keyframes gs-leave { from { transform: none; } to { transform: translateX(-100vw); } }
+	@keyframes gs-arrive-back { from { transform: translateX(-100vw); } to { transform: none; } }
+	@keyframes gs-leave-back { from { transform: none; } to { transform: translateX(100vw); } }
 	@media (prefers-reduced-motion: reduce) {
-		.gs-sheet.arriving { animation: gs-fade-in 0.3s ease both; }
-		.gs-sheet.leaving { animation: gs-fade-out 0.3s ease both; }
+		.gs-sheet.arriving, .gs-sheet.arriving-back { animation: gs-fade-in 0.3s ease both; }
+		.gs-sheet.leaving, .gs-sheet.leaving-back { animation: gs-fade-out 0.3s ease both; }
 	}
 	@keyframes gs-fade-in { from { opacity: 0; } to { opacity: 1; } }
 	@keyframes gs-fade-out { from { opacity: 1; } to { opacity: 0; } }
