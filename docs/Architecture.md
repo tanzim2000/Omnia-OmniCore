@@ -195,7 +195,7 @@ until the Marketplace puts something in them.
 | `place-search-ui.js`       | The browser half: draws the matches, the note when the Secondary was asked, and the credit line, on all three pages that search.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `backdrop.js`              | The picture behind OmniCore's own pages and the frosted glass over it: checks a file by its first bytes, keeps it in `data/backdrop/`, serves it on every port, works out the glass that keeps text readable (one Auto for Blur, Tint strength and Dim, pins, the font colour as the last resort: `solveGlass`).                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `page-motion.js`           | Page fades: the curtain every page starts with, which links and `omniGo()` fade out, which arrivals fade in (never a reload), and the `omnicore:revealed` signal for a theme's entrance.                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `settings-home.js`         | The settings home's frame: the notch and its four tabs, the sideways strip they lie on (snapping, the Left and Right keys, the tab in view, the sideways grid), the picture panning along, the remembered tab.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `settings-home.js`         | The settings home's frame: the notch, the island (health, the wheel, Wi-Fi) and the four tabs, the sideways strip they lie on (snapping, the Left and Right keys, the tab in view, the sideways grid), the picture panning along, the remembered tab.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `time-service.js`          | One place that knows what time OmniCore thinks it is. Read-only; reachable by a module through `omni.time()` and by a theme directly at `GET /time`.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `settings-store.js`        | OmniCore's own install-wide settings (`data/settings.json`), with the look (the font, the background, the glass) from the appearance profile the browser asking uses (`profiles.js`). `readStoredSettings` is the file alone.
 | `profiles.js`              | Appearance profiles: the `.ocap` file (a signed tar holding `profile.json`, its signature, the picture and the font), reading and checking one, the cache its files are sent from, each browser's pick (a cookie), and making, copying, importing and removing them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -1868,9 +1868,12 @@ Appearance Profile) in `data/profiles/<id>.ocap` (`profiles.js`).
 
 Since v2 the settings home (`GET /` on the admin face) is four tabs on one
 page, switched by a small script (`settings-home.js`): **General**
-(Location Service, Place search, Saved keys, a box to try a search, and
-an empty box on a third row kept for what's coming; every tab's second
-row reaches the bottom, so tabs end level),
+(Location Service wide on top, Saved keys and a box to try a search under
+it, and Place search two rows tall beside them; General and Appearance are
+`.pane-centred`: only as tall as their boxes, each row as tall as its
+tallest box, in the middle of the screen, lifted by `--lift` to make up
+for the notch and island's room above; on a screen too short for that,
+`rows()` adds `.home-fill` and they fill it like the other tabs),
 **Appearance** (Frosted glass, Background with a Back button: Top left |
 Bottom right switch, the tab's saving box, Typography), **Resources** (what
 goes on the dashboards: Manage Faces wide on top, Installed Resources under
@@ -1878,25 +1881,42 @@ it, the Marketplace tall on the right; on a phone in that order) and
 **System** (the machine itself: the version and the address, and the
 updates, on the first row; Network, Security and Factory reset, each a box
 opening its own page, on the second; the release notes in what's left. It
-was About until 2.0.0's PIN step, and `/#about` still arrives on it). A black notch hangs from the top edge (the
-top corners curve outward, drawn by two small quarter circles) and holds an
-icon per tab. The picked tab has clear glass on its icon: a tint, a bright
-rim and a little more light from `backdrop-filter`, never a blur, and the
-glass slides between tabs (`.nb-pill`, moved and sized by the script from the
-tab's position and width, frame by frame while a name opens or closes), so it
-holds the picked tab's name too; a tab under the pointer gets a fainter glass. Names open on hover,
-focus or a long press only. On a phone held upright (under 42em) the notch is a capsule at the bottom instead:
-the same nav and the same glass, restyled in one media query (colours from
-`--bg`, `--fg` and the glass border through `color-mix`, so it follows the font
-colour and any background). When the tab changes the script measures the
-capsule's end shape with the name open and the others shut (`measure`, with
-transitions off), then opens the name and moves the glass there with the same
-timing (`openName`), so the slide and the expanding happen together; the
-resize observer only keeps the glass on its tab at other times. A tap's own
-glide past the tabs in between doesn't open them. The sign-out button moves
-to the top on a phone. A green dot with two radar rings on About means an
-update is ready. The corner button signs out
-here (`/logout`), so it shows a sign-out icon.
+was About until 2.0.0's PIN step, and `/#about` still arrives on it).
+
+Above them, since 2.0.0's test run, a black notch hangs from the top edge
+(the top corners curve outward, drawn by two small quarter circles) with
+the page's heading in it, white whatever the font colour. Split the width
+in three: the tip of the notch's right ear is on the first line. Near the
+top right is the island (`islandHtml`), three black pieces with the
+notch's thin light edge:
+
+- The health circle: `health-ok` (a tick), `health-update` (an update or a
+  new major version is ready), `health-failed` (the last check failed) or
+  `health-dev` (DEV on a development build, which never updates).
+  `admin-face.js` works it out in `updatesPanel`, in that order of
+  importance: DEV, then an update, then a failed check. It opens System.
+- The wheel, whose left end stops curving on the second line. Its drum
+  (`.wheel-drum`, a `role="slider"`) is a canvas drawn by `OmniWheel`
+  (`WHEEL_SCRIPT` in `ui-theme.js`, like the PIN dial: its own fixed
+  colours, the page's font): gunmetal rims with ribs, a satin band with a
+  dial's scale and the four names, and a still light, so turning moves
+  the ribs and names under the shine. It's one with the strip: the strip's
+  `scroll` sets the drum (`wheel.set(position())`, where `position()` is
+  the strip's place in tabs), and turning the drum (drag, the wheel over
+  it, Left/Right/Home/End on it) moves the strip (`leftAt`) with snapping
+  held off (`holding`, and `html.wheel-turning` for a phone's scroll
+  snapping); let go, and `show()` glides to the tab it was flicked toward.
+  Past either end it stiffens and eases back. A short burst of filtered
+  noise clicks at each tab (Web Audio, made on the page, nothing loaded).
+  Without the script it's four plain links (`.wheel-links`).
+- The Wi-Fi circle: a link to the Network page, or a plain circle when
+  OmniCore can't change the Wi-Fi here.
+
+On a phone held upright (under 42em) the notch is in the middle of the top
+edge and the island at the bottom, above the home bar, and the sign-out
+button moves to the top. The corner button signs out here (`/logout`), so
+it shows a sign-out icon. Leaving, the notch and the island go up before
+the page fades.
 
 - The tabs lie side by side on one strip that scrolls sideways
   (`.home-panes`, `overflow-x: auto`), never up and down. Only sideways
@@ -1908,10 +1928,10 @@ here (`/logout`), so it shows a sign-out icon.
   box was at its end; a box that ran out mid-scroll threw you into the
   next tab.) Left and Right change tab (`keydown` on the page), unless
   they're busy: in a text box, a list, a slider, a pop-up, or with a
-  modifier key. The script marks the tab
-  under the middle of the screen in the notch, the address and
+  modifier key (the wheel, a slider, has its own keys). The script marks
+  the tab under the middle of the screen on the wheel, the address and
   `localStorage`, and pans the picture (`--pan`, 0 to 1 along the strip,
-  three quarters of a screen in all). Picking a tab in the notch glides
+  three quarters of a screen in all). Picking a tab on the wheel glides
   there (`scrollTo`), or jumps with reduced motion.
 - Snapping, on a wide screen (`settle`): once the strip has been still for
   140ms between two tabs, and no finger is on the screen, it glides on to
@@ -1924,8 +1944,8 @@ here (`/logout`), so it shows a sign-out icon.
   heading, which is only shown without the script), and the last tab is
   kept in `localStorage`. The tab is picked before the tabs are drawn, so
   opening or reloading doesn't move.
-- Without the script, the four tabs are one long page, and the notch's
-  icons are links down it.
+- Without the script, the four tabs are one long page, and the wheel's
+  links go down it.
 - The boxes sit on a sideways grid (`grid-auto-flow: column dense`): two
   rows that fit the screen, and
   columns a sixth of the boxes' width (70em at most) that go on to the
@@ -2389,7 +2409,7 @@ major (`nextMajor`, kept in `update-checks.json`), and Settings offers it:
 in 1.20, a box at the top of the Settings home and "OmniCore 2 is here!" on
 the version pill; from 2.0, a row at the top of the System tab's Updates box
 ("OmniCore 3 is here!", not a box of its own, since the tab's six columns
-are full) and the dot on About in the notch. Either opens a pop-up with
+are full) and the island's health circle turning yellow. Either opens a pop-up with
 that version's document,
 `docs/upgrades/<version>.md` fetched from GitHub **at its release tag**
 (`upgrade-notes.js`, which draws its Markdown itself and escapes

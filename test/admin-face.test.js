@@ -226,7 +226,7 @@ test("updates: an available version is announced with its notes", async () => {
 		).text();
 
 		assert.ok(html.includes("Version 99.0.0 is available"));
-		assert.ok(html.includes('class="nb-dot"'), "a dot on About in the notch");
+		assert.ok(html.includes('class="island-health health-update"'), "the health circle says an update is ready");
 
 		// The notes come after the page is up, from their own address
 		const notes = await (

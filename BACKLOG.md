@@ -620,12 +620,16 @@ contributions come under the CLA.
   id `windows8` is also the folder it installs to, so a new id needs a
   way to carry existing installs over.
 
-## Notch and capsule: left to check
+## Notch and island: left to check
 
-On a real phone: tap and swipe between tabs (the glass and the name should
-arrive together), long-press an icon, and look at the capsule over a
-picture, a bright colour and in light mode. The update dot's green and the
-radar rings can only be seen with an update waiting.
+Since 2.0.0's test run the notch holds only "settings", and the tabs are
+picked on the island's wheel. On a real phone and a real trackpad: drag,
+flick and scroll the wheel (the strip should follow without a jump, and a
+phone's scroll snapping shouldn't pull it back while it's held), swipe the
+tabs (the wheel should turn with them), and hear the click (a browser
+only plays sound once the page has been touched). Look at the island over
+a picture, a bright colour and with black text. The yellow and red health
+circles can only be seen with an update waiting or a check that failed.
 
 ## Marketplace pictures: left to do
 

@@ -73,6 +73,7 @@ const {
 	DIALOG_SCRIPT,
 	CONTROLS_SCRIPT,
 	PIN_SCRIPT,
+	WHEEL_SCRIPT,
 	pinDial,
 	DEFAULT_DARK,
 	DEFAULT_LIGHT
@@ -2999,7 +3000,14 @@ async function updatesPanel() {
 	})();
 	`);
 
-	return { aboutBox, updatesBox, notesBox, majorModal, script, updateReady: offered || Boolean(last.nextMajor) };
+	// The island's health circle (settings-home.js): a development build
+	// never updates, so it says so whatever else is known; an update ready
+	// (or a new major version) before a check that failed, as there's
+	// something to do about it; otherwise up to date
+	const updateReady = offered || Boolean(last.nextMajor);
+	const health = dev ? "dev" : updateReady ? "update" : last.lastCheckedAt && !last.lastCheckSucceeded ? "failed" : "ok";
+
+	return { aboutBox, updatesBox, notesBox, majorModal, script, updateReady, health };
 }
 
 // The release notes for the System tab, as headings and HTML, in the order
@@ -3096,7 +3104,7 @@ function placeSearchPanel(settings) {
 	const anySaved = services.some((service) => service.keySaved);
 
 	const placeBox = `
-		<div class="segment c2 r3" id="place-search">
+		<div class="segment c2 r2" id="place-search">
 			<h2>Place search</h2>
 			<p class="lede">
 				Where a search for a city looks: in the Location Service, on a
@@ -3475,8 +3483,9 @@ function startAdminFace() {
 
 	// Settings — the sections of OmniCore you can change.
 	// OmniCore's own settings will join Faces here as they appear.
-	// The settings home: four tabs in a notch, on one page (since v2).
-	// The frame, the notch, the movement and the tab script are in
+	// The settings home: four tabs on one page, under a notch, picked with
+	// the island's wheel (since v2). The frame, the notch, the island, the
+	// movement and the tab script are in
 	// settings-home.js; the boxes on each tab are drawn here.
 	app.get("/", async (req, res) => {
 		const settings = readSettings();
@@ -3633,16 +3642,12 @@ function startAdminFace() {
 					locationBox +
 					places.placeBox +
 					places.keysBox +
-					places.tryBox +
-					// Room kept for what's coming to this tab: an empty box
-					// under Saved keys and Try a city search, so the tab ends
-					// level like the others
-					`<div class="segment c4 row3" id="general-more" aria-hidden="true"></div>`,
+					places.tryBox,
 				appearance: pane.boxes,
 				resources: resourcesPane,
 				system: systemPane
 			},
-			updates.updateReady
+			{ health: updates.health, network: !(networkAbility && networkAbility.canChange === false) }
 		) + `
 			${pane.modals}
 			${updates.majorModal}
@@ -3672,6 +3677,7 @@ function startAdminFace() {
 		const script =
 			portLinkScript +
 			localTimeScript +
+			WHEEL_SCRIPT +
 			settingsHome.HOME_SCRIPT +
 			settingsHome.MARKET_TILE_SCRIPT +
 			networkPage.TILE_SCRIPT +

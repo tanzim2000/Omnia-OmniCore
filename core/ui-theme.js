@@ -2427,7 +2427,7 @@ function otherPagesCss() {
 }
 
 // The Settings home's elements (settings-home.js draws the page): the
-// notch and the capsule, the strip of tabs, a tab's grid, the tiles, and
+// notch and the island, the strip of tabs, a tab's grid, the tiles, and
 // fact rows. At the end of uiStyles, where they've always been on the page.
 const SETTINGS_HOME_CSS = `
 	/* ===============================================================
@@ -2436,34 +2436,45 @@ const SETTINGS_HOME_CSS = `
 	   The page (body.settings-home) and its notch are drawn by
 	   settings-home.js; what they look like is here, like everything
 	   else. Its script only switches classes and sets CSS variables:
-	   --tab and --pan on the page, --nl on a tab of the notch, --pill-x
-	   and --pill-w on the glass, --rows on a tab's grid.
+	   --tab and --pan on the page, --rows on a tab's grid. The island's
+	   wheel is drawn by WHEEL_SCRIPT, below, also here.
 	   --------------------------------------------------------------- */
 
-	/* The notch: black, hanging from the top edge like a drop of water. Its
-	   top corners curve outward into the edge (the two ears), its bottom
-	   corners are round. A filter draws the thin light edge and the shadow
-	   around the whole shape, ears included, so it shows on a black page. */
+	/* The notch: black, hanging from the top edge like a drop of water,
+	   with "Settings" in it. Its top corners curve outward into the edge
+	   (the two ears), its bottom corners are round. A filter draws the thin
+	   light edge and the shadow around the whole shape, ears included, so
+	   it shows on a black page.
+
+	   Split the screen's width in three: the tip of the right ear, where
+	   it meets the top edge, is on the first line. So the notch itself
+	   ends an ear short of it. */
 	.notch {
 		--ear: 0.9em;
 		position: fixed;
 		top: 0;
-		left: 50%;
+		right: calc(100vw * 2 / 3 + var(--ear));
 		z-index: 60;
-		display: flex;
-		align-items: center;
-		gap: 2px;
-		/* In em, like every padding, so the notch grows with the text size
-		   (6px, 10px and 9px at the usual 16px) */
-		padding: 0.375em 0.625em 0.5625em;
+		/* In em, like every padding, so the notch grows with the text size:
+		   room either side of the word */
+		padding: 0.4em 1.6em 0.6em;
 		background: #000;
 		border-radius: 0 0 1.75em 1.75em;
 		filter: drop-shadow(1px 0 0 rgba(255, 255, 255, 0.2))
 			drop-shadow(-1px 0 0 rgba(255, 255, 255, 0.2))
 			drop-shadow(0 1px 0 rgba(255, 255, 255, 0.2))
 			drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45));
-		transform: translate(-50%, 0);
 		transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.05);
+	}
+
+	/* The word: white on the black, whatever the font colour, so it reads
+	   over any background */
+	.notch > h1.notch-title {
+		margin: 0;
+		color: #fff;
+		font-size: 1.5em;
+		line-height: 1.3;
+		white-space: nowrap;
 	}
 
 	/* The ears: a square at each top corner, black outside a quarter
@@ -2489,200 +2500,134 @@ const SETTINGS_HOME_CSS = `
 
 	/* Up and out of sight: as the page fades out, and before it drops in
 	   when the page fades in */
-	.notch.notch-up { transform: translate(-50%, -125%); transition-duration: 0.18s; }
+	.notch.notch-up { transform: translateY(-125%); transition-duration: 0.18s; }
 	html.omni-arriving .notch { animation: notch-drop 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.05) 0.3s both; }
-	@keyframes notch-drop { from { transform: translate(-50%, -125%); } to { transform: translate(-50%, 0); } }
-
-	.nb {
-		position: relative;
-		display: flex;
-		align-items: center;
-		height: 2.75em;
-		min-width: 2.75em;
-		padding: 0 0.7em;
-		box-sizing: border-box;
-		border-radius: 1.4em;
-		color: #fff;
-		text-decoration: none;
-		transition: background 0.25s;
-	}
-
-	.nb svg { flex: none; }
-	/* A tab you're about to go to (hover, keyboard focus) gets a fainter
-	   piece of the same glass, with its name inside. The picked tab gets
-	   nothing extra: its own glass already widens to hold its name. */
-	.nb:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55); }
-	.nb:focus-visible:not([aria-current]) {
-		background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
-	}
-	/* Only a pointer hovers: on a finger a tap would leave the name stuck
-	   open */
-	@media (hover: hover) {
-		.nb:hover:not([aria-current]) {
-			background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
-			box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-		}
-	}
-
-	/* The clear glass on the picked tab's icon. No blur, so the icon stays
-	   sharp: a faint tint, a bright rim along the top, a soft glow along the
-	   bottom inside, and a little more light and colour from what's under it.
-	   It lets clicks through to the tab. */
-	.nb-pill {
-		position: absolute;
-		z-index: 2;
-		top: 0.375em;
-		left: 0;
-		/* On the picked tab and as wide as it, name and all: the script
-		   measures the tab and sets these two */
-		transform: translateX(var(--pill-x, 0px));
-		width: var(--pill-w, 2.75em);
-		height: 2.75em;
-		box-sizing: border-box;
-		border-radius: 999em;
-		pointer-events: none;
-		opacity: 0;
-		background:
-			radial-gradient(120% 90% at 30% 8%, rgba(255, 255, 255, 0.34), transparent 58%),
-			linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
-		border: 1px solid rgba(255, 255, 255, 0.3);
-		box-shadow:
-			inset 0 1px 0 rgba(255, 255, 255, 0.6),
-			inset 0 -5px 9px -4px rgba(255, 255, 255, 0.22),
-			0 2px 6px rgba(0, 0, 0, 0.4);
-		-webkit-backdrop-filter: brightness(1.35) saturate(1.4);
-		backdrop-filter: brightness(1.35) saturate(1.4);
-	}
-	.nb-pill.ready {
-		opacity: 1;
-		transition: transform 0.4s cubic-bezier(0.3, 0.9, 0.3, 1.1), width 0.4s cubic-bezier(0.3, 0.9, 0.3, 1.1), opacity 0.25s;
-	}
-	/* While a name opens or closes, the glass moves with its tab, not after it */
-	.nb-pill.ready.keeping-up { transition: opacity 0.25s; }
-
-	/* A tab's name: shown beside its icon on hover, focus or a long press,
-	   the notch widening to make room. None stays open on the picked tab. */
-	.nl {
-		max-width: 0;
-		overflow: hidden;
-		white-space: nowrap;
-		opacity: 0;
-		font-size: 0.875em;
-		transition: max-width 0.45s cubic-bezier(0.65, 0, 0.25, 1), opacity 0.3s, padding 0.45s;
-	}
-
-	.nb:focus-visible .nl,
-	.nb.show .nl,
-	.nb.peek .nl {
-		max-width: var(--nl, 8em);
-		opacity: 1;
-		padding-left: 0.5em;
-	}
-	.notch.measuring, .notch.measuring * { transition: none !important; }
-	@media (hover: hover) {
-		.nb:hover .nl {
-			max-width: var(--nl, 8em);
-			opacity: 1;
-			padding-left: 0.5em;
-		}
-	}
-
-	/* An update is ready: a green dot over the glass (if About is the picked
-	   tab), with two rings spreading out from it and fading, one after the
-	   other, like a blip on a radar */
-	.nb-dot {
-		--dot: #2fd47a;
-		position: absolute;
-		z-index: 3;
-		top: 0.45em;
-		left: 1.6em;
-		width: 0.62em;
-		height: 0.62em;
-		box-sizing: content-box;
-		border-radius: 50%;
-		background: var(--dot);
-		border: 2px solid var(--dot-edge, #000);
-	}
-	.nb-dot::before,
-	.nb-dot::after {
-		content: "";
-		position: absolute;
-		inset: -2px;
-		box-sizing: border-box;
-		border-radius: 50%;
-		border: 2px solid var(--dot);
-		opacity: 0;
-		pointer-events: none;
-		animation: nb-radar 2.4s cubic-bezier(0.1, 0.6, 0.3, 1) infinite;
-	}
-	.nb-dot::after { animation-delay: 1.2s; }
-	@keyframes nb-radar {
-		0% { transform: scale(1); opacity: 0.7; }
-		70%, 100% { transform: scale(3); opacity: 0; }
-	}
+	@keyframes notch-drop { from { transform: translateY(-125%); } to { transform: translateY(0); } }
 
 	/* ---------------------------------------------------------------
-	   The capsule: the notch on a phone held upright
+	   The island: the health circle, the wheel and the Wi-Fi circle
 	   ---------------------------------------------------------------
-	   A narrow pill of frosted glass floating above the bottom edge and the
-	   home bar. Its colours come from the page's own (--bg, --fg and the
-	   glass border), so it follows the font colour and any background.
-	   A tab's name opens beside its icon and the capsule widens to make
-	   room (settings-home.js measures the end first, so the name, the
-	   capsule and the glass all arrive together). */
+	   Three black pieces near the top right, each with the same thin
+	   light edge as the notch, so they show on a black page. The second
+	   line of the three (two thirds across) is where the wheel's left end
+	   stops curving and starts being straight: the wheel starts half its
+	   height before it, the health circle before that. On a screen too
+	   narrow for that, the island keeps clear of the right edge instead. */
+	.island {
+		--island: 3.5em;
+		--island-gap: 0.6em;
+		--wheel-w: clamp(13em, 22vw, 24em);
+		position: fixed;
+		z-index: 60;
+		top: 0.85em;
+		left: min(
+			calc(100vw * 2 / 3 - var(--island) * 1.5 - var(--island-gap)),
+			calc(100vw - var(--island) * 2 - var(--wheel-w) - var(--island-gap) * 2 - 1.25em)
+		);
+		display: flex;
+		align-items: center;
+		gap: var(--island-gap);
+		transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.05);
+	}
+
+	.island > * {
+		flex: none;
+		height: var(--island);
+		box-sizing: border-box;
+		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 8px 20px rgba(0, 0, 0, 0.3);
+	}
+
+	/* The two circles */
+	.island-health,
+	.island-wifi {
+		width: var(--island);
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		background: #000;
+		color: #fff;
+		text-decoration: none;
+		transition: filter 0.2s, background 0.25s;
+	}
+	.island-health svg { stroke-width: 3px; }
+	a.island-health:hover, a.island-wifi:hover { filter: brightness(1.15); }
+	.island-health:focus-visible,
+	.island-wifi:focus-visible,
+	.island-wheel:has(.wheel-drum:focus-visible) { outline: 2px solid #fff; outline-offset: 3px; }
+
+	/* The health circle: up to date, an update ready, the last check
+	   failed, a development build */
+	.island-health.health-ok { background: #34b84a; }
+	.island-health.health-update { background: #f2c230; color: #000; }
+	.island-health.health-failed { background: #e0352b; }
+	.island-health.health-dev { background: #1f6fe5; }
+	.island-dev { color: #fff; font-weight: 800; font-size: 1.05em; letter-spacing: 0.04em; }
+
+	/* The wheel: a slot in a black pill, the drum drawn inside it */
+	.island-wheel {
+		position: relative;
+		width: var(--wheel-w);
+		border-radius: 999em;
+		background: #000;
+		overflow: hidden;
+	}
+	.wheel-drum {
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		touch-action: none;
+		cursor: grab;
+		outline: none;
+	}
+	.wheel-drum:active { cursor: grabbing; }
+	.wheel-drum canvas { display: block; width: 100%; height: 100%; }
+
+	/* Without the script: the four tabs as plain links in the pill,
+	   which is as wide as they need. With it, the drum instead. */
+	.wheel-links {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.9em;
+		height: 100%;
+		padding: 0 1.25em;
+		font-size: 0.85em;
+		white-space: nowrap;
+	}
+	.wheel-links a { color: #fff; text-decoration: none; }
+	.wheel-links a:hover { text-decoration: underline; }
+	html.home-tabs .wheel-links { display: none; }
+	html:not(.home-tabs) .wheel-drum { display: none; }
+	html:not(.home-tabs) .island-wheel { width: auto; }
+
+	/* Up and out of sight as the page fades out; when the page fades in,
+	   the wheel arrives first and the circles after it */
+	.island.island-up { transform: translateY(-160%); transition-duration: 0.18s; }
+	html.omni-arriving .island > * { animation: island-pop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.25) both; }
+	html.omni-arriving .island > .island-wheel { animation-delay: 0.3s; }
+	html.omni-arriving .island > .island-health { animation-delay: 0.4s; }
+	html.omni-arriving .island > .island-wifi { animation-delay: 0.5s; }
+	@keyframes island-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+
+	/* ---------------------------------------------------------------
+	   A phone held upright: the notch in the middle of the top edge, the
+	   island at the bottom, above the home bar, where a thumb reaches it
+	   --------------------------------------------------------------- */
 	@media (max-width: 42em) {
-		.notch {
-			--ease: cubic-bezier(0.32, 0.72, 0, 1);
-			--dot-edge: var(--bg);
+		.notch { right: auto; left: 50%; transform: translateX(-50%); }
+		.notch.notch-up { transform: translate(-50%, -125%); }
+		html.omni-arriving .notch { animation-name: notch-drop-middle; }
+		@keyframes notch-drop-middle { from { transform: translate(-50%, -125%); } to { transform: translate(-50%, 0); } }
+
+		.island {
+			--island: 3.25em;
+			--wheel-w: min(24em, calc(100vw - var(--island) * 2 - var(--island-gap) * 2 - 2em));
 			top: auto;
 			bottom: calc(0.9em + env(safe-area-inset-bottom, 0px));
-			padding: 0.3125em;
-			gap: 2px;
-			border-radius: 999em;
-			border: 1px solid var(--glass-border);
-			background: color-mix(in srgb, var(--bg) 58%, transparent);
-			-webkit-backdrop-filter: blur(26px) saturate(1.6);
-			backdrop-filter: blur(26px) saturate(1.6);
-			filter: none;
-			box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 var(--glass-sheen);
-			color: var(--fg);
+			left: 50%;
+			transform: translateX(-50%);
 		}
-		.notch::before, .notch::after { display: none; }
-
-		/* Down and out of sight as the page fades out, and rising before
-		   it fades in */
-		.notch.notch-up { transform: translate(-50%, 200%); }
-		html.omni-arriving .notch { animation: capsule-rise 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.05) 0.3s both; }
-		@keyframes capsule-rise { from { transform: translate(-50%, 200%); } to { transform: translate(-50%, 0); } }
-
-		.nb { color: var(--fg); }
-		.nb:focus-visible { box-shadow: 0 0 0 2px var(--fg); }
-		.nb:focus-visible:not([aria-current]),
-		.nb:hover:not([aria-current]) {
-			background: color-mix(in srgb, var(--fg) 8%, transparent);
-			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent);
-		}
-		.nl {
-			font-weight: 500;
-			transition: max-width 0.5s var(--ease), opacity 0.3s, padding 0.5s var(--ease);
-		}
-
-		/* The glass is as wide as its tab, so it holds the name too */
-		.nb-pill {
-			top: 0.3125em;
-			border-radius: 999em;
-			background:
-				radial-gradient(120% 90% at 30% 8%, color-mix(in srgb, var(--fg) 20%, transparent), transparent 58%),
-				linear-gradient(180deg, color-mix(in srgb, var(--fg) 12%, transparent), color-mix(in srgb, var(--fg) 5%, transparent));
-			border: 1px solid color-mix(in srgb, var(--fg) 26%, transparent);
-			box-shadow: inset 0 1px 0 var(--glass-sheen), 0 2px 8px rgba(0, 0, 0, 0.25);
-			-webkit-backdrop-filter: none;
-			backdrop-filter: none;
-		}
-		.nb-pill.ready {
-			transition: transform 0.5s var(--ease), width 0.5s var(--ease), opacity 0.25s;
-		}
-		.nb-pill.ready.keeping-up { transition: opacity 0.25s; }
+		.island.island-up { transform: translate(-50%, 200%); }
 	}
 
 	/* The page: the heading at the top, the tabs filling the rest, edge
@@ -2762,9 +2707,8 @@ const SETTINGS_HOME_CSS = `
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.notch, .nl, .nb-pill.ready { transition: none; }
-		.nb-dot::before, .nb-dot::after { animation: none; }
-		html.omni-arriving .notch { animation: none; }
+		.notch, .island { transition: none; }
+		html.omni-arriving .notch, html.omni-arriving .island > * { animation: none; }
 	}
 
 	/* The boxes: six columns, of different widths and heights, so a tab
@@ -2837,6 +2781,23 @@ const SETTINGS_HOME_CSS = `
 			grid-auto-columns: calc((var(--home-width) - 5em) / 6);
 		}
 
+		/* General and Appearance (.pane-centred): each box as tall as
+		   what's in it, the boxes of a row ending level with each other
+		   (the tallest decides), and the tab only as tall as its boxes, in
+		   the middle of the screen, so tabs needn't be the same height.
+		   Only when that's taller than the screen does the grid fill the
+		   height (.home-fill, set by the script) and share it out as on
+		   the other tabs. --lift is the script's too. */
+		html.home-tabs .home-pane.pane-centred { display: flex; flex-direction: column; justify-content: center; }
+		html.home-tabs .home-pane.pane-centred > .home-bento { flex: none; }
+		html.home-tabs .home-pane.pane-centred > .home-bento:not(.home-fill) {
+			height: auto;
+			grid-template-rows: auto auto;
+			/* In the middle of the screen itself (the script works out how
+			   far: more is kept free above than below) */
+			transform: translateY(calc(-1 * var(--lift, 0px)));
+		}
+
 		html.home-tabs .home-bento .c6 { grid-column: span 6; }
 
 		/* Which row a box is on, so it stays there however the grid fills
@@ -2846,7 +2807,7 @@ const SETTINGS_HOME_CSS = `
 		html.home-tabs .home-bento .row2 { grid-row: 2; align-self: stretch; }
 		html.home-tabs .home-bento .r2 { grid-row: 1 / span 2; }
 
-		/* A tab with a third row (General): the first two as tall as their
+		/* A tab with a third row (System's release notes): the first two as tall as their
 		   boxes need, the third the rest, so every tab ends level (the
 		   script works it out, through --rows; this is how it starts). A
 		   box three rows tall (r3) fills all three. */
@@ -2951,18 +2912,21 @@ const SETTINGS_HOME_CSS = `
 	   picture */
 	.home-bento .backdrop-preview { aspect-ratio: auto; height: 10em; }
 
-	/* A phone held upright: one column, and the heading at the top (the
-	   capsule is at the bottom). Each tab a screen wide, scrolling up and down by itself; a sideways
+	/* A phone held upright: one column, and the notch at the top (the
+	   island is at the bottom). Each tab a screen wide, scrolling up and down by itself; a sideways
 	   swipe moves a whole tab at a time. */
 	@media (max-width: 42em) {
-		.home-head { padding: 1.25em 1em 0.5em; min-height: 0; }
-		/* Here the tabs start right under the heading, not 3em above it:
+		.home-head { padding: 1.25em 1em 0.5em; min-height: 3.75em; }
+		/* Here the tabs start right under the notch, not 3em above it:
 		   each tab scrolls up and down, and its boxes go out of sight at
 		   the heading's lower edge instead of sliding over the heading
 		   and the Back button. (A fade there would also stop the boxes'
 		   frosted glass from blurring the picture, so it's a clean
 		   edge.) */
 		html.home-tabs .home-panes { scroll-snap-type: x mandatory; margin-top: 0; }
+		/* While the wheel is held, the strip follows it freely; it snaps
+		   to a tab again once the wheel lets go */
+		html.wheel-turning .home-panes { scroll-snap-type: none; }
 		html.home-tabs .home-pane {
 			flex: none;
 			width: 100vw;
@@ -2991,8 +2955,8 @@ const SETTINGS_HOME_CSS = `
 	body.settings-home > .floating.top-left { top: 1.25em; }
 	@media (max-width: 42em) {
 		body.settings-home > .floating.top-left { top: 1.25em; }
-		/* The capsule has the bottom: the sign-out button goes to the top
-		   right, where it can't be in the way of a name opening */
+		/* The island has the bottom: the sign-out button goes to the top
+		   right */
 		body.settings-home > .floating.bottom-right { bottom: auto; top: 1.25em; right: 1em; }
 		body.settings-home:has(> .floating.bottom-right) .home-head { padding-right: 5.5em; }
 		body.settings-home:has(> .floating.top-left) .home-head { padding-left: 5.5em; padding-top: 1.25em; min-height: 4.9em; }
@@ -3026,6 +2990,401 @@ const SETTINGS_HOME_CSS = `
 	.fact-label { font-size: 0.9em; }
 	.fact-value { font-weight: 600; font-variant-numeric: tabular-nums; }
 	.fact .hint { grid-column: 1 / -1; margin: 2px 0 0 0; }
+`;
+
+// The island's wheel on the Settings home (settings-home.js): a ribbed
+// drum turning inside a slot, like an old radio's tuning wheel, with the
+// four tab names printed round it. The one in the middle, under the two
+// amber pointers, is the tab you're on.
+//
+// Like the PIN dial, it has its own look whatever the page's colours:
+// gunmetal rims with ribs, a satin black band with a radio dial's scale
+// and the names in off-white paint, lit from a little left of straight
+// on. The light stays still while the drum turns under it, so the shine
+// doesn't move. The names are in the page's own font.
+//
+//   OmniWheel.mount(host, names, hooks) → { set(at, quiet) }
+//
+//   host     the .wheel-drum element, with a <canvas> in it
+//   names    the tabs, in order
+//   at       where the drum is, in tabs: 0 on the first, 1.5 halfway
+//            between the second and the third
+//   hooks    what the page does when it's turned:
+//              turn(at)            dragged or scrolled to `at`
+//              release(at, flick)  let go at `at`; `flick` is how many
+//                                  tabs on it would coast (0 for a
+//                                  scroll, more for a fast flick)
+//              step(by)            Left (-1), Right (1), "home", "end"
+//
+// set() moves the drum to where the page is (its strip of tabs). While
+// it's held, the drum goes where the finger does instead, and a little
+// past either end, stiffly, as if against a stop; let go and it eases back.
+// It clicks softly each time a name reaches the middle (`quiet` sets it
+// without a click, as the page opens).
+const WHEEL_SCRIPT = `
+(function () {
+	var LIGHT = -0.4;                 // where the light comes from, in radians
+	var RIB = 3.6 * Math.PI / 180;    // one rib every 3.6 degrees of the drum
+	var MARKS = 8;                    // scale marks from one name to the next
+
+	function mount(host, names, hooks) {
+		var canvas = host.querySelector("canvas");
+		var ctx = canvas.getContext("2d");
+		var shade = document.createElement("canvas");
+		var last = names.length - 1;
+		var step = 40 * Math.PI / 180;    // how far apart the names are; worked out for each size
+		var geo = null;
+
+		var target = 0;      // where the page says the drum is
+		var shown = 0;       // where it's drawn, easing towards target
+		var drawnAt = null;
+		var held = false;    // a finger or the mouse on it
+		var own = 0;         // where it is while held
+		var lastX = 0, lastT = 0, speed = 0;
+		var scrolling = null;
+		var detent = null;
+		var frame = null;
+
+		// --- Sizes, and the drum's light, drawn once per size ---
+		function resize() {
+			var w = host.clientWidth, h = host.clientHeight;
+			if (!w || !h) return false;
+			var dpr = window.devicePixelRatio || 1;
+			canvas.width = shade.width = Math.round(w * dpr);
+			canvas.height = shade.height = Math.round(h * dpr);
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+			geo = {
+				w: w, h: h, dpr: dpr, cx: w / 2,
+				R: w / 2 - h * 0.12,           // the drum's radius, seen edge on
+				knurl: Math.round(h * 0.2),    // the ribbed rims, top and bottom
+				lip: 2                         // the bright edge between rim and band
+			};
+			geo.bandTop = geo.knurl + geo.lip;
+			geo.bandBottom = h - geo.knurl - geo.lip;
+
+			// The names' size, and how far apart they sit on the drum: far
+			// enough that the name in the middle and its squashed neighbour
+			// never touch
+			var family = getComputedStyle(host).fontFamily || "sans-serif";
+			geo.font = "700 " + Math.round(Math.max(11, Math.min(15, h * 0.21))) + "px " + family;
+			ctx.font = geo.font;
+			var widest = 0;
+			names.forEach(function (name) { widest = Math.max(widest, ctx.measureText(name.toUpperCase()).width); });
+			var degrees = 30;
+			while (degrees < 75) {
+				var a = degrees * Math.PI / 180;
+				if (geo.R * Math.sin(a) >= (widest / 2) * (1 + Math.cos(a)) + 14) break;
+				degrees++;
+			}
+			step = degrees * Math.PI / 180;
+
+			// The light never moves, so it's painted once, a column at a time
+			var s = shade.getContext("2d");
+			s.setTransform(dpr, 0, 0, dpr, 0, 0);
+			s.fillStyle = "#000";
+			s.fillRect(0, 0, w, h);
+			for (var x = 0; x < w; x += 0.5) {
+				var u = (x - geo.cx) / geo.R;
+				if (Math.abs(u) >= 1) continue;
+				var phi = Math.asin(u);
+				var diff = Math.max(0, Math.cos(phi - LIGHT));
+				var spec = Math.pow(Math.max(0, Math.cos(phi - LIGHT / 2)), 70);
+				var fall = Math.pow(Math.cos(phi), 0.6);
+
+				// The rims: brushed gunmetal
+				var m = (34 + 96 * diff + 150 * spec) * fall;
+				s.fillStyle = "rgb(" + (m * 0.94 | 0) + "," + (m * 0.97 | 0) + "," + (m | 0) + ")";
+				s.fillRect(x, 0, 0.5, geo.knurl);
+				s.fillRect(x, h - geo.knurl, 0.5, geo.knurl);
+
+				// The edges between rim and band catch the most light
+				var c = (60 + 150 * diff + 200 * spec) * fall;
+				s.fillStyle = "rgb(" + (c | 0) + "," + (c | 0) + "," + (c | 0) + ")";
+				s.fillRect(x, geo.knurl, 0.5, geo.lip);
+				s.fillStyle = "rgb(" + (c * 0.55 | 0) + "," + (c * 0.55 | 0) + "," + (c * 0.55 | 0) + ")";
+				s.fillRect(x, h - geo.knurl - geo.lip, 0.5, geo.lip);
+
+				// The band the names are printed on: satin black
+				var b = (10 + 30 * diff + 46 * spec) * fall;
+				s.fillStyle = "rgb(" + (b | 0) + "," + (b | 0) + "," + ((b + 2) | 0) + ")";
+				s.fillRect(x, geo.bandTop, 0.5, geo.bandBottom - geo.bandTop);
+			}
+			// The band is curved top to bottom too: darker at its edges
+			var v = s.createLinearGradient(0, geo.bandTop, 0, geo.bandBottom);
+			v.addColorStop(0, "rgba(0,0,0,0.45)");
+			v.addColorStop(0.25, "rgba(0,0,0,0)");
+			v.addColorStop(0.75, "rgba(0,0,0,0)");
+			v.addColorStop(1, "rgba(0,0,0,0.55)");
+			s.fillStyle = v;
+			s.fillRect(0, geo.bandTop, w, geo.bandBottom - geo.bandTop);
+			drawnAt = null;
+			return true;
+		}
+
+		// --- A soft mechanical click: a short burst of filtered noise ---
+		var audio = null;
+		function click() {
+			try {
+				if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+				if (audio.state === "suspended") audio.resume();
+				var noise = audio.createBuffer(1, Math.round(audio.sampleRate * 0.02), audio.sampleRate);
+				var data = noise.getChannelData(0);
+				for (var i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 6);
+				var source = audio.createBufferSource();
+				source.buffer = noise;
+				var band = audio.createBiquadFilter();
+				band.type = "bandpass";
+				band.frequency.value = 3200;
+				band.Q.value = 1.2;
+				var gain = audio.createGain();
+				gain.gain.value = 0.35;
+				source.connect(band).connect(gain).connect(audio.destination);
+				source.start();
+			} catch (error) {}
+			if (navigator.vibrate) {
+				try { navigator.vibrate(4); } catch (error) {}
+			}
+		}
+
+		function roundRect(x, y, w, h, r) {
+			ctx.beginPath();
+			ctx.moveTo(x + r, y);
+			ctx.arcTo(x + w, y, x + w, y + h, r);
+			ctx.arcTo(x + w, y + h, x, y + h, r);
+			ctx.arcTo(x, y + h, x, y, r);
+			ctx.arcTo(x, y, x + w, y, r);
+			ctx.closePath();
+		}
+
+		// --- Drawing the drum at the place given (in tabs) ---
+		function draw(at, smear) {
+			var g = geo, w = g.w, h = g.h, cx = g.cx, R = g.R;
+			var angle = at * step;
+			ctx.clearRect(0, 0, w, h);
+			ctx.drawImage(shade, 0, 0, w, h);
+
+			// The ribs: each a ridge with a lit flank and a groove. Spinning
+			// fast smears them, the way a real wheel does.
+			var fade = 1 - 0.65 * smear;
+			var first = Math.ceil((angle - Math.PI / 2) / RIB);
+			var end = Math.floor((angle + Math.PI / 2) / RIB);
+			for (var k = first; k <= end; k++) {
+				var phi = k * RIB - angle;
+				var c = Math.cos(phi);
+				if (c <= 0.06) continue;
+				var x = cx + R * Math.sin(phi);
+				var pw = R * RIB * c;
+				var lit = Math.max(0, Math.cos(phi - LIGHT - 0.5));
+				ctx.fillStyle = "rgba(0,0,0," + ((0.5 + 0.35 * (1 - c)) * fade) + ")";
+				ctx.fillRect(x + pw * 0.05, 0, pw * 0.42, g.knurl);
+				ctx.fillRect(x + pw * 0.05, h - g.knurl, pw * 0.42, g.knurl);
+				ctx.fillStyle = "rgba(255,255,255," + ((0.06 + 0.4 * lit * c) * fade) + ")";
+				ctx.fillRect(x - pw * 0.3, 0, Math.max(0.5, pw * 0.2), g.knurl);
+				ctx.fillRect(x - pw * 0.3, h - g.knurl, Math.max(0.5, pw * 0.2), g.knurl);
+			}
+
+			// The scale along the band, like a radio's dial: a long mark at
+			// each name, a middle one halfway, short ones between
+			var bandH = g.bandBottom - g.bandTop;
+			var mStep = step / MARKS;
+			var mFirst = Math.max(-MARKS, Math.ceil((angle - Math.PI / 2) / mStep));
+			var mLast = Math.min(last * MARKS + MARKS, Math.floor((angle + Math.PI / 2) / mStep));
+			for (var j = mFirst; j <= mLast; j++) {
+				var p = j * mStep - angle;
+				var cc = Math.cos(p);
+				if (cc <= 0.08) continue;
+				var mx = cx + R * Math.sin(p);
+				var major = j % MARKS === 0;
+				var half = j % (MARKS / 2) === 0;
+				var len = bandH * (major ? 0.2 : half ? 0.14 : 0.08);
+				var light = 0.5 + 0.5 * Math.max(0, Math.cos(p - LIGHT));
+				ctx.fillStyle = "rgba(235,232,220," + ((major ? 0.85 : 0.45) * cc * light) + ")";
+				var mw = Math.max(0.5, (major ? 1.6 : 1) * cc);
+				ctx.fillRect(mx - mw / 2, g.bandBottom - 3 - len, mw, len);
+				ctx.fillRect(mx - mw / 2, g.bandTop + 3, mw, len * 0.6);
+			}
+
+			// The names, in off-white paint in a shallow engraving (a dark
+			// edge above), squashed as they turn away
+			ctx.textAlign = "center";
+			ctx.textBaseline = "middle";
+			ctx.font = g.font;
+			var ty = g.bandTop + bandH * 0.5;
+			for (var i = 0; i <= last; i++) {
+				var theta = i * step - angle;
+				var cos = Math.cos(theta);
+				if (cos <= 0.1) continue;
+				var tx = cx + R * Math.sin(theta);
+				ctx.save();
+				ctx.setTransform(g.dpr * cos, 0, 0, g.dpr, tx * g.dpr, ty * g.dpr);
+				ctx.globalAlpha = Math.pow(cos, 2.2) * (0.55 + 0.45 * Math.max(0, Math.cos(theta - LIGHT)));
+				ctx.fillStyle = "rgba(0,0,0,0.9)";
+				ctx.fillText(names[i].toUpperCase(), 0, -0.8);
+				ctx.fillStyle = "#efece2";
+				ctx.fillText(names[i].toUpperCase(), 0, 0);
+				ctx.restore();
+			}
+
+			// The slot: shadow under its top lip, a sliver of light on its
+			// bottom lip, and the drum's ends falling into the dark
+			var lip = ctx.createLinearGradient(0, 0, 0, h);
+			lip.addColorStop(0, "rgba(0,0,0,0.9)");
+			lip.addColorStop(0.16, "rgba(0,0,0,0.15)");
+			lip.addColorStop(0.3, "rgba(0,0,0,0)");
+			lip.addColorStop(0.82, "rgba(0,0,0,0)");
+			lip.addColorStop(1, "rgba(0,0,0,0.6)");
+			ctx.fillStyle = lip;
+			ctx.fillRect(0, 0, w, h);
+
+			var ends = ctx.createLinearGradient(0, 0, w, 0);
+			ends.addColorStop(0, "rgba(0,0,0,1)");
+			ends.addColorStop(0.1, "rgba(0,0,0,0.35)");
+			ends.addColorStop(0.22, "rgba(0,0,0,0)");
+			ends.addColorStop(0.78, "rgba(0,0,0,0)");
+			ends.addColorStop(0.9, "rgba(0,0,0,0.35)");
+			ends.addColorStop(1, "rgba(0,0,0,1)");
+			ctx.fillStyle = ends;
+			ctx.fillRect(0, 0, w, h);
+
+			var bezel = ctx.createLinearGradient(0, 0, 0, h);
+			bezel.addColorStop(0, "rgba(0,0,0,0.95)");
+			bezel.addColorStop(0.5, "rgba(80,80,80,0.25)");
+			bezel.addColorStop(1, "rgba(255,255,255,0.28)");
+			ctx.strokeStyle = bezel;
+			ctx.lineWidth = 2;
+			roundRect(1, 1, w - 2, h - 2, (h - 2) / 2);
+			ctx.stroke();
+
+			// The pointers: small amber ones in the top and bottom lip
+			ctx.fillStyle = "#ffb02e";
+			ctx.shadowColor = "rgba(255,160,40,0.8)";
+			ctx.shadowBlur = 6;
+			ctx.beginPath();
+			ctx.moveTo(cx - 4.5, 0); ctx.lineTo(cx + 4.5, 0); ctx.lineTo(cx, 7); ctx.fill();
+			ctx.beginPath();
+			ctx.moveTo(cx - 4.5, h); ctx.lineTo(cx + 4.5, h); ctx.lineTo(cx, h - 7); ctx.fill();
+			ctx.shadowBlur = 0;
+
+			// A faint glare across the top, as if under a window
+			var glare = ctx.createLinearGradient(0, 0, 0, h * 0.5);
+			glare.addColorStop(0, "rgba(255,255,255,0.07)");
+			glare.addColorStop(1, "rgba(255,255,255,0)");
+			ctx.fillStyle = glare;
+			ctx.fillRect(0, 0, w, h * 0.5);
+		}
+
+		// --- Each frame while something's moving ---
+		function tick() {
+			frame = null;
+			if (!geo && !resize()) return;
+			var goal = held ? own : target;
+			var before = shown;
+			// Held, the drum is where the finger is; otherwise it eases to
+			// where the page is (quickly: the strip is already moving)
+			shown = held ? goal : shown + (goal - shown) * 0.35;
+			if (Math.abs(goal - shown) < 0.0005) shown = goal;
+
+			var now = Math.max(0, Math.min(last, Math.round(shown)));
+			if (detent !== null && now !== detent) click();
+			detent = now;
+
+			if (drawnAt === null || shown !== drawnAt) {
+				draw(shown, Math.min(1, Math.abs(shown - before) * step * 14));
+				drawnAt = shown;
+			}
+			if (shown !== goal) frame = requestAnimationFrame(tick);
+		}
+
+		function soon() {
+			if (frame === null) frame = requestAnimationFrame(tick);
+		}
+
+		// Past either end it stiffens, as if against a stop
+		function turnBy(by) {
+			if ((own < 0 && by < 0) || (own > last && by > 0)) by *= 0.3;
+			own += by;
+			hooks.turn(Math.max(0, Math.min(last, own)));
+			soon();
+		}
+
+		// --- Dragging ---
+		host.addEventListener("pointerdown", function (event) {
+			if (event.button !== undefined && event.button !== 0) return;
+			held = true;
+			own = shown;
+			speed = 0;
+			lastX = event.clientX;
+			lastT = performance.now();
+			try { host.setPointerCapture(event.pointerId); } catch (error) {}
+		});
+		host.addEventListener("pointermove", function (event) {
+			if (!held || !geo) return;
+			// Dragging right pulls the drum's face right, bringing the
+			// earlier tabs into the middle
+			var by = -(event.clientX - lastX) / (geo.R * step);
+			var time = performance.now();
+			speed = by / Math.max(1, time - lastT);    // tabs a millisecond
+			lastX = event.clientX;
+			lastT = time;
+			if (by) turnBy(by);
+		});
+		function letGo() {
+			if (!held) return;
+			held = false;
+			// A flick coasts on: about a fifth of a second's worth
+			var flick = performance.now() - lastT > 80 ? 0 : speed * 200;
+			hooks.release(Math.max(0, Math.min(last, own)), flick);
+			soon();
+		}
+		host.addEventListener("pointerup", letGo);
+		host.addEventListener("pointercancel", letGo);
+
+		// --- Scrolling on it, up and down or sideways ---
+		host.addEventListener("wheel", function (event) {
+			event.preventDefault();
+			if (!scrolling) own = shown;
+			var by = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+			if (event.deltaMode === 1) by *= 16;
+			held = true;
+			turnBy(by * 0.0055);
+			clearTimeout(scrolling);
+			scrolling = setTimeout(function () {
+				scrolling = null;
+				held = false;
+				hooks.release(Math.max(0, Math.min(last, own)), 0);
+				soon();
+			}, 140);
+		}, { passive: false });
+
+		// --- The keys, with the wheel picked ---
+		host.addEventListener("keydown", function (event) {
+			var by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: "home", End: "end" }[event.key];
+			if (by === undefined) return;
+			event.preventDefault();
+			hooks.step(by);
+		});
+
+		// A new size (the window, the text size): drawn again
+		if (window.ResizeObserver) {
+			new ResizeObserver(function () { geo = null; soon(); }).observe(host);
+		}
+
+		return {
+			set: function (at, quiet) {
+				target = Math.max(0, Math.min(last, at));
+				if (quiet) {
+					shown = target;
+					detent = Math.round(target);
+					drawnAt = null;
+				}
+				soon();
+			}
+		};
+	}
+
+	window.OmniWheel = { mount: mount };
+})();
 `;
 
 // The round floating button (Back, and the corner buttons) and the room
@@ -6521,6 +6880,7 @@ module.exports = {
 	FLOATING_CSS,
 	backButtonStyles,
 	SETTINGS_HOME_CSS,
+	WHEEL_SCRIPT,
 	PRIORITY_CSS,
 	PLACE_SEARCH_CSS,
 	styleTag,

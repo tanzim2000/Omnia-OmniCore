@@ -1,15 +1,16 @@
 // test/settings-home.test.js
 // In short: Settings' home page, its tabs and the page fades
 //
-// The settings home with its notch and four tabs, and the page fades
-// (v2).
+// The settings home with its notch, its island and four tabs, and the
+// page fades (v2).
 //
 //   - Which clicks fade the page out, and which arrivals fade it in.
 //   - Every page OmniCore draws starts with the curtain; a face too, right
 //     after <body>, unless its theme says "coreFade": false, when only the
 //     signal is sent.
 //   - Page changes from a script go through omniGo, so they fade too.
-//   - The settings home: four tabs on one page, the notch, the address
+//   - The settings home: four tabs on one page, the notch, the island
+//     with its health circle, wheel and Wi-Fi circle, the address
 //     pointing at a tab's heading, the remembered tab, no version pill,
 //     every box on its tab, the location set right in its box.
 //
@@ -127,26 +128,62 @@ test("no page changes by setting location.href any more, only through omniGo", (
 
 // --- The settings home, without a server ----------------------------------------
 
-test("the notch: four tabs, each a link, with a name for screen readers", () => {
-	const notch = settingsHome.notchHtml(false);
+test("the notch: the page's heading, and nothing else", () => {
+	const notch = settingsHome.notchHtml();
 	assert.ok(notch.includes("data-omni-notch"), "page-motion slides it up when leaving");
-	for (const [id, label] of [["general", "General"], ["appearance", "Appearance"], ["resources", "Resources"], ["system", "System"]]) {
-		assert.ok(notch.includes(`<a class="nb" href="#${id}" data-tab="${id}" aria-label="${label}">`), id);
-	}
-	assert.equal((notch.match(/<svg /g) || []).length, 4, "four icons, drawn here");
-	assert.ok(!notch.includes("http"), "nothing from the internet");
-	assert.ok(!notch.includes("nb-dot"));
-	assert.ok(notch.includes('<span class="nb-pill" aria-hidden="true"></span>'), "the clear glass on the picked tab");
+	assert.ok(notch.includes('<h1 class="notch-title">Settings</h1>'));
+	assert.ok(!notch.includes("<a "), "no tabs in it any more: they're on the wheel");
+	assert.ok(!notch.includes("<svg"));
+});
 
-	const ready = settingsHome.notchHtml(true);
-	assert.ok(ready.includes('aria-label="System, an update is ready"'));
-	assert.ok(ready.includes('<span class="nb-dot" aria-hidden="true"></span>'));
+test("the island: the health circle, the wheel and the Wi-Fi circle", () => {
+	const island = settingsHome.islandHtml({ health: "ok", network: true });
+	assert.ok(island.indexOf("island-health") < island.indexOf("island-wheel") && island.indexOf("island-wheel") < island.indexOf("island-wifi"), "in that order");
+	assert.ok(island.includes('<a class="island-health health-ok" href="#system" aria-label="System: up to date">'), "it opens the System tab");
+	assert.ok(island.includes('<a class="island-wifi" href="/network" aria-label="Network">'), "it opens the Network page");
+	assert.match(island, /<div class="wheel-drum" role="slider" tabindex="0" aria-label="Settings tab"\s+aria-valuemin="0" aria-valuemax="3"/, "a slider for the keyboard and screen readers");
+	for (const [id, label] of [["general", "General"], ["appearance", "Appearance"], ["resources", "Resources"], ["system", "System"]]) {
+		assert.ok(island.includes(`<a href="#${id}" data-tab="${id}">${label}</a>`), `${id}, a plain link without the script`);
+	}
+	assert.ok(!island.includes("http"), "nothing from the internet");
+
+	// The four states of the health circle; anything else is up to date
+	assert.ok(settingsHome.islandHtml({ health: "update" }).includes('class="island-health health-update" href="#system" aria-label="System: an update is ready"'));
+	assert.ok(settingsHome.islandHtml({ health: "failed" }).includes('class="island-health health-failed" href="#system" aria-label="System: the last update check failed"'));
+	assert.ok(settingsHome.islandHtml({ health: "dev" }).includes('aria-label="System: a development build"><span class="island-dev">DEV</span></a>'));
+	assert.ok(settingsHome.islandHtml({ health: "nonsense" }).includes("health-ok"));
+	assert.ok(settingsHome.islandHtml().includes("health-ok"));
+
+	// No Network page to open: a plain circle
+	assert.ok(settingsHome.islandHtml({ network: false }).includes('<span class="island-wifi" role="img" aria-label="Network">'));
+});
+
+test("the wheel: drawn by the central theme, turning with the strip", () => {
+	const wheel = theme.WHEEL_SCRIPT;
+	assert.doesNotThrow(() => new vm.Script(wheel));
+	assert.ok(wheel.includes("window.OmniWheel = { mount: mount };"));
+	assert.ok(wheel.includes("if (detent !== null && now !== detent) click();"), "a click at each tab");
+	assert.ok(wheel.includes("if ((own < 0 && by < 0) || (own > last && by > 0)) by *= 0.3;"), "stiff past either end");
+	assert.ok(wheel.includes("getComputedStyle(host).fontFamily"), "the names in the page's font");
+	assert.ok(wheel.includes('{ passive: false }'), "scrolling on the wheel turns it, and not the page");
+
+	const script = settingsHome.HOME_SCRIPT;
+	assert.ok(script.includes("OmniWheel.mount(drum, labels, {"));
+	assert.ok(script.includes("if (wheel) wheel.set(position());"), "the strip turns the wheel");
+	assert.ok(script.includes('strip.scrollTo({ left: leftAt(at), behavior: "instant" });'), "the wheel moves the strip");
+	assert.ok(script.includes("show(ids[Math.max(0, Math.min(ids.length - 1, to))], true);"), "let go: on to a tab");
+	assert.ok(script.includes('root.classList.add("wheel-turning");'), "a phone's snapping waits while it's held");
+	assert.ok(theme.SETTINGS_HOME_CSS.includes("html.wheel-turning .home-panes { scroll-snap-type: none; }"));
+	assert.ok(script.includes('island.classList.add("island-up");'), "the island goes up with the notch");
+	assert.ok(script.includes('drum.setAttribute("aria-valuetext", labels[ids.indexOf(id)]);'), "a screen reader hears the tab");
 });
 
 test("the tabs: one page, the address points at each tab's heading, the scripts parse", () => {
-	const html = settingsHome.homeHtml({ general: "G", appearance: "A", resources: "R", system: "S" }, false);
+	const html = settingsHome.homeHtml({ general: "G", appearance: "A", resources: "R", system: "S" }, { health: "ok" });
+	assert.ok(html.indexOf("data-omni-notch") < html.indexOf("data-omni-island") && html.indexOf("data-omni-island") < html.indexOf("home-panes"), "the notch and the island at the top");
 	for (const id of ["general", "appearance", "resources", "system"]) {
-		assert.match(html, new RegExp(`<section class="home-pane" data-pane="${id}"[^>]*>\\s*<h2 class="pane-title" id="${id}">`));
+		const centred = id === "general" || id === "appearance" ? " pane-centred" : "";
+		assert.match(html, new RegExp(`<section class="home-pane${centred}" data-pane="${id}"[^>]*>\\s*<h2 class="pane-title" id="${id}">`));
 	}
 	assert.ok(!/<section[^>]* id="/.test(html), "not the tab itself: the browser would focus it and scroll the strip");
 	assert.ok(html.indexOf("home-still") < html.indexOf("home-track"), "the starting tab is picked before the tabs are drawn");
@@ -158,10 +195,10 @@ test("the tabs: one page, the address points at each tab's heading, the scripts 
 	assert.ok(!settingsHome.HOME_SCRIPT.includes("{ passive: false }"), "the up and down wheel is never taken over: it never changes tab");
 	assert.ok(!settingsHome.HOME_SCRIPT.includes("scrollsItself"), "not even once what's under it reaches its end");
 	assert.ok(settingsHome.HOME_SCRIPT.includes('if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;\n\t\tif (event.defaultPrevented || busy(event)) return;'), "Left and Right change tab");
-	assert.ok(settingsHome.HOME_SCRIPT.includes('target.closest("input, textarea, select, [contenteditable], [role=slider], [role=listbox], [role=tablist], .notch")'), "but not while typing, on a slider or a list, or in the notch");
+	assert.ok(settingsHome.HOME_SCRIPT.includes('target.closest("input, textarea, select, [contenteditable], [role=slider], [role=listbox], [role=tablist]")'), "but not while typing, on a slider (the wheel is one, with its own keys) or a list");
 	assert.ok(settingsHome.HOME_SCRIPT.includes('document.querySelector(".modal-backdrop:not([hidden])")'), "or with a pop-up open");
 	assert.ok(settingsHome.HOME_SCRIPT.includes("if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return true;"), "or with a modifier key");
-	assert.ok(settingsHome.HOME_SCRIPT.includes("mark(inView())"), "the notch follows the tab in view");
+	assert.ok(settingsHome.HOME_SCRIPT.includes("mark(inView())"), "the wheel follows the tab in view");
 	assert.ok(settingsHome.HOME_SCRIPT.includes("history.replaceState"), "the address follows the tab");
 });
 
@@ -191,6 +228,19 @@ test("the rows share the height fairly, and a box never cuts off its search list
 	assert.ok(script.includes('if (box.classList.contains("float-open")) return;'), "an open list doesn't make its box scroll");
 	assert.match(css, /\.home-bento > \.segment\.float-open \{ overflow: visible; \}/, "and the box never cuts it off");
 	assert.ok(script.includes("new ResizeObserver"), "measured again when something in a box changes size");
+});
+
+test("General and Appearance: as tall as their boxes, a row ending level, in the middle of the screen", () => {
+	const css = theme.SETTINGS_HOME_CSS;
+	const script = settingsHome.HOME_SCRIPT;
+	assert.deepEqual(settingsHome.TABS.filter((tab) => tab.centred).map((tab) => tab.id), ["general", "appearance"], "Resources and System fill the screen, as before");
+	assert.ok(css.includes("html.home-tabs .home-pane.pane-centred { display: flex; flex-direction: column; justify-content: center; }"), "in the middle");
+	assert.match(css, /\.home-pane\.pane-centred > \.home-bento:not\(\.home-fill\) \{[^}]*height: auto;[^}]*grid-template-rows: auto auto;/, "rows as tall as their tallest box, not stretched to the bottom");
+	assert.match(css, /html\.home-tabs \.home-bento \.row2 \{ grid-row: 2; align-self: stretch; \}/, "a row's boxes end level with each other");
+	assert.ok(script.includes("if (whole <= space) {"), "only when it fits");
+	assert.ok(script.includes('bento.classList.add("home-fill");'), "taller than the screen: it fills it and the rows share it, as before");
+	assert.ok(script.includes("(above - below) / 2"), "in the middle of the screen itself, not just of the room under the island");
+	assert.match(css, /transform: translateY\(calc\(-1 \* var\(--lift, 0px\)\)\);/);
 });
 
 test("snapping: let go between two tabs and it goes on to the next, or back after a nudge", () => {
@@ -279,6 +329,9 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 	assert.equal(status, 200);
 	assert.ok(text.includes('<body class="settings-page settings-home">'));
 	assert.ok(text.includes("data-omni-notch"));
+	assert.ok(text.includes("data-omni-island"));
+	assert.ok(text.includes("window.OmniWheel"), "the wheel's script is on the page");
+	assert.ok(text.includes('class="island-health health-dev"'), "a development build says DEV");
 	assert.ok(!text.includes("version-pill"), "the System tab has the version");
 
 	// Each box on its own tab
@@ -288,7 +341,7 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 		return text.slice(start, next === -1 ? text.indexOf('id="font-modal"') : next);
 	};
 	for (const [id, boxes] of [
-		["general", ["Location Service", "Place search", "Saved keys", "Try a city search", 'id="general-more"']],
+		["general", ["Location Service", "Place search", "Saved keys", "Try a city search"]],
 		["appearance", ["Frosted glass", "Background", 'id="appearance-actions"', "<h2>Typography</h2>"]],
 		["resources", ["Manage Faces", "Marketplace", "Installed Resources"]],
 		["system", ["OmniCore 2.0.", "Address", "Updates", "Network", "Security", "Factory reset", "Release notes"]]
@@ -327,11 +380,14 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 	}
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento > \.lends-room \{ width: calc\(100% - min\(15%, 5em\)\); \}/);
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento > \.borrows-room \{ margin-left: calc\(-1 \* min\(15%, 5em\)\); \}/);
-	// General: Place search three rows tall, and an empty box kept for
-	// what's coming under Saved keys and the search box, so the tab ends
-	// level like the others (Security moved to System)
-	assert.match(pane("general"), /class="segment c2 r3" id="place-search"/);
-	assert.match(pane("general"), /<div class="segment c4 row3" id="general-more" aria-hidden="true"><\/div>/);
+	// General: Location Service wide on top, Saved keys and the search box
+	// side by side under it, Place search two rows tall beside them. No
+	// empty box kept for later (since 2.0.0's test run), so Place search
+	// is never taller than the other two rows (Security moved to System)
+	assert.match(pane("general"), /class="segment c4 row1">\s*<h2>Location Service<\/h2>/);
+	assert.match(pane("general"), /class="segment c2 r2" id="place-search"/);
+	assert.ok(!pane("general").includes("general-more"));
+	assert.ok(!pane("general").includes("row3"));
 	assert.ok(!pane("general").includes("Security"));
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento:has\(> \.row3\) \{ grid-template-rows: var\(--rows, minmax\(0, auto\) minmax\(0, auto\) minmax\(0, 1fr\)\); \}/);
 	// Every tab ends level: the second row's boxes reach the bottom
@@ -390,59 +446,27 @@ test("pages: a development build's Updates box says it doesn't check", async () 
 	assert.ok(text.includes('<div class="segment c6 row3 release-notes" id="release-notes">'), "its notes instead");
 });
 
-test("the notch: a dewdrop with clear glass, and a name only on hover, focus or a long press", () => {
+test("the notch: a dewdrop at the first third, its heading white over anything", () => {
 	const css = theme.SETTINGS_HOME_CSS;
 	assert.ok(css.includes(".notch::before") && css.includes(".notch::after"), "the two ears that curve the top corners outward");
-
-	// No name stays open on the picked tab
-	assert.ok(!/aria-current[^{]*\.nl/.test(css), "the picked tab doesn't keep its name");
-
-	// Hover only where there is a pointer, so a tap doesn't leave a name open
-	assert.ok(/@media \(hover: hover\) \{\s*\.nb:hover/.test(css), "hover only for a pointer");
-
-	// Clear glass: a blur would make the icon under it fuzzy
-	const pill = css.slice(css.indexOf(".nb-pill {"), css.indexOf("}", css.indexOf(".nb-pill {")));
-	assert.ok(pill.includes("backdrop-filter: brightness("), "light and colour from behind");
-	assert.ok(!pill.includes("blur"), "no blur");
-	assert.ok(pill.includes("pointer-events: none"), "clicks go through to the tab");
-
-	// The script puts the glass on the picked tab and keeps it there as names open
-	assert.ok(settingsHome.HOME_SCRIPT.includes("picked.offsetLeft"));
-	assert.ok(settingsHome.HOME_SCRIPT.includes("keeping-up"));
+	assert.ok(css.includes("right: calc(100vw * 2 / 3 + var(--ear));"), "the right ear's tip on the first third");
+	assert.match(css, /\.notch > h1\.notch-title \{[^}]*color: #fff;/, "white on the black, whatever the font colour");
+	assert.ok(css.includes(".notch.notch-up { transform: translateY(-125%);"), "up out of sight as the page fades out");
 });
 
-test("the capsule: on a phone held upright, at the bottom, the name and the glass arrive together", () => {
+test("the island: the wheel's straight edge on the second third, and on a phone at the bottom", () => {
 	const css = theme.SETTINGS_HOME_CSS;
-	const phone = css.slice(css.indexOf("The capsule: the notch on a phone held upright"));
+	assert.ok(css.includes("calc(100vw * 2 / 3 - var(--island) * 1.5 - var(--island-gap))"), "half the wheel's height, and the health circle, before the second third");
+	assert.ok(css.includes("calc(100vw - var(--island) * 2 - var(--wheel-w) - var(--island-gap) * 2 - 1.25em)"), "never past the right edge");
+	for (const [state, colour] of [["ok", "#34b84a"], ["update", "#f2c230"], ["failed", "#e0352b"], ["dev", "#1f6fe5"]]) {
+		assert.ok(css.includes(`.island-health.health-${state} { background: ${colour};`), state);
+	}
+	assert.ok(css.includes("html.home-tabs .wheel-links { display: none; }") && css.includes("html:not(.home-tabs) .wheel-drum { display: none; }"), "links without the script, the drum with it");
+	const phone = css.slice(css.indexOf("A phone held upright: the notch in the middle of the top edge"));
 	assert.ok(phone.includes("@media (max-width: 42em)"), "only a phone held upright");
-	assert.ok(phone.includes("bottom: calc(0.9em + env(safe-area-inset-bottom, 0px))"), "above the home bar");
-	assert.ok(phone.includes("border-radius: 999em"), "a capsule");
-	assert.ok(phone.includes("color-mix(in srgb, var(--bg) 58%, transparent)"), "its colours follow the theme");
-	assert.ok(phone.includes(".notch::before, .notch::after { display: none; }"), "no ears");
-	assert.ok(phone.includes("body.settings-home > .floating.bottom-right { bottom: auto; top: 1.25em;"), "the sign-out button goes to the top");
-
-	// The glass and the name are timed together, from a measured end
-	const script = settingsHome.HOME_SCRIPT;
-	assert.ok(script.includes("function measure(button)") && script.includes("function openName(button)"));
-	assert.ok(script.includes("if (!first && !wide.matches && picked) openName(picked);"), "a tab change opens its name, on a phone only, never when the page opens");
-	assert.ok(script.includes("Date.now() > glideUntil"), "a tap's glide past the tabs in between doesn't open them");
-	assert.ok(script.includes('pill.style.setProperty("--pill-w", picked.offsetWidth + "px");'), "the glass is as wide as its tab, name and all");
+	assert.ok(phone.includes("bottom: calc(0.9em + env(safe-area-inset-bottom, 0px));"), "above the home bar");
+	assert.ok(phone.includes(".notch { right: auto; left: 50%; transform: translateX(-50%); }"), "the notch in the middle");
+	assert.ok(css.includes("body.settings-home > .floating.bottom-right { bottom: auto; top: 1.25em;"), "the sign-out button goes to the top");
+	assert.ok(css.includes("html.omni-arriving .notch, html.omni-arriving .island > * { animation: none; }"), "still with reduced motion");
 	assert.ok(!settingsHome.TABS.some((tab) => tab.label.includes("\u2014")));
-});
-
-test("the update dot: green, with two radar rings that stop for reduced motion", () => {
-	const css = theme.SETTINGS_HOME_CSS;
-	assert.ok(css.includes("--dot: #2fd47a;"), "green");
-	assert.ok(css.includes(".nb-dot::before,") && css.includes(".nb-dot::after { animation-delay: 1.2s; }"), "two rings, one after the other");
-	assert.ok(css.includes("@keyframes nb-radar"));
-	assert.ok(css.includes(".nb-dot::before, .nb-dot::after { animation: none; }"), "still with reduced motion");
-});
-
-test("the notch on a wide screen: one shape on the picked tab, a fainter glass on the one under the pointer", () => {
-	const css = theme.SETTINGS_HOME_CSS;
-	assert.ok(/@media \(hover: hover\) \{\s*\.nb:hover:not\(\[aria-current\]\)/.test(css), "hover glass only on the other tabs");
-	assert.ok(!/\.nb:hover \{/.test(css), "no grey hover shape on the picked tab");
-	const pill = css.slice(css.indexOf(".nb-pill {"), css.indexOf("}", css.indexOf(".nb-pill {")));
-	assert.ok(pill.includes("border-radius: 999em"), "a capsule that can hold a name");
-	assert.ok(/\.nb-pill\.ready \{[^}]*width 0\.4s/.test(css), "it widens as it slides");
 });

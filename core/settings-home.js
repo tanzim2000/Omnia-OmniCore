@@ -1,5 +1,6 @@
 // core/settings-home.js
-// The settings home (since v2): four tabs in a notch, on one page.
+// The settings home (since v2): four tabs on one page, under a notch,
+// picked with the island's wheel.
 //
 //   General      Location Service, Place search, Saved keys, a box to try
 //                a search
@@ -12,28 +13,40 @@
 //                Factory reset (About until 2.0.0's PIN step; /#about
 //                still arrives here)
 //
-// THE NOTCH
+// THE NOTCH AND THE ISLAND (since 2.0.0's test run)
 //
-// On a phone held upright (under 42em wide) the notch is a CAPSULE instead:
-// a narrow pill of frosted glass floating at the bottom, above the home
-// bar, where a thumb reaches it. Same four icons and the same glass on the
-// picked tab. The capsule is as narrow as its icons. When the tab changes
-// (a tap or a swipe) the glass slides to it and its name opens beside the
-// icon in the same motion, the capsule widening to make room, and about a
-// second later it closes again. A long press opens any tab's name for as
-// long as the finger is down. The update dot is green and sends out radar
-// rings. Everywhere else the notch is as follows.
+// A black notch hangs from the top edge of the screen with "Settings" in
+// it, shaped like a drop of water: its top corners curve outward into the
+// edge, its bottom corners are round. It's the page's heading, so it reads
+// the same over any background. Split the screen's width in three: the
+// tip of the notch's right ear, where it meets the top edge, is on the
+// first line, a third of the way across.
 //
-// A black notch hangs from the top edge of the screen with an icon for
-// each tab, shaped like a drop of water: its top corners curve outward
-// into the edge, its bottom corners are round. No tab keeps its name
-// showing. A name opens beside its icon, and the notch widens to make room
-// for it, on hover, keyboard focus or a long press (a finger can't hover,
-// so a tap never leaves a name stuck open). Every tab has its name for
-// screen readers. The tab picked has a piece of clear glass on its icon,
-// with no blur so the icon stays sharp, and the glass slides from tab to
-// tab. A dot on System means an update is ready. The icons are drawn here,
-// by hand, as SVG: no icon font, nothing from the internet.
+// Beside it, near the top right, the island: three black pieces in a row.
+//
+//   the health circle   green with a tick (up to date), yellow (an update
+//                       is ready), red (the last check failed), or DEV in
+//                       white on blue (a development build, which never
+//                       updates: it pulls code and builds from that).
+//                       It opens the System tab.
+//   the wheel           a pill with a ribbed drum turning inside it, like
+//                       an old radio's tuning wheel, the four tab names
+//                       printed round it. The one in the middle is the
+//                       tab you're on. Where the pill's left end starts
+//                       being straight is on the second line, two thirds
+//                       of the way across.
+//   the Wi-Fi circle    opens the Network page (a plain circle when
+//                       OmniCore can't change the Wi-Fi here)
+//
+// The wheel and the strip of tabs below are one: turn the wheel (drag it,
+// scroll on it, or Left and Right with it picked) and the strip moves with
+// it; swipe the strip and the wheel turns. It clicks softly at each tab.
+// It's drawn by the central theme (ui-theme.js, WHEEL_SCRIPT), like the PIN
+// dial: its metal and light are its own, whatever the page's colours.
+//
+// On a phone held upright (under 42em wide) the notch is in the middle of
+// the top edge and the island floats at the bottom, above the home bar,
+// where a thumb reaches it.
 //
 // THE MOVEMENT (sideways since the v2 test run)
 //
@@ -48,11 +61,11 @@
 // and stops there. (Until the v2 test run it turned sideways once that
 // thing reached its end, and a box that ran out mid-scroll threw you into
 // the next tab.) Scrolling on past a tab's end goes into the next one;
-// the notch marks whichever
+// the wheel turns to whichever
 // tab is in the middle of the screen, and the address and the remembered
 // tab follow. Let go between two tabs and the strip snaps: it glides on to
 // the next tab the way it was going, or back if it was only nudged.
-// Picking a tab in the notch glides there (jumps, with reduced motion).
+// Picking a tab on the wheel glides there (jumps, with reduced motion).
 // The picture behind the page, when there is one, pans along, three
 // quarters of a screen from one end of the strip to the other, so the
 // glass crosses different parts of it and the blur shows.
@@ -74,38 +87,21 @@
 // WITHOUT THE SCRIPT
 //
 // The four tabs are one long page, one after the other, each with its name
-// above it, and the notch's icons are links to them. Nothing is out of
+// above it, and the wheel is four plain links to them. Nothing is out of
 // reach.
 
-// The tabs, in the order they lie on the strip. `icon` is the SVG inside
-// a 24 by 24 box, drawn with the text colour.
+// The tabs, in the order they lie on the strip and round the wheel
+//
+// `centred`: the tab is only as tall as its boxes, in the middle of the
+// screen, rather than filling the height (rows() below; the look is
+// .pane-centred in ui-theme.js). Resources and System fill the screen on
+// purpose: Resources' tiles in two even rows, System's release notes in
+// what's left.
 const TABS = [
-	{
-		id: "general",
-		label: "General",
-		icon:
-			'<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/>' +
-			'<circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>'
-	},
-	{
-		id: "appearance",
-		label: "Appearance",
-		icon: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'
-	},
-	{
-		id: "resources",
-		label: "Resources",
-		icon:
-			'<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/>' +
-			'<rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'
-	},
-	{
-		id: "system",
-		label: "System",
-		icon:
-			'<rect x="4" y="4" width="16" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="16" height="6.5" rx="1.6"/>' +
-			'<circle cx="8" cy="7.25" r="0.9" fill="currentColor" stroke="none"/><circle cx="8" cy="16.75" r="0.9" fill="currentColor" stroke="none"/>'
-	}
+	{ id: "general", label: "General", centred: true },
+	{ id: "appearance", label: "Appearance", centred: true },
+	{ id: "resources", label: "Resources" },
+	{ id: "system", label: "System" }
 ];
 
 // What the System tab was called before 2.0.0's PIN step. An old link
@@ -127,6 +123,15 @@ const TILE_ICONS = {
 	reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'
 };
 
+// The health circle: what each state says to a screen reader, and what it
+// shows. DEV is written, not drawn.
+const HEALTH = {
+	ok: { label: "System: up to date", icon: '<path d="M5 12.5l4.5 4.5L19 7"/>' },
+	update: { label: "System: an update is ready", icon: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>' },
+	failed: { label: "System: the last update check failed", icon: '<path d="M12 6v8"/><circle cx="12" cy="18.5" r="0.6" fill="currentColor"/>' },
+	dev: { label: "System: a development build", text: "DEV" }
+};
+
 function svg(paths, size) {
 	return (
 		`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" ` +
@@ -134,19 +139,45 @@ function svg(paths, size) {
 	);
 }
 
-// The notch. `updateReady` puts the dot on System.
-function notchHtml(updateReady) {
+// The notch: the page's heading. page-motion.js looks for data-omni-notch
+// to send it up before the page fades out.
+function notchHtml() {
 	return `
-	<nav class="notch" data-omni-notch aria-label="Settings sections">
-		<span class="nb-pill" aria-hidden="true"></span>
-		${TABS.map(
-			(tab) => `<a class="nb" href="#${tab.id}" data-tab="${tab.id}" aria-label="${tab.label}${
-				tab.id === "system" && updateReady ? ", an update is ready" : ""
-			}">${svg(tab.icon, 22)}${
-				tab.id === "system" && updateReady ? '<span class="nb-dot" aria-hidden="true"></span>' : ""
-			}<span class="nl" aria-hidden="true">${tab.label}</span></a>`
-		).join("")}
-	</nav>`;
+	<div class="notch" data-omni-notch><h1 class="notch-title">Settings</h1></div>`;
+}
+
+// The island: the health circle, the wheel and the Wi-Fi circle.
+//
+// `status` says what the circles show:
+//   health    "ok", "update", "failed" or "dev" (admin-face.js, from the
+//             last update check; anything else is "ok")
+//   network   false when OmniCore can't change the Wi-Fi here: the Wi-Fi
+//             circle is then a plain circle, not a link to the Network page
+//
+// The wheel has two parts. Its drum (.wheel-drum) is drawn by the script,
+// a slider for screen readers and the keyboard. Its links (.wheel-links)
+// are for a browser without the script, which never sees the drum.
+function islandHtml(status = {}) {
+	const health = HEALTH[status.health] ? status.health : "ok";
+	const shown = HEALTH[health];
+	const healthInside = shown.text ? `<span class="island-dev">${shown.text}</span>` : svg(shown.icon, 30);
+	const wifiIcon = svg(TILE_ICONS.network, 28);
+	const wifi =
+		status.network === false
+			? `<span class="island-wifi" role="img" aria-label="Network">${wifiIcon}</span>`
+			: `<a class="island-wifi" href="/network" aria-label="Network">${wifiIcon}</a>`;
+	return `
+	<div class="island" data-omni-island>
+		<a class="island-health health-${health}" href="#system" aria-label="${shown.label}">${healthInside}</a>
+		<div class="island-wheel">
+			<div class="wheel-drum" role="slider" tabindex="0" aria-label="Settings tab"
+				aria-valuemin="0" aria-valuemax="${TABS.length - 1}" aria-valuenow="0" aria-valuetext="${TABS[0].label}"><canvas aria-hidden="true"></canvas></div>
+			<nav class="wheel-links" aria-label="Settings sections">
+				${TABS.map((tab) => `<a href="#${tab.id}" data-tab="${tab.id}">${tab.label}</a>`).join("")}
+			</nav>
+		</div>
+		${wifi}
+	</div>`;
 }
 
 // A whole box on the Resources tab that is a link: its icon at the top,
@@ -175,23 +206,24 @@ function staticTileHtml(icon, name, line, size, attrs) {
 	</div>`;
 }
 
-// The page: the heading, the notch and the four tabs. `panes` holds each
-// tab's boxes as HTML, by tab id.
+// The page: the notch and the island at the top, and the four tabs.
+// `panes` holds each tab's boxes as HTML, by tab id; `status` is the
+// island's (islandHtml above).
 //
 // The address (#appearance) points at a tab's heading, not the tab
 // itself. With the script, those headings aren't shown, so the browser has
 // nothing to jump to or focus, and the script picks the tab; without it,
-// they're where the notch's links jump to on the long page.
-function homeHtml(panes, updateReady) {
+// they're where the wheel's links jump to on the long page.
+function homeHtml(panes, status) {
 	return `
 	<script>${STARTING_TAB_SCRIPT}</script>
-	<header class="home-head"><h1>Settings</h1></header>
-	${notchHtml(updateReady)}
+	<header class="home-head">${notchHtml()}${islandHtml(status)}
+	</header>
 	<div class="home-panes">
 		<div class="home-track">
 			${TABS.map(
 				(tab) => `
-			<section class="home-pane" data-pane="${tab.id}" aria-label="${tab.label}">
+			<section class="home-pane${tab.centred ? " pane-centred" : ""}" data-pane="${tab.id}" aria-label="${tab.label}">
 				<h2 class="pane-title" id="${tab.id}">${tab.label}</h2>
 				<div class="home-bento">${panes[tab.id] || ""}</div>
 			</section>`
@@ -224,112 +256,42 @@ const STARTING_TAB_SCRIPT = `
 })();
 `;
 
-// The tabs at work: the strip scrolling sideways (snapping, the notch,
-// the Left and Right keys, the tab in view), the address, the remembered tab, the picture panning,
-// boxes that scroll inside themselves, the notch's names on a long press,
-// and the notch sliding up as the page fades out (page-motion.js says when)
+// The tabs at work: the strip scrolling sideways (snapping, the wheel,
+// the Left and Right keys, the tab in view), the address, the remembered
+// tab, the picture panning, boxes that scroll inside themselves, and the
+// notch and the island going up as the page fades out (page-motion.js says
+// when). The wheel itself is drawn by the central theme (OmniWheel, in
+// ui-theme.js's WHEEL_SCRIPT); this tells it where the strip is, and moves
+// the strip when it's turned.
 const HOME_SCRIPT = `
 (function () {
 	var ids = ${JSON.stringify(TABS.map((tab) => tab.id))};
+	var labels = ${JSON.stringify(TABS.map((tab) => tab.label))};
 	var root = document.documentElement;
 	var strip = document.querySelector(".home-panes");
 	var panes = Array.prototype.slice.call(document.querySelectorAll("[data-pane]"));
-	var buttons = document.querySelectorAll(".notch [data-tab]");
 	var notch = document.querySelector(".notch");
-	var pill = document.querySelector(".notch .nb-pill");
+	var island = document.querySelector(".island");
+	var drum = document.querySelector(".wheel-drum");
 	var wide = window.matchMedia("(min-width: 42.01em)");
 	var still = window.matchMedia("(prefers-reduced-motion: reduce)");
 	var current = null;
-	var closeTimer = null;
-	var settling = null;
-	var animating = false;   // a name is opening: the glass is on its way there
-	var glideUntil = 0;      // a tap's own glide: its scrolling isn't a swipe
+	var wheel = null;
 
 	function paneOf(id) {
 		return document.querySelector('[data-pane="' + id + '"]');
 	}
 
-	// The piece of clear glass sits on the picked tab. It moves with a
-	// slide when the tab changes, and it's as wide as the tab, name and all:
-	// when the name opens (hover, focus, a long press, the capsule's own
-	// opening) the glass holds it, never a second shape beside it.
-	function place() {
-		var picked = document.querySelector(".notch [aria-current]");
-		if (!picked || !pill) return;
-		pill.style.setProperty("--pill-x", picked.offsetLeft + "px");
-		pill.style.setProperty("--pill-w", picked.offsetWidth + "px");
-	}
-
-	function closeNames() {
-		buttons.forEach(function (button) { button.classList.remove("show"); });
-	}
-
-	// How wide a tab's name is, padding included, so the name and the glass
-	// reach their final size at the same moment
-	function nameWidth(button) {
-		var label = button.querySelector(".nl");
-		var size = parseFloat(getComputedStyle(label).fontSize) || 14;
-		button.style.setProperty("--nl", Math.ceil(label.scrollWidth + size * 0.65) + "px");
-	}
-
-	// The capsule's final shape, measured with the name open and the other
-	// names shut, without anything moving: where the tab ends up and how wide
-	function measure(button) {
-		var others = Array.prototype.filter.call(buttons, function (other) {
-			return other !== button && other.classList.contains("show");
-		});
-		var was = button.classList.contains("show");
-		notch.classList.add("measuring");
-		others.forEach(function (other) { other.classList.remove("show"); });
-		nameWidth(button);
-		button.classList.add("show");
-		var end = { left: button.offsetLeft, width: button.offsetWidth };
-		if (!was) button.classList.remove("show");
-		others.forEach(function (other) { other.classList.add("show"); });
-		void notch.offsetWidth;
-		notch.classList.remove("measuring");
-		void notch.offsetWidth;
-		return end;
-	}
-
-	// The tab's name opens and the glass moves to it, in one motion: the name,
-	// the capsule and the glass all go to the measured end together, with the
-	// same timing. About a second later the name closes again.
-	function openName(button) {
-		clearTimeout(closeTimer);
-		var end = measure(button);
-		animating = true;
-		clearTimeout(settling);
-		Array.prototype.forEach.call(buttons, function (other) {
-			if (other !== button) other.classList.remove("show");
-		});
-		button.classList.add("show");
-		if (button.getAttribute("aria-current") === "page") {
-			pill.style.setProperty("--pill-x", end.left + "px");
-			pill.style.setProperty("--pill-w", end.width + "px");
-		}
-		settling = setTimeout(function () { animating = false; place(); }, 560);
-		closeTimer = setTimeout(closeNames, 1600);
-	}
-
-	// The notch, the address and the remembered tab follow the tab in view
+	// The wheel, the address and the remembered tab follow the tab in view
 	function mark(id) {
 		if (id === current || ids.indexOf(id) === -1) return;
-		var first = current === null;
 		current = id;
 		root.setAttribute("data-tab", id);
 		root.style.setProperty("--tab", ids.indexOf(id));
-
-		buttons.forEach(function (button) {
-			if (button.getAttribute("data-tab") === id) button.setAttribute("aria-current", "page");
-			else button.removeAttribute("aria-current");
-		});
-
-		// A phone's capsule opens the new tab's name; opening the page doesn't
-		var picked = document.querySelector('.notch [data-tab="' + id + '"]');
-		if (!first && !wide.matches && picked) openName(picked);
-		else place();
-
+		if (drum) {
+			drum.setAttribute("aria-valuenow", ids.indexOf(id));
+			drum.setAttribute("aria-valuetext", labels[ids.indexOf(id)]);
+		}
 		try { localStorage.setItem("omnicore-settings-tab", id); } catch (error) {}
 		if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
 	}
@@ -339,7 +301,6 @@ const HOME_SCRIPT = `
 		var pane = paneOf(id);
 		if (!pane) return;
 		gliding = moving && !still.matches;
-		if (moving) glideUntil = Date.now() + 800;
 		started = null;
 		strip.scrollTo({ left: pane.offsetLeft, behavior: gliding ? "smooth" : "auto" });
 		mark(id);
@@ -446,7 +407,9 @@ const HOME_SCRIPT = `
 	// more than half, they get half each. So one tall box can't squeeze
 	// the other row down to nothing. (Resources has its own even rows.)
 	//
-	// A tab with a third row (General): the first two get what they want
+	// A tab with a third row (General had one, kept empty for later, until
+	// 2.0.0's test run; System's release notes are one too, but a tab with
+	// tiles keeps its own rows, above): the first two get what they want
 	// and the third the rest, as long as that leaves it at least 4em.
 	// When it doesn't, the third row's boxes step aside (hidden: they're
 	// only room kept for later), a box three rows tall is two
@@ -462,15 +425,50 @@ const HOME_SCRIPT = `
 			return;
 		}
 
+		// A centred tab (General, Appearance) is only as tall as its boxes
+		var pane = bento.parentElement;
+		var centred = pane.classList.contains("pane-centred");
+
 		// Measure: for a moment, every box its own natural height
 		bento.classList.add("measuring");
+		if (centred) bento.classList.remove("home-fill");
 		var want1 = 0;
 		var want2 = 0;
 		first.forEach(function (box) { want1 = Math.max(want1, box.offsetHeight); });
 		second.forEach(function (box) { want2 = Math.max(want2, box.offsetHeight); });
+		var whole = bento.offsetHeight;
 		bento.classList.remove("measuring");
 
 		var gap = parseFloat(getComputedStyle(bento).rowGap) || 0;
+
+		// A centred tab that fits: each box as tall as what's in it, the
+		// boxes of a row ending level with each other (the tallest decides),
+		// and the whole tab in the middle of the screen. Only when it's
+		// taller than the screen does it fill the height (home-fill), the
+		// rows sharing it as below.
+		if (centred) {
+			var padding = getComputedStyle(pane);
+			var space = pane.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom);
+			// While measuring there's a third, empty row: its gap isn't the tab's
+			if (!third.length) whole -= gap;
+			if (whole <= space) {
+				if (bento.style.getPropertyValue("--rows")) bento.style.removeProperty("--rows");
+				// In the middle of the screen, not just of the room the tab has:
+				// there's more kept free above (the notch and the island) than
+				// below, so it's lifted by half the difference, as far as its
+				// room allows (--lift)
+				var edges = pane.getBoundingClientRect();
+				var above = edges.top + parseFloat(padding.paddingTop);
+				var below = window.innerHeight - edges.bottom + parseFloat(padding.paddingBottom);
+				var spare = (space - whole) / 2;
+				var lift = Math.round(Math.max(-spare, Math.min(spare, (above - below) / 2)));
+				if (pane.style.getPropertyValue("--lift") !== lift + "px") pane.style.setProperty("--lift", lift + "px");
+				return;
+			}
+			pane.style.removeProperty("--lift");
+			bento.classList.add("home-fill");
+		}
+
 		var value;
 		if (third.length) {
 			var least = 4 * (parseFloat(getComputedStyle(bento).fontSize) || 16);
@@ -526,10 +524,10 @@ const HOME_SCRIPT = `
 
 		soon(function () {
 			pan();
-			// The glide of a tap on the capsule passes the tabs in between:
-			// they aren't opened
-			if (wide.matches || Date.now() > glideUntil) mark(inView());
+			mark(inView());
 		});
+		// The wheel turns with the strip, frame by frame
+		if (wheel) wheel.set(position());
 	}, { passive: true });
 
 	// The up and down wheel never changes tab: it scrolls whatever is under
@@ -555,7 +553,7 @@ const HOME_SCRIPT = `
 		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return true;
 		var target = event.target;
 		if (target && target.closest) {
-			if (target.closest("input, textarea, select, [contenteditable], [role=slider], [role=listbox], [role=tablist], .notch")) return true;
+			if (target.closest("input, textarea, select, [contenteditable], [role=slider], [role=listbox], [role=tablist]")) return true;
 		}
 		return !!document.querySelector(".modal-backdrop:not([hidden])");
 	}
@@ -567,44 +565,6 @@ const HOME_SCRIPT = `
 		if (next < 0 || next >= ids.length) return;
 		event.preventDefault();
 		show(ids[next], true);
-	});
-
-	buttons.forEach(function (button) {
-		button.addEventListener("click", function (event) {
-			event.preventDefault();
-			// The click that ends a long press only showed the name
-			if (button.classList.contains("peek")) return;
-			// Tapping the tab you're on opens its name again
-			if (!wide.matches && button.getAttribute("aria-current") === "page") {
-				openName(button);
-				return;
-			}
-			show(button.getAttribute("data-tab"), true);
-		});
-
-		// Left and right move along the notch
-		button.addEventListener("keydown", function (event) {
-			if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-			event.preventDefault();
-			var list = Array.prototype.slice.call(buttons);
-			var next = list.indexOf(button) + (event.key === "ArrowRight" ? 1 : -1);
-			if (next >= 0 && next < list.length) list[next].focus();
-		});
-
-		// A long press shows the name, for a finger that can't hover
-		var held = null;
-		button.addEventListener("pointerdown", function () {
-			held = setTimeout(function () {
-				nameWidth(button);
-				button.classList.add("peek");
-			}, 450);
-		});
-		["pointerup", "pointerleave", "pointercancel"].forEach(function (name) {
-			button.addEventListener(name, function () {
-				clearTimeout(held);
-				setTimeout(function () { button.classList.remove("peek"); }, 1200);
-			});
-		});
 	});
 
 	// A link to /#system from somewhere else on the page, or the browser's
@@ -647,31 +607,98 @@ const HOME_SCRIPT = `
 	}
 	if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { soon(fit); });
 
-	// A name opening or closing moves the tabs along the notch. The glass
-	// keeps up with its tab frame by frame, instead of sliding after it.
-	var catching = null;
-	if (window.ResizeObserver && pill) {
-		new ResizeObserver(function () {
-			if (animating) return;
-			pill.classList.add("keeping-up");
-			place();
-			clearTimeout(catching);
-			catching = setTimeout(function () { pill.classList.remove("keeping-up"); }, 120);
-		}).observe(notch);
+	// Leaving: the notch and the island go up, then the page fades
+	window.addEventListener("omnicore:leaving", function () {
+		notch.classList.add("notch-up");
+		if (island) island.classList.add("island-up");
+	});
+	window.addEventListener("omnicore:stayed", function () {
+		notch.classList.remove("notch-up");
+		if (island) island.classList.remove("island-up");
+	});
+
+	// THE WHEEL
+	//
+	// Where the strip is, in tabs: 0 at General's start, 1 at Appearance's,
+	// and so on, with what's between them in between. A tab wider than the
+	// screen takes longer to turn past.
+	function position() {
+		var left = strip.scrollLeft;
+		var last = panes.length - 1;
+		for (var i = 0; i < last; i++) {
+			var from = panes[i].offsetLeft;
+			var to = panes[i + 1].offsetLeft;
+			if (left < to) return i + Math.max(0, (left - from) / Math.max(1, to - from));
+		}
+		return last;
 	}
 
-	// Leaving: the notch goes up, then the page fades
-	window.addEventListener("omnicore:leaving", function () { notch.classList.add("notch-up"); });
-	window.addEventListener("omnicore:stayed", function () { notch.classList.remove("notch-up"); });
+	// The other way: where the strip goes for a turn of the wheel
+	function leftAt(at) {
+		var last = panes.length - 1;
+		at = Math.max(0, Math.min(last, at));
+		var i = Math.min(last - 1, Math.floor(at));
+		if (i < 0) return 0;
+		var from = panes[i].offsetLeft;
+		var to = panes[i + 1] ? panes[i + 1].offsetLeft : from;
+		return from + (to - from) * (at - i);
+	}
+
+	var unturning = null;
+	if (drum && window.OmniWheel) {
+		wheel = OmniWheel.mount(drum, labels, {
+			// Turned: the strip follows at once, with no snapping of its own
+			// while the wheel is held (a phone's scroll snapping would pull
+			// it back to a tab under the finger)
+			turn: function (at) {
+				gliding = false;
+				holding = true;
+				clearTimeout(resting);
+				clearTimeout(unturning);
+				root.classList.add("wheel-turning");
+				strip.scrollTo({ left: leftAt(at), behavior: "instant" });
+			},
+			// Let go: on to the tab it was flicked towards, or the nearest
+			release: function (at, flick) {
+				holding = false;
+				var to = Math.round(at + flick);
+				show(ids[Math.max(0, Math.min(ids.length - 1, to))], true);
+				// The strip's own snapping back once it's there
+				unturning = setTimeout(function () { root.classList.remove("wheel-turning"); }, still.matches ? 0 : 700);
+			},
+			// Left, Right, Home and End with the wheel picked
+			step: function (by) {
+				var at = ids.indexOf(current);
+				var to = by === "home" ? 0 : by === "end" ? ids.length - 1 : at + by;
+				if (to >= 0 && to < ids.length && to !== at) show(ids[to], true);
+			}
+		});
+	}
+
+	// Without the drum (an old browser), its links still pick a tab
+	document.querySelectorAll(".wheel-links [data-tab]").forEach(function (link) {
+		link.addEventListener("click", function (event) {
+			event.preventDefault();
+			show(link.getAttribute("data-tab"), true);
+		});
+	});
+
+	// The health circle opens the System tab
+	var health = document.querySelector(".island-health");
+	if (health) {
+		health.addEventListener("click", function (event) {
+			event.preventDefault();
+			show("system", true);
+		});
+	}
 
 	show(root.getAttribute("data-tab") || ids[0], false);
 	fit();
 	pan();
+	if (wheel) wheel.set(position(), true);
 	requestAnimationFrame(function () {
 		requestAnimationFrame(function () {
 			root.classList.remove("home-still");
-			// The glass only starts sliding once it has been put in place
-			if (pill) pill.classList.add("ready");
 		});
 	});
 })();
@@ -745,6 +772,7 @@ module.exports = {
 	HOME_SCRIPT,
 	STARTING_TAB_SCRIPT,
 	notchHtml,
+	islandHtml,
 	tileHtml,
 	staticTileHtml,
 	MARKET_TILE_SCRIPT,
