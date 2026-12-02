@@ -81,7 +81,14 @@ const paletteNotes = {
 	successButtonHover: "Green button on hover.",
 	successButtonBorder: "Green button border.",
 	successButtonText: "Green button label.",
-	successButtonShadow: "Green button shadow (dark: a bevel; light: none).",
+	successButtonShadow: "Green button shadow: lit like every button (dark: a bevel and a small shadow; light: just the shadow, the face kept flat).",
+	litFace: "A segment's bevel: lit along its top and left edges, in shade along the bottom and right (the light comes from the top left, like the Settings wheel's drum).",
+	litRing: "A segment's edge: bright at the top left corner where the light hits, fading round the far sides.",
+	litSheen: "The soft shine on a segment where the light lands.",
+	litShadowNear: "A segment's tight shadow, just under it, falling to the bottom right.",
+	litShadowFar: "A segment's wide soft shadow, further out.",
+	litRaised: "A button standing up out of the glass: bevelled and casting a small shadow.",
+	litPressed: "A text box pressed into the glass: its top edge in shade instead.",
 	disabled: "Disabled fill; also the bottom of the grey button.",
 	disabledText: "Disabled text; also the top of the grey button."
 };
@@ -94,7 +101,8 @@ const paletteGroups = [
 	["Segments and structure", ["segmentBg", "segmentBorder", "border", "hoverSubtle", "inputBg", "wellBg", "flash", "scrollThumb"]],
 	["Danger", ["danger", "dangerText", "dangerBg", "dangerBorder"]],
 	["Success and the green button", ["success", "successHover", "successText", "successBg", "successBorder", "successButton", "successButtonHover", "successButtonBorder", "successButtonText", "successButtonShadow"]],
-	["Disabled", ["disabled", "disabledText"]]
+	["Disabled", ["disabled", "disabledText"]],
+	["The light", ["litFace", "litRing", "litSheen", "litShadowNear", "litShadowFar", "litRaised", "litPressed"]]
 ];
 
 // A password box with its Show button, as passwordField() writes it.
@@ -125,7 +133,11 @@ const sections = [
 <tr><td><code>--glass-blur</code></td><td>How much, in px: 20 unless changed on Settings' Appearance tab (0 to 40).</td></tr>
 <tr><td><code>--glass-saturate</code></td><td>1, or 1.4 over a picture, so the colour showing through the glass isn't washed out.</td></tr>
 <tr><td><code>--glass-tint</code></td><td>A colour laid over every segment's fill: the tint (0 to 100%) with the Dim's darkness added, as one colour. <code>transparent</code> with neither. The tint is a colour picked, or the background's own: Dominant (the colour covering most of it) or Vibrant (its most eye-catching).</td></tr>
-<tr><td><code>--segment-edge</code></td><td>The thin light line along a segment's top edge. Transparent with the plain background, there over a picture.</td></tr>
+<tr><td><code>--lit-face</code>, <code>--lit-ring</code>, <code>--lit-sheen</code>, <code>--lit-drop</code></td><td>The light (since 2.0.0's lit glass): one light for every page, up and to the left like the Settings wheel's drum. A segment's bevel, its edge (bright at the top left corner, fading round the far sides), the shine where the light lands, and its two shadows falling to the bottom right. Each palette has its own colours for them.</td></tr>
+<tr><td><code>--lit-raised</code>, <code>--lit-pressed</code></td><td>A button standing up out of the glass, and a text box pressed into it, lit the same way.</td></tr>
+<tr><td><code>--grain</code></td><td>The fine grain of frosted glass: a small square of noise drawn by the browser from an SVG, repeated over every segment.</td></tr>
+<tr><td><code>--surround</code></td><td>The colour around the page, for whatever reflects it (the metal of the Settings wheel): the background's vibrant colour, or a grey on the Default.</td></tr>
+<tr><td><code>--depth-x</code>, <code>--depth-y</code></td><td>How far the shadows slide as the Settings home is looked at from another angle (its depth). 0 everywhere else.</td></tr>
 <tr><td><code>--backdrop-brightness</code></td><td>The picture's brightness, 0.5 to 1.5 (Picture brightness, -50% to +50%; 1 is Original).</td></tr>
 <tr><td><code>--on-picture-fg</code></td><td>The colour of text drawn straight on a picture or a colour, with no glass under it (a page's title): white or black by the background itself, never the font colour. Only with a picture or a colour.</td></tr>
 </table>`,
@@ -346,7 +358,7 @@ const sections = [
 				id: "segment",
 				title: "Segment",
 				sel: ".segment",
-				desc: "The box. Every page is built from these: each tile in Settings, the wizard's halves, a face in the welcome list, a Marketplace listing. It replaced three near-copies (.card and two kinds of .tile). Nothing happens when it's pointed at.",
+				desc: "The box. Every page is built from these: each tile in Settings, the wizard's halves, a face in the welcome list, a Marketplace listing. It replaced three near-copies (.card and two kinds of .tile). Nothing happens when it's pointed at. Since 2.0.0's lit glass it's a slab of frosted glass with a thickness, lit by one light from the top left (the same as the Settings wheel's drum): a bevel, an edge bright at the top left corner and fading round the far sides, a soft sheen, a fine grain, and two shadows falling to the bottom right. A box that scrolls inside itself, and the Marketplace header with a banner, keep a plain border instead of the lit edge.",
 				demo: '<div class="segment">A plain segment: a container.</div>',
 				code: '<div class="segment">…</div>'
 			},
@@ -1000,8 +1012,8 @@ const sections = [
 			{
 				id: "tabbed-page",
 				title: "Page of tabs",
-				sel: "body.settings-home > .home-head · .home-panes > .home-track > .home-pane (+ .pane-centred) (.pane-title) · html.home-tabs",
-				desc: "The Settings home: the notch and the island at the top (<b>.home-head</b> keeps their room), and the tabs side by side on one strip that scrolls sideways, never up and down, each at least a screen wide. The script marks the page <b>html.home-tabs</b> before it's drawn, so it opens on the right tab without moving; without the script it's one long page, each tab under its <b>.pane-title</b>. A picture behind the page pans along as the strip moves (<code>--pan</code>, 0 to 1). On a phone held upright each tab scrolls up and down on its own, under the heading, and a swipe moves a whole tab.",
+				sel: "body.settings-home > .home-head · .home-panes > .home-track > .home-pane (+ .pane-centred) (.pane-title) · html.home-tabs · html.depth",
+				desc: "The Settings home: the notch and the island at the top (<b>.home-head</b> keeps their room), and the tabs side by side on one strip that scrolls sideways, never up and down, each at least a screen wide. The script marks the page <b>html.home-tabs</b> before it's drawn, so it opens on the right tab without moving; without the script it's one long page, each tab under its <b>.pane-title</b>. A picture behind the page pans along as the strip moves (<code>--pan</code>, 0 to 1). With <b>html.depth</b> (set by the script, never with reduced motion) the page has depth: the picture is far away, the boxes near and the island nearer still, so moving the pointer across the screen or tilting a phone shifts them against each other (<code>--look-x</code>, <code>--look-y</code>, -1 to 1) and slides the shadows over the picture (<code>--depth-x</code>, <code>--depth-y</code>); as the strip moves the boxes trail it a little and settle (<code>--lag</code>). On a phone held upright each tab scrolls up and down on its own, under the heading, and a swipe moves a whole tab.",
 				demo: `<h2 class="pane-title" style="margin:0">General</h2><p class="muted" style="margin:0.25em 0 0">Without the script, each tab's boxes come under its name, one tab after another.</p>`,
 				code: '<body class="settings-home">\n\t<header class="home-head">\n\t\t<div class="notch">…</div>\n\t\t<div class="island">…</div>\n\t</header>\n\t<div class="home-panes"><div class="home-track">\n\t\t<section class="home-pane" data-pane="general">\n\t\t\t<h2 class="pane-title" id="general">General</h2>\n\t\t\t<div class="home-bento">…</div>\n\t\t</section>\n\t</div></div>\n</body>\n\n// or let settings-home.js write it:\nhomeHtml(panes, { network })',
 				note: "The Back button keeps out of the way by itself: on a phone held upright the sign-out button goes to the top right, since the island has the bottom."
@@ -1069,7 +1081,7 @@ const sections = [
 				id: "notch",
 				title: "Notch and island",
 				sel: ".notch (+ .notch-up) > h1.notch-title · .island (+ .island-up) > .island-wheel > .wheel-drum, .wheel-links · .island-wifi · html.wheel-turning",
-				desc: "The Settings home's top. A black notch hangs from the top edge, shaped like a drop of water, with the page's heading in it (<b>.notch-title</b>), white whatever the font colour, so it reads over any background. Split the screen in three: the tip of its right ear is on the first line. Near the top right, with some room above it, is the <b>.island</b>: the wheel and the Wi-Fi circle. The wheel (<b>.island-wheel</b>) starts being straight on the second line: a ribbed drum turning in a slot, like an old radio's tuning wheel, with the four tab names round it (<b>.wheel-drum</b>, drawn by WHEEL_SCRIPT). Turn it, by dragging, scrolling or Left and Right, and the strip of tabs moves with it; swipe the strip and it turns. It clicks softly at each tab. The Wi-Fi circle (<b>.island-wifi</b>) opens the Network page. <b>.notch-up</b> and <b>.island-up</b> send them up out of sight as the page fades out. On a phone held upright the notch is in the middle and the island at the bottom, above the home bar.",
+				desc: "The Settings home's top. A black notch hangs from the top edge, shaped like a drop of water, with the page's heading in it (<b>.notch-title</b>), white whatever the font colour, so it reads over any background. Split the screen in three: the tip of its right ear is on the first line. Near the top right, with some room above it, is the <b>.island</b>: the wheel and the Wi-Fi circle, set into a tray of dark glass lit like everything else. The wheel (<b>.island-wheel</b>) starts being straight on the second line: a ribbed drum turning in a slot, like an old radio's tuning wheel, with the four tab names round it (<b>.wheel-drum</b>, drawn by WHEEL_SCRIPT). Turn it, by dragging, scrolling or Left and Right, and the strip of tabs moves with it; swipe the strip and it turns. It clicks softly at each tab. The drum sits down in a shaded slot, and its metal takes on a little of the background's colour (<code>--surround</code>). The Wi-Fi circle (<b>.island-wifi</b>), a domed black glass button, opens the Network page. <b>.notch-up</b> and <b>.island-up</b> send them up out of sight as the page fades out. On a phone held upright the notch is in the middle and the island at the bottom, above the home bar.",
 				stage: 110,
 				demo: `<div class="notch" style="position:absolute;right:auto;left:2em"><h1 class="notch-title">settings</h1></div><div class="island" style="position:absolute;top:2.2em;left:auto;right:1.25em"><div class="island-wheel" style="width:auto"><nav class="wheel-links" aria-label="Settings sections"><a href="#notch">General</a><a href="#notch">Appearance</a><a href="#notch">Resources</a><a href="#notch">System</a></nav></div><a class="island-wifi" href="#notch" aria-label="Network"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.2a9.5 9.5 0 0 1 13 0"/><path d="M8.7 15.4a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/></svg></a></div>`,
 				code: 'notchHtml()\nislandHtml({ network: true })\n\n// The page\'s script turns the drum with the strip:\nvar wheel = OmniWheel.mount(drum, labels, { turn, release, step });\nwheel.set(position());',

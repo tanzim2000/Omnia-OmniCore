@@ -431,7 +431,8 @@ test("the glass in the stylesheet: plain, a tint, a picture", () => {
 	// and a brightness left from an earlier picture does nothing there
 	assert.match(backdrop.glassVariables({ pictureBrightness: -30 }), /--backdrop-brightness: 1;/);
 	assert.match(plain, /--glass-tint: transparent;/);
-	assert.match(plain, /--segment-edge: transparent;/, "no edge without a picture");
+	assert.match(plain, /--glass-saturate: 1;/, "colours as they are without a picture");
+	assert.match(plain, /--surround: #7a7a7a;/, "a grey for the wheel's metal to take on, on the Default");
 	assert.ok(!plain.includes("--on-picture"), "nothing for a title on a picture without one");
 	assert.ok(!plain.includes("--segment-bg"), "the palette's own fill without a picture");
 
@@ -473,7 +474,7 @@ test("the glass in the stylesheet: plain, a tint, a picture", () => {
 	assert.equal(light.font, "black");
 	assert.equal(light.set, "light");
 	assert.match(backdrop.glassVariables({ ...picture, fontColour: "black" }), /--segment-bg: rgba\(255, 255, 255, 0\.07\);/);
-	assert.match(backdrop.glassVariables({ ...picture, fontColour: "black" }), /--segment-edge: rgba\(255, 255, 255, 0\.16\);/);
+	assert.match(backdrop.glassVariables({ ...picture, fontColour: "black" }), /--glass-saturate: 1\.4;/);
 
 	// No veil over the picture any more
 	assert.ok(!over.includes("--backdrop-dim"));
@@ -545,7 +546,8 @@ test("a colour behind the pages: its own brightness, and Colour brightness lifti
 	const glass = backdrop.glassFor(gold);
 	assert.ok(glass.dim > 30, "a bright colour gets a darker glass under white text");
 	const css = backdrop.glassVariables(gold);
-	assert.match(css, /--segment-edge: rgba/, "the glass over a colour is the glass over a picture");
+	assert.match(css, /--glass-saturate: 1\.4;/, "the glass over a colour is the glass over a picture");
+	assert.match(css, /--surround: #ffd700;/, "the wheel's metal takes on the colour's own");
 	assert.match(backdrop.backdropHtml(gold), /<span class="omni-colour" style="--colour:#ffd700"><\/span>/);
 	assert.equal(backdrop.tintColour(gold), null, "Vibrant is a picture's: no tint over a colour");
 

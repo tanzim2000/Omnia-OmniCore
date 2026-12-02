@@ -147,7 +147,9 @@ test("the green button is see-through glass with a green tint, in both modes (v2
 		assert.match(PALETTES[mode].successButton, /^rgba\(\d+, \d+, \d+, 0\.\d+\)$/, mode);
 		assert.match(PALETTES[mode].successButtonHover, /^rgba\(/, mode);
 	}
-	assert.equal(PALETTES.light.successButtonShadow, "none");
+	// Lit like every button since the lit glass: on Beige Cream just its
+	// shadow, the face kept flat
+	assert.doesNotMatch(PALETTES.light.successButtonShadow, /inset/);
 	assert.match(uiStyles(), /\.btn-glossy-green \{[^}]*backdrop-filter: blur\(12px\)/);
 	assert.doesNotMatch(uiStyles(), /\.btn-glossy-neutral \{[^}]*linear-gradient/, "the grey one is glass too");
 });

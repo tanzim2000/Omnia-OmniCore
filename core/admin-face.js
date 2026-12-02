@@ -1300,7 +1300,6 @@ function backgroundPanel(settings, options) {
 				: (black ? "Black, on Beige Cream" : "White, on black");
 			if (PICTURE) {
 				root.style.setProperty("--segment-bg", "rgba(255, 255, 255, " + MODEL.fill + ")");
-				root.style.setProperty("--segment-edge", "rgba(255, 255, 255, 0.16)");
 				// A page's title, on the background itself: white or black
 				// by the background at its brightness, never the font colour
 				const onIt = onPictureText({ mean: PICTURE.mean, brightness: bright, colour: PICTURE.colour });

@@ -630,6 +630,12 @@ tabs (the wheel should turn with them), and hear the click (a browser
 only plays sound once the page has been touched). Look at the island over
 a picture, a bright colour and with black text.
 
+Since the lit glass: tilt a real phone on the Settings home (Android
+straight away; an iPhone after allowing it on the first touch of the
+wheel) and check the depth feels like depth, not seasickness. On the
+server's own screen, with a slow GPU, move the pointer around and turn the
+wheel: every box redraws its blur as it shifts, so check it stays smooth.
+
 ## Marketplace pictures: left to do
 
 Built in 2.0.0: `icon` on registry entries, `banner` on the registry, the

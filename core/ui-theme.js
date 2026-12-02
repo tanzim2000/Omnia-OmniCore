@@ -72,6 +72,16 @@ const SYSTEM_FONT =
 const DEFAULT_DARK = "#000000";
 const DEFAULT_LIGHT = "#eedec5";
 
+// The grain of frosted glass (since 2.0.0's lit glass): real frosted glass
+// is never perfectly smooth. A small square of fine noise, grey, mostly
+// see-through, repeated over every box. Drawn by the browser from this
+// SVG (feTurbulence makes the noise), so there's no picture to download.
+const GRAIN =
+	"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E" +
+	"%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E" +
+	"%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.35 -0.17'/%3E%3C/filter%3E" +
+	"%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
+
 // The green button over a picture or a colour (see uiStyles): a green
 // dark enough for white words on it (a contrast of about 5 to 1), and a
 // little lighter when pointed at
@@ -100,6 +110,28 @@ const PALETTES = {
 		ambientB: "rgba(120, 160, 255, 0.05)",
 		segmentBg: "rgba(255, 255, 255, 0.04)",
 		segmentBorder: "rgba(255, 255, 255, 0.1)",
+
+		// The light (since 2.0.0's lit glass): one light for the whole
+		// page, up and to the left, the same as the wheel's drum. Every
+		// box, button and field is lit by it the same way, so they look
+		// like parts of one thing. See "The light" in the stylesheet.
+		//   litFace        a box's bevel: lit along its top and left edges,
+		//                  in shade along the bottom and right
+		//   litRing        its edge: bright at the top left corner, where
+		//                  the light hits, fading round the far sides
+		//   litSheen       the soft shine where the light lands
+		//   litShadowNear  the tight shadow just under a box
+		//   litShadowFar   the wide soft one further out
+		//   litRaised      a button: bevelled and casting a small shadow
+		//   litPressed     a field: pressed into the glass, so its top
+		//                  edge is in shade instead
+		litFace: "inset 1px 1px 0 rgba(255, 255, 255, 0.2), inset -1px -1px 0 rgba(0, 0, 0, 0.3)",
+		litRing: "linear-gradient(135deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.22) 18%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.1) 82%, rgba(255, 255, 255, 0.28))",
+		litSheen: "rgba(255, 255, 255, 0.13)",
+		litShadowNear: "rgba(0, 0, 0, 0.22)",
+		litShadowFar: "rgba(0, 0, 0, 0.32)",
+		litRaised: "inset 1px 1px 0 rgba(255, 255, 255, 0.38), inset -1px -1px 0 rgba(0, 0, 0, 0.35), 1px 2px 3px rgba(0, 0, 0, 0.28), 3px 6px 12px rgba(0, 0, 0, 0.18)",
+		litPressed: "inset 1px 2px 4px rgba(0, 0, 0, 0.38), inset -1px -1px 0 rgba(255, 255, 255, 0.14)",
 		flash: "rgba(255, 255, 255, 0.35)",
 		scrollThumb: "rgba(255, 255, 255, 0.2)",
 
@@ -140,7 +172,7 @@ const PALETTES = {
 		successButtonHover: "rgba(46, 196, 110, 0.26)",
 		successButtonBorder: "rgba(62, 214, 122, 0.45)",
 		successButtonText: "#86f0b2",
-		successButtonShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.12)",
+		successButtonShadow: "inset 1px 1px 0 rgba(255, 255, 255, 0.22), inset -1px -1px 0 rgba(0, 0, 0, 0.3), 1px 2px 3px rgba(0, 0, 0, 0.28), 3px 6px 12px rgba(0, 0, 0, 0.18)",
 
 		disabled: "#2c2c2c",
 		disabledText: "#545454"
@@ -164,6 +196,17 @@ const PALETTES = {
 		ambientB: "rgba(255, 190, 120, 0.06)",
 		segmentBg: "rgba(255, 255, 255, 0.7)",
 		segmentBorder: "rgba(0, 0, 0, 0.08)",
+
+		// The same light on Beige Cream: white where it's lit, a little
+		// warm brown in the shade and the shadows, since grey shadows on
+		// a cream page look dirty
+		litFace: "inset 1px 1px 0 rgba(255, 255, 255, 0.95), inset -1px -1px 0 rgba(0, 0, 0, 0.06)",
+		litRing: "linear-gradient(135deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.6) 18%, rgba(0, 0, 0, 0.05) 50%, rgba(0, 0, 0, 0.08) 82%, rgba(0, 0, 0, 0.12))",
+		litSheen: "rgba(255, 255, 255, 0.5)",
+		litShadowNear: "rgba(70, 50, 20, 0.12)",
+		litShadowFar: "rgba(70, 50, 20, 0.16)",
+		litRaised: "inset 1px 1px 0 rgba(255, 255, 255, 1), inset -1px -1px 0 rgba(0, 0, 0, 0.08), 1px 2px 3px rgba(70, 50, 20, 0.14), 3px 6px 12px rgba(70, 50, 20, 0.1)",
+		litPressed: "inset 1px 2px 4px rgba(70, 50, 20, 0.16), inset -1px -1px 0 rgba(255, 255, 255, 0.8)",
 		flash: "rgba(0, 0, 0, 0.15)",
 		scrollThumb: "rgba(0, 0, 0, 0.25)",
 
@@ -189,13 +232,14 @@ const PALETTES = {
 		successText: "#0c3d22",
 
 		// The green button with black text is flat: one lighter green,
-		// white text, no bevel and no shadow. The glossy version went
-		// a heavy dark green here, with dark text that was hard to read.
+		// white text, no bevel. The glossy version went a heavy dark
+		// green here, with dark text that was hard to read. Since the
+		// lit glass it casts the same small shadow as every button.
 		successButton: "rgba(31, 154, 83, 0.14)",
 		successButtonHover: "rgba(31, 154, 83, 0.22)",
 		successButtonBorder: "rgba(31, 154, 83, 0.45)",
 		successButtonText: "#17733e",
-		successButtonShadow: "none",
+		successButtonShadow: "1px 2px 3px rgba(70, 50, 20, 0.14), 3px 6px 12px rgba(70, 50, 20, 0.1)",
 
 		disabled: "#d6d6d8",
 		disabledText: "#9a9a9e"
@@ -261,6 +305,20 @@ function paletteVariables(active) {
 		--segment-bg: ${active.segmentBg};
 		--segment-border: ${active.segmentBorder};
 		--segment-blur: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+
+		/* The light: see the palettes and "The light" below. --lit-drop
+		   is a box's two shadows; --depth-x and --depth-y slide them a
+		   little as the Settings home is looked at from another angle
+		   (its depth script), and are 0 everywhere else. */
+		--lit-face: ${active.litFace};
+		--lit-ring: ${active.litRing};
+		--lit-sheen: radial-gradient(130% 70% at 8% 0%, ${active.litSheen}, transparent 60%);
+		--lit-raised: ${active.litRaised};
+		--lit-pressed: ${active.litPressed};
+		--lit-drop:
+			calc(2px + var(--depth-x, 0px)) calc(3px + var(--depth-y, 0px)) 4px ${active.litShadowNear},
+			calc(10px + 3 * var(--depth-x, 0px)) calc(18px + 3 * var(--depth-y, 0px)) 42px ${active.litShadowFar};
+		--grain: ${GRAIN};
 
 		--flash: ${active.flash};
 		--scroll-thumb: ${active.scrollThumb};
@@ -328,7 +386,8 @@ function setRules(light, scope) {
 	${at}.segment.clickable:focus-visible {
 		transform: scale(1.02);
 		box-shadow:
-			inset 0 1px 0 var(--segment-edge),
+			var(--lit-face),
+			var(--lit-drop),
 			0 0 0 1px transparent,
 			0 0 32px transparent,
 			0 0 70px transparent;
@@ -349,7 +408,8 @@ function setRules(light, scope) {
 	${at}.segment.clickable:focus-visible {
 		transform: none;
 		box-shadow:
-			inset 0 1px 0 var(--segment-edge),
+			var(--lit-face),
+			var(--lit-drop),
 			0 0 0 1px rgba(255, 255, 255, 0.55),
 			0 0 32px rgba(255, 255, 255, 0.45),
 			0 0 70px rgba(255, 255, 255, 0.2);
@@ -1821,7 +1881,7 @@ const PLACE_SEARCH_CSS = `
 		border: 1px solid var(--segment-border);
 		background-color: color-mix(in srgb, var(--bg) 97%, transparent);
 		background-image: linear-gradient(var(--glass-tint), var(--glass-tint));
-		box-shadow: inset 0 1px 0 var(--segment-edge), 0 12px 36px rgba(0, 0, 0, 0.45);
+		box-shadow: var(--lit-face), 6px 14px 36px rgba(0, 0, 0, 0.45);
 		backdrop-filter: blur(16px);
 		-webkit-backdrop-filter: blur(16px);
 		scrollbar-width: thin;
@@ -2477,10 +2537,12 @@ const SETTINGS_HOME_CSS = `
 		padding: 0.55em 2.1em 0.8em;
 		background: #000;
 		border-radius: 0 0 2.25em 2.25em;
-		filter: drop-shadow(1px 0 0 rgba(255, 255, 255, 0.2))
-			drop-shadow(-1px 0 0 rgba(255, 255, 255, 0.2))
-			drop-shadow(0 1px 0 rgba(255, 255, 255, 0.2))
-			drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45));
+		/* Its thin light edge is brighter on the left, the side the light
+		   comes from (The light), and its shadow falls to the bottom right */
+		filter: drop-shadow(1px 0 0 rgba(255, 255, 255, 0.14))
+			drop-shadow(-1px 0 0 rgba(255, 255, 255, 0.26))
+			drop-shadow(0 1px 0 rgba(255, 255, 255, 0.16))
+			drop-shadow(calc(5px + var(--depth-x, 0px)) calc(10px + var(--depth-y, 0px)) 18px rgba(0, 0, 0, 0.5));
 		transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.05);
 	}
 
@@ -2525,8 +2587,10 @@ const SETTINGS_HOME_CSS = `
 	   The island: the wheel and the Wi-Fi circle
 	   ---------------------------------------------------------------
 	   The wheel and the Wi-Fi circle, near the top right with some room
-	   above them, each with the same thin light edge as the notch, so
-	   they show on a black page. The second line of the three (two thirds
+	   above them, set side by side into a tray of dark glass (since
+	   2.0.0's lit glass), lit like everything else (The light): the tray
+	   bevelled and casting a shadow, the wheel sunk into a slot in it,
+	   the Wi-Fi circle a domed button. The second line of the three (two thirds
 	   across) is where the wheel's left end stops curving and starts
 	   being straight: the wheel starts half its height before it. On a
 	   screen too narrow for that, the island keeps clear of the right
@@ -2545,6 +2609,20 @@ const SETTINGS_HOME_CSS = `
 		display: flex;
 		align-items: center;
 		gap: var(--island-gap);
+		/* The tray: its rim of 0.4em round the two pieces, pulled back up
+		   and left by as much, so the pieces stay where they were. Dark
+		   glass, whatever the page's colours, like the drum. */
+		padding: 0.4em;
+		margin: -0.4em 0 0 -0.4em;
+		border-radius: 999em;
+		background: linear-gradient(160deg, rgba(40, 40, 46, 0.55), rgba(0, 0, 0, 0.72));
+		backdrop-filter: blur(16px) saturate(1.4);
+		-webkit-backdrop-filter: blur(16px) saturate(1.4);
+		box-shadow:
+			inset 1px 1px 0 rgba(255, 255, 255, 0.22),
+			inset -1px -1px 0 rgba(0, 0, 0, 0.55),
+			calc(3px + var(--depth-x, 0px)) calc(6px + var(--depth-y, 0px)) 12px rgba(0, 0, 0, 0.42),
+			calc(12px + 3 * var(--depth-x, 0px)) calc(22px + 3 * var(--depth-y, 0px)) 44px rgba(0, 0, 0, 0.32);
 		transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.05);
 	}
 
@@ -2552,31 +2630,80 @@ const SETTINGS_HOME_CSS = `
 		flex: none;
 		height: var(--island);
 		box-sizing: border-box;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 8px 20px rgba(0, 0, 0, 0.3);
 	}
 
 	/* The Wi-Fi circle */
 	.island-wifi {
 		width: var(--island);
+		position: relative;
 		border-radius: 50%;
 		display: grid;
 		place-items: center;
-		background: #000;
+		/* A dome of black glass: lit at its top left, dark underneath */
+		background: radial-gradient(circle at 34% 28%, #45454d 0, #121215 55%, #000 100%);
+		box-shadow:
+			inset 1px 1px 0 rgba(255, 255, 255, 0.28),
+			inset -2px -3px 5px rgba(0, 0, 0, 0.85),
+			0 0 0 1px rgba(0, 0, 0, 0.6);
 		color: #fff;
 		text-decoration: none;
 		transition: filter 0.2s, background 0.25s;
+	}
+	/* The dome's highlight, where the light catches it */
+	.island-wifi::after {
+		content: "";
+		position: absolute;
+		top: 12%;
+		left: 20%;
+		width: 42%;
+		height: 26%;
+		border-radius: 50%;
+		background: radial-gradient(rgba(255, 255, 255, 0.35), transparent 70%);
+		transform: rotate(-25deg);
+		pointer-events: none;
 	}
 	a.island-wifi:hover { filter: brightness(1.15); }
 	.island-wifi:focus-visible,
 	.island-wheel:has(.wheel-drum:focus-visible) { outline: 2px solid #fff; outline-offset: 3px; }
 
-	/* The wheel: a slot in a black pill, the drum drawn inside it */
+	/* The wheel: a slot in the tray, the drum drawn inside it */
 	.island-wheel {
 		position: relative;
 		width: var(--wheel-w);
 		border-radius: 999em;
 		background: #000;
 		overflow: hidden;
+	}
+	/* Over the drum: the slot's shade, deepest under its top lip, so the
+	   drum sits down inside it rather than on top */
+	.island-wheel::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		border-radius: inherit;
+		pointer-events: none;
+		box-shadow:
+			inset 0 4px 7px rgba(0, 0, 0, 0.85),
+			inset 4px 0 8px rgba(0, 0, 0, 0.55),
+			inset -3px -2px 5px rgba(0, 0, 0, 0.55),
+			inset 0 -1px 0 rgba(255, 255, 255, 0.18);
+	}
+	/* And the metal takes on a little of the colour around it
+	   (--surround: the picture's vibrant colour, or a grey; set with the
+	   glass in backdrop.js): along both rims, and more on the lit left */
+	.island-wheel::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		border-radius: inherit;
+		pointer-events: none;
+		background:
+			linear-gradient(to bottom, var(--surround, #7a7a7a) 0, transparent 24%, transparent 76%, var(--surround, #7a7a7a) 100%),
+			linear-gradient(to right, var(--surround, #7a7a7a), transparent 40%);
+		mix-blend-mode: overlay;
+		opacity: 0.55;
 	}
 	.wheel-drum {
 		position: absolute;
@@ -2631,6 +2758,8 @@ const SETTINGS_HOME_CSS = `
 			top: auto;
 			bottom: calc(0.9em + env(safe-area-inset-bottom, 0px));
 			left: 50%;
+			/* Centred by its middle, so its tray's rim needs no pulling back */
+			margin: 0;
 			transform: translateX(-50%);
 		}
 		.island.island-up { transform: translate(-50%, 200%); }
@@ -2711,6 +2840,27 @@ const SETTINGS_HOME_CSS = `
 		width: 175vw;
 		transform: translateX(calc(var(--pan, 0) * -75vw));
 	}
+
+	/* Depth (since 2.0.0's lit glass): the picture is far away, the boxes
+	   near and the island nearer still. Looked at from another angle (the
+	   pointer moving across the screen, or a phone tilting) they shift
+	   against each other, the picture one way and the glass the other,
+	   and the shadows slide over the picture (--depth-x/y, in --lit-drop).
+	   As the wheel turns the strip, the boxes trail it a little and
+	   settle (--lag). The script (depth, in settings-home.js) sets
+	   html.depth and the numbers: --look-x and --look-y from -1 to 1,
+	   --lag in pixels. "translate" and "scale" rather than "transform",
+	   which the pan, a lifted box and the island's coming and going use
+	   already: the two add up. With reduced motion nothing moves. */
+	html.depth body.settings-home .omni-backdrop {
+		translate: calc(var(--look-x, 0) * 16px) calc(var(--look-y, 0) * 12px);
+		/* A little bigger, so moving it never shows its edge */
+		scale: 1.04;
+	}
+	html.depth .home-bento > .segment {
+		translate: calc(var(--look-x, 0) * -5px + var(--lag, 0) * 1px) calc(var(--look-y, 0) * -4px);
+	}
+	html.depth .island { translate: calc(var(--look-x, 0) * -7px) calc(var(--look-y, 0) * -5px); }
 
 	@media (prefers-reduced-motion: reduce) {
 		.notch, .island { transition: none; }
@@ -3745,9 +3895,7 @@ function uiStyles(options) {
 		   actual glow (a colored halo) is added only on :hover /
 		   :focus-visible below -- a glow that's always on reads as
 		   noise, not as feedback for anything. */
-		box-shadow:
-			inset 0 1px 0 var(--glass-sheen),
-			inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+		box-shadow: var(--lit-raised), 0 0 30px transparent;
 		color: var(--fg);
 		font-family: inherit;
 		font-size: 1em;
@@ -3763,13 +3911,11 @@ function uiStyles(options) {
 	.glass:hover,
 	.glass:focus-visible {
 		background: var(--glass-bg-hover);
-		box-shadow:
-			inset 0 1px 0 var(--glass-sheen),
-			inset 0 -1px 0 rgba(0, 0, 0, 0.2),
-			0 0 30px var(--glow-strong);
+		box-shadow: var(--lit-raised), 0 0 30px var(--glow-strong);
 	}
 
-	.glass:active { transform: scale(0.97); }
+	/* Pressed: down into the glass, its shadow gone */
+	.glass:active { transform: scale(0.97); box-shadow: var(--lit-pressed), 0 0 30px transparent; }
 
 	/* Everything else you can point at fades its colours too, rather
 	   than snapping, unless its own rule says how. :where() counts for
@@ -3797,9 +3943,7 @@ function uiStyles(options) {
 		opacity: 0.45;
 		cursor: not-allowed;
 		transform: none;
-		box-shadow:
-			inset 0 1px 0 var(--glass-sheen),
-			inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+		box-shadow: var(--lit-raised), 0 0 30px transparent;
 		background: var(--glass-bg);
 	}
 
@@ -3855,7 +3999,7 @@ function uiStyles(options) {
 		text-decoration: none;
 		cursor: pointer;
 		border: 1px solid var(--glass-border);
-		box-shadow: inset 0 1px 0 var(--glass-sheen), 0 2px 6px rgba(0, 0, 0, 0.35);
+		box-shadow: var(--lit-raised);
 	}
 
 	/* A plain ring for the keyboard, like every other button */
@@ -3946,21 +4090,73 @@ function uiStyles(options) {
 	   it would cover only its own box instead of the whole screen.
 	   --------------------------------------------------------------- */
 	.segment {
-		/* The tint (a colour, a little of it) over the glass's own fill.
-		   --glass-tint is transparent until one is picked. Written as
-		   two parts rather than one background, so a hover can change
-		   the fill (a colour, which can fade) and keep the tint (a
-		   gradient, which can't). */
+		/* Over the glass's own fill, three layers: the tint (a colour, a
+		   little of it; --glass-tint is transparent until one is picked),
+		   the sheen where the light lands, and the grain. Written as
+		   parts rather than one background, so a hover can change the
+		   fill (a colour, which can fade) and keep the rest (gradients,
+		   which can't). The grain repeats; the others cover the box. */
 		background-color: var(--segment-bg);
-		background-image: linear-gradient(var(--glass-tint), var(--glass-tint));
+		background-image:
+			linear-gradient(var(--glass-tint), var(--glass-tint)),
+			var(--lit-sheen),
+			var(--grain);
+		background-size: auto, auto, 180px 180px;
 		border: 1px solid var(--segment-border);
 		border-radius: var(--radius);
 		padding: 1.25em;
-		/* A thin light edge along the top, over a picture only
-		   (--segment-edge is transparent otherwise) */
-		box-shadow: inset 0 1px 0 var(--segment-edge);
+		/* Lit from the top left: its bevel, and two shadows falling to
+		   the bottom right (The light, below) */
+		box-shadow: var(--lit-face), var(--lit-drop);
 		backdrop-filter: var(--segment-blur);
 		-webkit-backdrop-filter: var(--segment-blur);
+	}
+
+	/* ---------------------------------------------------------------
+	   The light (since 2.0.0's lit glass)
+	   ---------------------------------------------------------------
+	   One light for the whole page, up and to the left, the same as the
+	   wheel's drum on the Settings home, so the glass and the drum look
+	   like parts of one thing. A box is a slab of frosted glass with a
+	   thickness:
+
+	     its bevel    lit along the top and left, in shade along the
+	                  bottom and right (--lit-face)
+	     its edge     bright at the top left corner where the light hits,
+	                  fading round the far sides (--lit-ring, below)
+	     its sheen    soft, where the light lands (--lit-sheen)
+	     its grain    fine noise, as real frosted glass has (--grain)
+	     its shadows  a tight one and a wide soft one, both falling to
+	                  the bottom right (--lit-drop)
+
+	   A button stands up out of the glass (--lit-raised); a text box is
+	   pressed into it (--lit-pressed). The colours are each palette's
+	   own (lit* in PALETTES).
+
+	   The edge is drawn over the box's own border, which goes clear.
+	   Left out where the edge can't be drawn: a box that scrolls inside
+	   itself (the edge would scroll away with what's in it) and the
+	   Marketplace header with a banner (which uses ::before itself).
+	   Those keep their border and bevel. Positioned with :where(), which
+	   counts for nothing, so a box placed some other way (the
+	   Marketplace's sticky toolbar) stays where its own rule puts it.
+	   --------------------------------------------------------------- */
+	:where(.segment) { position: relative; }
+	.segment:not(.has-banner, .wizard-single, .face-list, .box-scroll) { border-color: transparent; }
+	.segment:not(.has-banner, .wizard-single, .face-list, .box-scroll)::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		border-radius: inherit;
+		/* 1px at the usual text size */
+		padding: 0.0625em;
+		pointer-events: none;
+		background: var(--lit-ring);
+		/* Only the 1px rim of it: the middle is cut away */
+		-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+		-webkit-mask-composite: xor;
+		mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 	}
 
 	/* At rest a clickable box carries its glow already, fully
@@ -3970,7 +4166,8 @@ function uiStyles(options) {
 	.segment.clickable {
 		cursor: pointer;
 		box-shadow:
-			inset 0 1px 0 var(--segment-edge),
+			var(--lit-face),
+			var(--lit-drop),
 			0 0 0 1px transparent,
 			0 0 32px transparent,
 			0 0 70px transparent;
@@ -4389,6 +4586,8 @@ ${FLOATING_CSS}
 		box-sizing: border-box;
 		background: var(--glass-bg);
 		border: 1px solid var(--glass-border);
+		/* Pressed into the glass (The light) */
+		box-shadow: var(--lit-pressed);
 		border-radius: 0.625em;
 		color: var(--fg);
 		font-family: inherit;
@@ -4932,7 +5131,7 @@ ${FLOATING_CSS}
 			linear-gradient(var(--modal-shade), var(--modal-shade));
 		border: 1px solid var(--segment-border);
 		border-radius: var(--radius);
-		box-shadow: inset 0 1px 0 var(--segment-edge), 0 16px 48px rgba(0, 0, 0, 0.45);
+		box-shadow: var(--lit-face), 8px 18px 48px rgba(0, 0, 0, 0.45);
 		backdrop-filter: blur(max(var(--glass-blur), 16px)) saturate(var(--glass-saturate));
 		-webkit-backdrop-filter: blur(max(var(--glass-blur), 16px)) saturate(var(--glass-saturate));
 		padding: 1.4em;

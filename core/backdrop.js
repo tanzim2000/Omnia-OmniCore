@@ -865,21 +865,25 @@ function glassVariables(settings) {
 		   make black any brighter) */
 		--colour-brightness: ${(100 + Math.min(0, brightness)) / 100};
 		--colour-lift: ${Math.max(0, brightness) / 100};
+		/* The colour around the page, for whatever reflects it (the
+		   metal of the Settings home's wheel): a picture's or a colour's
+		   vibrant colour, or a plain grey on the Default */
+		--surround: ${(picture && hexColour(settings.backgroundVibrant)) || "#7a7a7a"};
 		${
 			picture
 				? `
-		/* Over a picture the glass is a little more there: a fuller fill,
-		   a thin light edge along the top, and a little more colour in
-		   what shows through. The same whatever the font colour. */
+		/* Over a picture the glass is a little more there: a fuller fill
+		   and a little more colour in what shows through. The same
+		   whatever the font colour. (Its lit edge is the light's, on
+		   every background since 2.0.0's lit glass: see "The light" in
+		   ui-theme.js.) */
 		--segment-bg: rgba(255, 255, 255, ${GLASS_MODEL.fill});
-		--segment-edge: rgba(255, 255, 255, 0.16);
 		--glass-saturate: 1.4;
 		/* Text drawn straight on the picture, with no glass under it (a
 		   page's title): white or black by the picture itself, whatever
 		   the font colour. Flat, with no shadow or glow. */
 		--on-picture-fg: ${onIt === "black" ? "#111" : "#fff"};`
 				: `
-		--segment-edge: transparent;
 		--glass-saturate: 1;`
 		}
 	`;

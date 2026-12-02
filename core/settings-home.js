@@ -40,6 +40,18 @@
 // It's drawn by the central theme (ui-theme.js, WHEEL_SCRIPT), like the PIN
 // dial: its metal and light are its own, whatever the page's colours.
 //
+// The island is a tray of dark glass the two sit in (since 2.0.0's lit
+// glass), lit by the same light as everything else on the page: the wheel
+// sunk into a slot in it, the Wi-Fi circle a domed button.
+//
+// DEPTH (since 2.0.0's lit glass)
+//
+// The picture is far away, the boxes near and the island nearer still.
+// Move the pointer across the screen, or tilt a phone, and they shift
+// against each other, as if you were looking from another angle, with the
+// shadows sliding over the picture. As the wheel turns the strip, the
+// boxes trail it a little and settle. Nothing moves with reduced motion.
+//
 // On a phone held upright (under 42em wide) the notch is in the middle of
 // the top edge and the island floats at the bottom, above the home bar,
 // where a thumb reaches it.
@@ -672,6 +684,94 @@ const HOME_SCRIPT = `
 			root.classList.remove("home-still");
 		});
 	});
+})();
+
+// DEPTH
+//
+// The picture far away, the glass near: look at the page from another
+// angle and they shift against each other (the look is in ui-theme.js,
+// under "Depth"). Where you're looking from is the pointer's place on the
+// screen, or, on a phone, how it's tilted. As the strip moves the boxes
+// trail it a little, then settle. Only ever drawn while something is
+// moving: once everything has settled, nothing runs.
+(function () {
+	var root = document.documentElement;
+	var strip = document.querySelector(".home-panes");
+	var still = window.matchMedia("(prefers-reduced-motion: reduce)");
+	if (!strip || still.matches) return;
+	root.classList.add("depth");
+
+	var want = { x: 0, y: 0 };   // where we're looking from: -1 to 1 each way
+	var now = { x: 0, y: 0 };    // where it's drawn, easing towards want
+	var lag = 0;                 // how far the boxes trail the strip, in px
+	var lastLeft = strip.scrollLeft;
+	var frame = null;
+
+	function draw() {
+		frame = null;
+		// A little of the way there each frame, so it glides
+		now.x += (want.x - now.x) * 0.08;
+		now.y += (want.y - now.y) * 0.08;
+		lag *= 0.86;
+		root.style.setProperty("--look-x", now.x.toFixed(4));
+		root.style.setProperty("--look-y", now.y.toFixed(4));
+		root.style.setProperty("--lag", lag.toFixed(2));
+		// The shadows lie on the far picture, so they slide the other way
+		root.style.setProperty("--depth-x", (now.x * -4).toFixed(2) + "px");
+		root.style.setProperty("--depth-y", (now.y * -3).toFixed(2) + "px");
+		var moving = Math.abs(want.x - now.x) > 0.002 || Math.abs(want.y - now.y) > 0.002 || Math.abs(lag) > 0.05;
+		if (moving) wake();
+	}
+	function wake() {
+		if (!frame) frame = requestAnimationFrame(draw);
+	}
+
+	// A mouse or a pen: its place on the screen. (A finger only taps and
+	// swipes; it doesn't hover.)
+	window.addEventListener("pointermove", function (event) {
+		if (event.pointerType === "touch") return;
+		want.x = (event.clientX / window.innerWidth - 0.5) * 2;
+		want.y = (event.clientY / window.innerHeight - 0.5) * 2;
+		wake();
+	}, { passive: true });
+	document.documentElement.addEventListener("pointerleave", function () {
+		want.x = want.y = 0;
+		wake();
+	});
+
+	// A phone: how it's tilted, from however it was held when the page
+	// opened, which slowly becomes the new "straight on" so holding it at
+	// another angle for a while doesn't leave everything shifted
+	var rest = null;
+	function tilt(event) {
+		if (event.gamma === null || event.beta === null) return;
+		if (!rest) rest = { x: event.gamma, y: event.beta };
+		rest.x += (event.gamma - rest.x) * 0.01;
+		rest.y += (event.beta - rest.y) * 0.01;
+		want.x = Math.max(-1, Math.min(1, (event.gamma - rest.x) / 20));
+		want.y = Math.max(-1, Math.min(1, (event.beta - rest.y) / 20));
+		wake();
+	}
+	window.addEventListener("deviceorientation", tilt);
+	// An iPhone shares its tilt only once asked, and only asks after a
+	// tap: the first time the wheel is touched
+	var askTilt = window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function";
+	var wheel = document.querySelector(".island-wheel");
+	if (askTilt && wheel) {
+		wheel.addEventListener("touchend", function ask() {
+			wheel.removeEventListener("touchend", ask);
+			DeviceOrientationEvent.requestPermission().catch(function () {});
+		});
+	}
+
+	// The strip moving (the wheel, a swipe): the boxes trail it by a
+	// little of how far it went, never more than 18px
+	strip.addEventListener("scroll", function () {
+		var left = strip.scrollLeft;
+		lag = Math.max(-18, Math.min(18, lag + (left - lastLeft) * 0.25));
+		lastLeft = left;
+		wake();
+	}, { passive: true });
 })();
 `;
 
