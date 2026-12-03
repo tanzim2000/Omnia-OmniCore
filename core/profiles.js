@@ -58,6 +58,7 @@ const KEYS = [
 	"uiFontFamily",
 	"uiFontSize",
 	"backButtonCorner",
+	"uiDepth",
 	"backgroundKind",
 	"backgroundType",
 	"backgroundFile",
@@ -340,6 +341,7 @@ function cleanValues(given, files) {
 	if (values.backButtonCorner === "bottom-right" || values.backButtonCorner === "top-left") {
 		out.backButtonCorner = values.backButtonCorner;
 	}
+	if (typeof values.uiDepth === "boolean") out.uiDepth = values.uiDepth;
 
 	// The background: a picture of some kind with its file in the profile,
 	// or a colour. Nothing else makes a profile.

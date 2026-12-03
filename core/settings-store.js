@@ -80,6 +80,13 @@ const DEFAULTS = {
 	// the welcome face's auto-advance timer.
 	backButtonCorner: "bottom-right",
 
+	// Depth on the Settings home (since 2.0.0's lit glass): the glass
+	// and the picture shifting against each other as the pointer moves
+	// or a phone tilts. Off to start with: every frosted box has to blur
+	// what's behind it again on every move, which is heavy on a slower
+	// machine. Turned on and off on the Appearance tab.
+	uiDepth: false,
+
 	// --- Background and glass (since v2) -----------------------------
 	// What's behind OmniCore's own pages: "plain" is the Default (black,
 	// or Beige Cream with black text), "picture", "animated" and

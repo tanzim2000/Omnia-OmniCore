@@ -149,6 +149,26 @@ test("admin face: an absurd text size is clamped, not stored", async () => {
 	const body = await response.json();
 	assert.equal(body.uiFontSize, 24, "expected clamping to the maximum");
 });
+
+test("admin face: Depth is off to start with, a switch under the Back button, kept only as true or false", async () => {
+	const page = await (await fetch(`http://127.0.0.1:${PORT}/`, { headers: { cookie } })).text();
+	assert.match(page, /<div class="field depth-switch">/);
+	assert.match(page, /data-value="off"\s+aria-pressed="true">Off</, "off to start with");
+	assert.ok(page.includes('<div class="home-panes">'), "so the strip has no depth");
+
+	const send = (value) =>
+		fetch(`http://127.0.0.1:${PORT}/appearance`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", cookie },
+			body: JSON.stringify({ uiDepth: value })
+		}).then((response) => response.json());
+	assert.equal((await send("yes")).uiDepth, undefined, "not a true or false: ignored");
+	assert.equal((await send(true)).uiDepth, true);
+	const on = await (await fetch(`http://127.0.0.1:${PORT}/`, { headers: { cookie } })).text();
+	assert.ok(on.includes('<div class="home-panes" data-depth="on">'), "the strip starts with depth");
+	assert.match(on, /data-value="on"\s+aria-pressed="true">On</);
+	assert.equal((await send(false)).uiDepth, false);
+});
 // The Updates page is about a release, so these tests say they're
 // running one. With no OMNICORE_VERSION the tests themselves are a
 // development build, which has a page of its own (see dev-build.test.js).

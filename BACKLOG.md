@@ -630,11 +630,12 @@ tabs (the wheel should turn with them), and hear the click (a browser
 only plays sound once the page has been touched). Look at the island over
 a picture, a bright colour and with black text.
 
-Since the lit glass: tilt a real phone on the Settings home (Android
-straight away; an iPhone after allowing it on the first touch of the
-wheel) and check the depth feels like depth, not seasickness. On the
-server's own screen, with a slow GPU, move the pointer around and turn the
-wheel: every box redraws its blur as it shifts, so check it stays smooth.
+Since the lit glass: with Depth on, tilt a real phone on the Settings
+home (Android straight away; an iPhone after allowing it on the first
+touch of the wheel) and check it feels like depth, not seasickness. It's
+off to start with because it was heavy on an i7 8th gen laptop: every
+box blurs again as it shifts. If it's still too heavy when on, the next
+step is moving only the island and the picture, not the boxes.
 
 ## Marketplace pictures: left to do
 

@@ -194,6 +194,16 @@ test("the tabs: one page, the address points at each tab's heading, the scripts 
 	assert.ok(settingsHome.HOME_SCRIPT.includes("if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return true;"), "or with a modifier key");
 	assert.ok(settingsHome.HOME_SCRIPT.includes("mark(inView())"), "the wheel follows the tab in view");
 	assert.ok(settingsHome.HOME_SCRIPT.includes("history.replaceState"), "the address follows the tab");
+
+	// Depth: only with the switch on, and kept light
+	assert.ok(!html.includes("data-depth"), "off unless the switch is on");
+	assert.ok(settingsHome.homeHtml({}, { network: true, depth: true }).includes('<div class="home-panes" data-depth="on">'));
+	const script = settingsHome.HOME_SCRIPT;
+	assert.ok(script.includes("window.omniDepth = turn;"), "the Appearance tab turns it on and off at once");
+	assert.ok(script.includes('on = Boolean(wanted) && !still.matches;'), "never with reduced motion");
+	assert.ok(!/root\.style\.setProperty/.test(script.slice(script.indexOf("// DEPTH"))), "never through a variable the whole page works out again");
+	assert.ok(script.includes('element.style.setProperty("--shift-x"'), "each thing that moves has its own");
+	assert.ok(script.includes("place(track, now.x * -5 + lag, now.y * -4);"), "the strip of boxes moves as one");
 });
 
 test("the movement: one strip scrolling sideways, a grid that grows to the right, the picture panning along", () => {

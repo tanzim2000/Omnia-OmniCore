@@ -307,17 +307,13 @@ function paletteVariables(active) {
 		--segment-blur: blur(var(--glass-blur)) saturate(var(--glass-saturate));
 
 		/* The light: see the palettes and "The light" below. --lit-drop
-		   is a box's two shadows; --depth-x and --depth-y slide them a
-		   little as the Settings home is looked at from another angle
-		   (its depth script), and are 0 everywhere else. */
+		   is a box's two shadows. */
 		--lit-face: ${active.litFace};
 		--lit-ring: ${active.litRing};
 		--lit-sheen: radial-gradient(130% 70% at 8% 0%, ${active.litSheen}, transparent 60%);
 		--lit-raised: ${active.litRaised};
 		--lit-pressed: ${active.litPressed};
-		--lit-drop:
-			calc(2px + var(--depth-x, 0px)) calc(3px + var(--depth-y, 0px)) 4px ${active.litShadowNear},
-			calc(10px + 3 * var(--depth-x, 0px)) calc(18px + 3 * var(--depth-y, 0px)) 42px ${active.litShadowFar};
+		--lit-drop: 2px 3px 4px ${active.litShadowNear}, 10px 18px 42px ${active.litShadowFar};
 		--grain: ${GRAIN};
 
 		--flash: ${active.flash};
@@ -1380,9 +1376,9 @@ function settingsPagesCss() {
 	.corner-mark-bottom-right { bottom: 1.25em; right: 0.75em; }
 
 	/* Background's Back button switch: two halves, the width of the box */
-	.back-corner { margin-top: 10px; }
-	.back-corner .tabs { display: flex; }
-	.back-corner .tab-btn { flex: 1; }
+	.back-corner, .depth-switch { margin-top: 10px; }
+	.back-corner .tabs, .depth-switch .tabs { display: flex; }
+	.back-corner .tab-btn, .depth-switch .tab-btn { flex: 1; }
 	.backdrop-preview.plain { background: var(--bg); color: var(--fg-muted); font-size: 0.9em; }
 
 	/* Its tint choices: None, Match the picture, a few colours, a picker */
@@ -2542,7 +2538,7 @@ const SETTINGS_HOME_CSS = `
 		filter: drop-shadow(1px 0 0 rgba(255, 255, 255, 0.14))
 			drop-shadow(-1px 0 0 rgba(255, 255, 255, 0.26))
 			drop-shadow(0 1px 0 rgba(255, 255, 255, 0.16))
-			drop-shadow(calc(5px + var(--depth-x, 0px)) calc(10px + var(--depth-y, 0px)) 18px rgba(0, 0, 0, 0.5));
+			drop-shadow(5px 10px 18px rgba(0, 0, 0, 0.5));
 		transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.05);
 	}
 
@@ -2621,8 +2617,8 @@ const SETTINGS_HOME_CSS = `
 		box-shadow:
 			inset 1px 1px 0 rgba(255, 255, 255, 0.22),
 			inset -1px -1px 0 rgba(0, 0, 0, 0.55),
-			calc(3px + var(--depth-x, 0px)) calc(6px + var(--depth-y, 0px)) 12px rgba(0, 0, 0, 0.42),
-			calc(12px + 3 * var(--depth-x, 0px)) calc(22px + 3 * var(--depth-y, 0px)) 44px rgba(0, 0, 0, 0.32);
+			3px 6px 12px rgba(0, 0, 0, 0.42),
+			12px 22px 44px rgba(0, 0, 0, 0.32);
 		transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.05);
 	}
 
@@ -2841,26 +2837,25 @@ const SETTINGS_HOME_CSS = `
 		transform: translateX(calc(var(--pan, 0) * -75vw));
 	}
 
-	/* Depth (since 2.0.0's lit glass): the picture is far away, the boxes
-	   near and the island nearer still. Looked at from another angle (the
-	   pointer moving across the screen, or a phone tilting) they shift
-	   against each other, the picture one way and the glass the other,
-	   and the shadows slide over the picture (--depth-x/y, in --lit-drop).
-	   As the wheel turns the strip, the boxes trail it a little and
-	   settle (--lag). The script (depth, in settings-home.js) sets
-	   html.depth and the numbers: --look-x and --look-y from -1 to 1,
-	   --lag in pixels. "translate" and "scale" rather than "transform",
-	   which the pan, a lifted box and the island's coming and going use
-	   already: the two add up. With reduced motion nothing moves. */
-	html.depth body.settings-home .omni-backdrop {
-		translate: calc(var(--look-x, 0) * 16px) calc(var(--look-y, 0) * 12px);
-		/* A little bigger, so moving it never shows its edge */
-		scale: 1.04;
+	/* Depth (since 2.0.0's lit glass, with the Depth switch on, which
+	   the script marks html.depth): the picture, the strip of boxes and
+	   the island shift against each other as the pointer moves or a
+	   phone tilts. The script (depth, in settings-home.js) gives each
+	   its own --shift-x and --shift-y. Registered as not passed down to
+	   what's inside, so changing them on the strip doesn't make the
+	   browser work out every box in it again on every frame: that's what
+	   made the first version heavy. "translate" and "scale" add up with
+	   the "transform" the pan, a lifted box and the island's coming and
+	   going use already. */
+	@property --shift-x { syntax: "<length>"; inherits: false; initial-value: 0px; }
+	@property --shift-y { syntax: "<length>"; inherits: false; initial-value: 0px; }
+	html.depth body.settings-home .omni-backdrop,
+	html.depth .home-track,
+	html.depth .island {
+		translate: var(--shift-x) var(--shift-y);
 	}
-	html.depth .home-bento > .segment {
-		translate: calc(var(--look-x, 0) * -5px + var(--lag, 0) * 1px) calc(var(--look-y, 0) * -4px);
-	}
-	html.depth .island { translate: calc(var(--look-x, 0) * -7px) calc(var(--look-y, 0) * -5px); }
+	/* The picture a little bigger, so moving it never shows its edge */
+	html.depth body.settings-home .omni-backdrop { scale: 1.04; }
 
 	@media (prefers-reduced-motion: reduce) {
 		.notch, .island { transition: none; }

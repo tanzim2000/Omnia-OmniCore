@@ -862,6 +862,11 @@ function backgroundPanel(settings, options) {
 	// corner on the preview. Saved, then the page reloads to move it.
 	const topLeft = settings.backButtonCorner === "top-left";
 
+	// Depth on the Settings home, under it: the same kind of switch, Off
+	// or On. Shown at once (the page starts or stops it), kept with Save.
+	// Off to start with, as it's heavy on a slower machine.
+	const depth = settings.uiDepth === true;
+
 	// The preview is the way to change what's behind the pages: it dims on
 	// hover and says "Change background", and opens the dialog below
 	const backgroundBox = `
@@ -894,6 +899,21 @@ function backgroundPanel(settings, options) {
 								aria-pressed="${topLeft}">Top left</button>
 							<button type="button" class="tab-btn${topLeft ? "" : " active"}" data-value="bottom-right"
 								aria-pressed="${!topLeft}">Bottom right</button>
+						</div>
+					</div>
+
+					<div class="field depth-switch">
+						<label id="depth-label">Depth ${infoTip(
+							"On the Settings home, the picture is far away and the glass near: move the pointer, or tilt " +
+								"a phone, and they shift against each other. Every box blurs what's behind it again as it " +
+								"moves, so it's heavy on a slower machine. Never with reduced motion.",
+							"About depth"
+						)}</label>
+						<div class="tabs" id="depth-tabs" role="group" aria-labelledby="depth-label">
+							<button type="button" class="tab-btn${depth ? "" : " active"}" data-value="off"
+								aria-pressed="${!depth}">Off</button>
+							<button type="button" class="tab-btn${depth ? " active" : ""}" data-value="on"
+								aria-pressed="${depth}">On</button>
 						</div>
 					</div>
 				</div>
@@ -1435,8 +1455,9 @@ function backgroundPanel(settings, options) {
 		const backButton = document.querySelector("body > .floating");
 		const cornerMark = document.querySelector(".corner-mark");
 
-		// The Back button's corner as shown now
+		// The Back button's corner as shown now, and whether there's depth
 		let corner = document.querySelector("#corner-tabs .tab-btn.active").dataset.value;
+		let depth = document.querySelector("#depth-tabs .tab-btn.active").dataset.value === "on";
 
 		function snapshot() {
 			return JSON.stringify({
@@ -1447,7 +1468,8 @@ function backgroundPanel(settings, options) {
 				brightness: brightness ? Number(brightness.value) : 0,
 				fontColour: fontColour,
 				size: Number(size.value),
-				corner: corner
+				corner: corner,
+				depth: depth
 			});
 		}
 		let saved = snapshot();
@@ -1521,6 +1543,24 @@ function backgroundPanel(settings, options) {
 			});
 		}
 
+		// Depth: started or stopped at once by the Settings home's own
+		// script (window.omniDepth), which isn't there in Getting Started
+		function showDepth(on) {
+			depth = on;
+			for (const tab of document.querySelectorAll("#depth-tabs .tab-btn")) {
+				const active = (tab.dataset.value === "on") === on;
+				tab.classList.toggle("active", active);
+				tab.setAttribute("aria-pressed", active ? "true" : "false");
+			}
+			if (window.omniDepth) window.omniDepth(on);
+		}
+		for (const tab of document.querySelectorAll("#depth-tabs .tab-btn")) {
+			tab.addEventListener("click", function () {
+				showDepth(tab.dataset.value === "on");
+				changed(null);
+			});
+		}
+
 		// Sends one part of the tab; says so only when it couldn't
 		async function sendPart(address, body) {
 			const response = await fetch(address, {
@@ -1551,8 +1591,8 @@ function backgroundPanel(settings, options) {
 					fontColour: fontColour,
 					recheck: glassTouched && !fontLast
 				});
-				if (was.size !== Number(size.value) || was.corner !== corner) {
-					await sendPart(BASE + "/appearance", { uiFontSize: Number(size.value), backButtonCorner: corner });
+				if (was.size !== Number(size.value) || was.corner !== corner || was.depth !== depth) {
+					await sendPart(BASE + "/appearance", { uiFontSize: Number(size.value), backButtonCorner: corner, uiDepth: depth });
 				}
 				// What the server kept (the same, as it works it out the
 				// same way)
@@ -1592,6 +1632,7 @@ function backgroundPanel(settings, options) {
 			fontColour = was.fontColour;
 			showSize(was.size);
 			showCorner(was.corner);
+			showDepth(was.depth);
 			glassTouched = false;
 			fontLast = false;
 			preview();
@@ -2338,6 +2379,8 @@ function attachAppearanceRoutes(app, base, guard) {
 		) {
 			patch.backButtonCorner = body.backButtonCorner;
 		}
+
+		if (typeof body.uiDepth === "boolean") patch.uiDepth = body.uiDepth;
 
 		if (body.uiFontSize !== undefined) {
 			// Clamped rather than trusted: this value goes straight into
@@ -3639,7 +3682,7 @@ function startAdminFace() {
 				resources: resourcesPane,
 				system: systemPane
 			},
-			{ network: !(networkAbility && networkAbility.canChange === false) }
+			{ network: !(networkAbility && networkAbility.canChange === false), depth: settings.uiDepth === true }
 		) + `
 			${pane.modals}
 			${updates.majorModal}

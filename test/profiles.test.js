@@ -221,6 +221,7 @@ test("values: what goes into CSS is held to strict shapes", () => {
 			glassDim: 1e9,
 			fontColour: "pink",
 			backButtonCorner: "bottom-left",
+			uiDepth: "on",
 			locationLabel: "not a look setting"
 		},
 		{}
@@ -234,6 +235,8 @@ test("values: what goes into CSS is held to strict shapes", () => {
 	assert.equal(clean.glassDim, backdrop.DIM_MOST);
 	assert.equal(clean.fontColour, undefined);
 	assert.equal(clean.backButtonCorner, undefined);
+	assert.equal(clean.uiDepth, undefined, "depth is true or false, nothing else");
+	assert.equal(profiles.cleanValues({ uiDepth: true }, {}).uiDepth, true);
 	assert.equal(clean.locationLabel, undefined);
 
 	// A font's name only with the font in it

@@ -46,11 +46,12 @@
 //
 // DEPTH (since 2.0.0's lit glass)
 //
-// The picture is far away, the boxes near and the island nearer still.
-// Move the pointer across the screen, or tilt a phone, and they shift
-// against each other, as if you were looking from another angle, with the
-// shadows sliding over the picture. As the wheel turns the strip, the
-// boxes trail it a little and settle. Nothing moves with reduced motion.
+// With the Depth switch on (the Appearance tab; off to start with), the
+// picture is far away, the boxes near and the island nearer still. Move
+// the pointer across the screen, or tilt a phone, and they shift against
+// each other, as if you were looking from another angle. As the wheel
+// turns the strip, the boxes trail it a little and settle. Nothing moves
+// with reduced motion.
 //
 // On a phone held upright (under 42em wide) the notch is in the middle of
 // the top edge and the island floats at the bottom, above the home bar,
@@ -211,7 +212,7 @@ function homeHtml(panes, status) {
 	<script>${STARTING_TAB_SCRIPT}</script>
 	<header class="home-head">${notchHtml()}${islandHtml(status)}
 	</header>
-	<div class="home-panes">
+	<div class="home-panes"${status && status.depth ? ' data-depth="on"' : ""}>
 		<div class="home-track">
 			${TABS.map(
 				(tab) => `
@@ -689,47 +690,80 @@ const HOME_SCRIPT = `
 // DEPTH
 //
 // The picture far away, the glass near: look at the page from another
-// angle and they shift against each other (the look is in ui-theme.js,
-// under "Depth"). Where you're looking from is the pointer's place on the
-// screen, or, on a phone, how it's tilted. As the strip moves the boxes
-// trail it a little, then settle. Only ever drawn while something is
-// moving: once everything has settled, nothing runs.
+// angle and they shift against each other. Where you're looking from is
+// the pointer's place on the screen, or, on a phone, how it's tilted. As
+// the strip moves, the boxes trail it a little, then settle. Only while
+// the Depth switch on the Appearance tab is on (the strip's data-depth
+// when the page is drawn; window.omniDepth(true or false) as it's
+// switched), and never with reduced motion.
+//
+// It's kept light: three things move (the picture, the strip of boxes
+// and the island), each by its own --shift-x and --shift-y, which the
+// stylesheet registers as not passed down (@property), so moving one
+// never makes the browser work the rest of the page out again. The
+// shadows stay where they are. Nothing runs once everything has settled.
+// What it can't avoid is the glass blurring what's behind it again as it
+// moves.
 (function () {
 	var root = document.documentElement;
 	var strip = document.querySelector(".home-panes");
 	var still = window.matchMedia("(prefers-reduced-motion: reduce)");
-	if (!strip || still.matches) return;
-	root.classList.add("depth");
+	if (!strip) return;
+	var track = strip.querySelector(".home-track");
+	var island = document.querySelector(".island");
+	var picture = function () { return document.querySelector(".omni-backdrop"); };
 
+	var on = false;
 	var want = { x: 0, y: 0 };   // where we're looking from: -1 to 1 each way
 	var now = { x: 0, y: 0 };    // where it's drawn, easing towards want
 	var lag = 0;                 // how far the boxes trail the strip, in px
 	var lastLeft = strip.scrollLeft;
 	var frame = null;
 
+	function place(element, x, y) {
+		if (!element) return;
+		element.style.setProperty("--shift-x", x.toFixed(2) + "px");
+		element.style.setProperty("--shift-y", y.toFixed(2) + "px");
+	}
 	function draw() {
 		frame = null;
+		if (!on) return;
 		// A little of the way there each frame, so it glides
 		now.x += (want.x - now.x) * 0.08;
 		now.y += (want.y - now.y) * 0.08;
 		lag *= 0.86;
-		root.style.setProperty("--look-x", now.x.toFixed(4));
-		root.style.setProperty("--look-y", now.y.toFixed(4));
-		root.style.setProperty("--lag", lag.toFixed(2));
-		// The shadows lie on the far picture, so they slide the other way
-		root.style.setProperty("--depth-x", (now.x * -4).toFixed(2) + "px");
-		root.style.setProperty("--depth-y", (now.y * -3).toFixed(2) + "px");
-		var moving = Math.abs(want.x - now.x) > 0.002 || Math.abs(want.y - now.y) > 0.002 || Math.abs(lag) > 0.05;
-		if (moving) wake();
+		place(picture(), now.x * 16, now.y * 12);
+		place(track, now.x * -5 + lag, now.y * -4);
+		place(island, now.x * -7, now.y * -5);
+		if (Math.abs(want.x - now.x) > 0.002 || Math.abs(want.y - now.y) > 0.002 || Math.abs(lag) > 0.05) wake();
 	}
 	function wake() {
-		if (!frame) frame = requestAnimationFrame(draw);
+		if (on && !frame) frame = requestAnimationFrame(draw);
 	}
+
+	// Turned on or off (html.depth); off, everything back where it was
+	function turn(wanted) {
+		on = Boolean(wanted) && !still.matches;
+		root.classList.toggle("depth", on);
+		if (!on) {
+			if (frame) cancelAnimationFrame(frame);
+			frame = null;
+			want.x = want.y = now.x = now.y = lag = 0;
+			[picture(), track, island].forEach(function (element) {
+				if (element) {
+					element.style.removeProperty("--shift-x");
+					element.style.removeProperty("--shift-y");
+				}
+			});
+		}
+	}
+	window.omniDepth = turn;
+	turn(strip.getAttribute("data-depth") === "on");
 
 	// A mouse or a pen: its place on the screen. (A finger only taps and
 	// swipes; it doesn't hover.)
 	window.addEventListener("pointermove", function (event) {
-		if (event.pointerType === "touch") return;
+		if (!on || event.pointerType === "touch") return;
 		want.x = (event.clientX / window.innerWidth - 0.5) * 2;
 		want.y = (event.clientY / window.innerHeight - 0.5) * 2;
 		wake();
@@ -739,26 +773,25 @@ const HOME_SCRIPT = `
 		wake();
 	});
 
-	// A phone: how it's tilted, from however it was held when the page
-	// opened, which slowly becomes the new "straight on" so holding it at
-	// another angle for a while doesn't leave everything shifted
+	// A phone: how it's tilted, from however it was held to start with,
+	// which slowly becomes the new "straight on" so holding it at another
+	// angle for a while doesn't leave everything shifted
 	var rest = null;
-	function tilt(event) {
-		if (event.gamma === null || event.beta === null) return;
+	window.addEventListener("deviceorientation", function (event) {
+		if (!on || event.gamma === null || event.beta === null) return;
 		if (!rest) rest = { x: event.gamma, y: event.beta };
 		rest.x += (event.gamma - rest.x) * 0.01;
 		rest.y += (event.beta - rest.y) * 0.01;
 		want.x = Math.max(-1, Math.min(1, (event.gamma - rest.x) / 20));
 		want.y = Math.max(-1, Math.min(1, (event.beta - rest.y) / 20));
 		wake();
-	}
-	window.addEventListener("deviceorientation", tilt);
+	});
 	// An iPhone shares its tilt only once asked, and only asks after a
-	// tap: the first time the wheel is touched
-	var askTilt = window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function";
+	// tap: the first time the wheel is touched with depth on
 	var wheel = document.querySelector(".island-wheel");
-	if (askTilt && wheel) {
+	if (wheel && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") {
 		wheel.addEventListener("touchend", function ask() {
+			if (!on) return;
 			wheel.removeEventListener("touchend", ask);
 			DeviceOrientationEvent.requestPermission().catch(function () {});
 		});
@@ -768,7 +801,7 @@ const HOME_SCRIPT = `
 	// little of how far it went, never more than 18px
 	strip.addEventListener("scroll", function () {
 		var left = strip.scrollLeft;
-		lag = Math.max(-18, Math.min(18, lag + (left - lastLeft) * 0.25));
+		if (on) lag = Math.max(-18, Math.min(18, lag + (left - lastLeft) * 0.25));
 		lastLeft = left;
 		wake();
 	}, { passive: true });
