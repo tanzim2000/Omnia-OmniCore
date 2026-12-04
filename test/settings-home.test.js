@@ -136,20 +136,29 @@ test("the notch: the page's heading, and nothing else", () => {
 	assert.ok(!notch.includes("<svg"));
 });
 
-test("the island: the wheel and the Wi-Fi circle, nothing else", () => {
+test("the island: the wheel and the signal lamp, set into walnut, nothing else", () => {
 	const island = settingsHome.islandHtml({ network: true });
-	assert.ok(island.indexOf("island-wheel") < island.indexOf("island-wifi"), "in that order");
-	assert.ok(!island.includes("health"), "no health circle");
-	assert.ok(island.includes('<a class="island-wifi" href="/network" aria-label="Network">'), "it opens the Network page");
+	assert.ok(island.indexOf("island-tray") < island.indexOf("island-wheel") && island.indexOf("island-wheel") < island.indexOf("island-lamp"), "the wood, then the wheel, then the lamp");
+	assert.ok(island.includes('<canvas class="island-tray" aria-hidden="true"></canvas>'), "the wood is drawn, not a picture");
+	assert.ok(!island.includes("health") && !island.includes("island-wifi"), "no health circle, no Wi-Fi circle");
+	assert.ok(island.includes('<a class="island-lamp" href="/network" aria-label="Network"><div class="omni-lamp" data-resting="unknown" data-state="unknown"'), "the lamp opens the Network page, unlit until the page asks");
 	assert.match(island, /<div class="wheel-drum" role="slider" tabindex="0" aria-label="Settings tab"\s+aria-valuemin="0" aria-valuemax="3"/, "a slider for the keyboard and screen readers");
 	for (const [id, label] of [["general", "General"], ["appearance", "Appearance"], ["resources", "Resources"], ["system", "System"]]) {
 		assert.ok(island.includes(`<a href="#${id}" data-tab="${id}">${label}</a>`), `${id}, a plain link without the script`);
 	}
 	assert.ok(!island.includes("http"), "nothing from the internet");
 
-	// No Network page to open: a plain circle
-	assert.ok(settingsHome.islandHtml({ network: false }).includes('<span class="island-wifi" role="img" aria-label="Network">'));
-	assert.ok(settingsHome.islandHtml().includes('<a class="island-wifi" href="/network"'));
+	// No Network page to open: the lamp unlit with an Ethernet port, and not a link
+	const plain = settingsHome.islandHtml({ network: false });
+	assert.ok(plain.includes('<span class="island-lamp"><div class="omni-lamp" data-resting="not-supported" data-state="not-supported"'));
+	assert.ok(!plain.includes('href="/network"'));
+	assert.ok(settingsHome.islandHtml().includes('<a class="island-lamp" href="/network"'));
+
+	// Once the page is open: the wood drawn, and the lamp set from how the Wi-Fi is
+	assert.ok(settingsHome.ISLAND_LAMP_SCRIPT.includes("OmniTray.mount(island)"));
+	assert.ok(settingsHome.ISLAND_LAMP_SCRIPT.includes('fetch("/network/now"'));
+	assert.ok(settingsHome.ISLAND_LAMP_SCRIPT.includes("OmniLamp.fromBars(card.bars)"));
+	new Function(settingsHome.ISLAND_LAMP_SCRIPT);
 });
 
 test("the wheel: drawn by the central theme, turning with the strip", () => {
@@ -470,6 +479,6 @@ test("the island: the wheel's straight edge on the second third, room above it, 
 	assert.ok(phone.includes("bottom: calc(0.9em + env(safe-area-inset-bottom, 0px));"), "above the home bar");
 	assert.ok(phone.includes(".notch { right: auto; left: 50%; transform: translateX(-50%); }"), "the notch in the middle");
 	assert.ok(css.includes("body.settings-home > .floating.bottom-right { bottom: auto; top: 1.25em;"), "the sign-out button goes to the top");
-	assert.ok(css.includes("html.omni-arriving .notch, html.omni-arriving .island > * { animation: none; }"), "still with reduced motion");
+	assert.ok(css.includes("html.omni-arriving .notch, html.omni-arriving .island > :not(.island-tray) { animation: none; }"), "still with reduced motion");
 	assert.ok(!settingsHome.TABS.some((tab) => tab.label.includes("\u2014")));
 });

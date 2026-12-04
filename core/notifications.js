@@ -341,7 +341,7 @@ function releaseHeld(faceId) {
 // The overlay itself
 //
 // Built out of the Default UI's look -- its segments, its colours, its
-// font, the timer lamp -- so a notification reads as part of OmniCore
+// font, the timer -- so a notification reads as part of OmniCore
 // rather than something bolted on. See
 // docs/planning/default-ui-architecture.md.
 //
@@ -382,14 +382,17 @@ function overlayStyles(mode) {
 // The client half. Injected into a page by whoever is rendering it, and
 // written to do nothing at all until a notification actually arrives --
 // no element exists in the page before then.
-const OVERLAY_SCRIPT = `
+// It starts with the central timer's own script (ui-theme.js), which
+// draws the countdown in the corner.
+const OVERLAY_SCRIPT = theme.TIMER_SCRIPT + `
 	(function () {
 		// One at a time, in the order they arrived. Two notifications
 		// stacked on top of each other is two nobody reads.
 		var queue = [];
 		var showing = false;
 		var layer = null;
-		var lamp = null;
+		var timerBox = null;
+		var timer = null;
 		var ticker = null;
 
 		// The most that wait their turn. Each one holds the screen for up
@@ -418,11 +421,9 @@ const OVERLAY_SCRIPT = `
 						'<div class="omni-note-links"></div>' +
 					'</div>' +
 				'</div>' +
-				'<div class="omni-note-timer">' +
-					'<div class="omni-note-lamp"></div>' +
-				'</div>';
+				'<div class="omni-timer" role="timer" aria-label="Time left on this notification"></div>';
 			document.body.appendChild(layer);
-			lamp = layer.querySelector(".omni-note-lamp");
+			timerBox = layer.querySelector(".omni-timer");
 		}
 
 		function finish() {
@@ -516,7 +517,10 @@ const OVERLAY_SCRIPT = `
 			var total = Number(note.seconds) || 30;
 			var left = total;
 
-			lamp.style.setProperty("--remaining", "1");
+			// The timer, drawn again for this one (it may run longer or
+			// shorter than the last), full to start with
+			if (timer) timer.stop();
+			timer = OmniTimer.mount(timerBox, { total: total });
 
 			// Force the browser to notice the starting state before the
 			// class changes it, or there is nothing to animate from
@@ -525,7 +529,7 @@ const OVERLAY_SCRIPT = `
 
 			ticker = setInterval(function () {
 				left -= 1;
-				lamp.style.setProperty("--remaining", String(Math.max(0, left / total)));
+				timer.set(Math.max(0, left));
 
 				if (left <= 0) {
 					finish();

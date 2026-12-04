@@ -107,7 +107,7 @@ test("marketplace pages: boots signed in", async () => {
 	cookie = await signIn(PORT);
 });
 
-test("marketplace home: header, pinned toolbar, and one row per listing", async () => {
+test("marketplace home: header, pinned toolbar, and one card per listing", async () => {
 	const { status, html } = await get("/marketplace");
 	assert.equal(status, 200);
 
@@ -115,30 +115,31 @@ test("marketplace home: header, pinned toolbar, and one row per listing", async 
 	assert.ok(html.includes('class="segment market-head"'), "the header segment");
 	assert.ok(html.includes('<a class="glass market-action" href="/marketplace/sources">Sources</a>'));
 
-	// Search, the shared Modules / Themes switch, and the count, in the
-	// shared toolbar row
+	// Search and the shared Modules / Themes switch in the shared toolbar
+	// row, and no count any more
 	assert.ok(html.includes('class="segment toolbar market-toolbar"'), "the toolbar");
 	assert.ok(html.includes('class="tabs"'), "the shared switch");
 	assert.ok(html.includes("data-market-search"), "the search box");
-	assert.ok(html.includes("2 items available"), "the count, for the Modules tab");
+	assert.ok(!html.includes("items available") && !html.includes("data-market-count"), "no count");
 
-	// A row per listing, in the grid that fits as many columns as it can
-	assert.ok(html.includes('class="market-list"'));
-	assert.equal((html.match(/class="segment clickable market-item"/g) || []).length, 3);
+	// A card per listing, in a masonry of three columns, or two, or rows
+	assert.ok(html.includes('class="masonry market-masonry" data-masonry="54:3,34:2"'), "the masonry");
+	assert.ok(html.includes("window.OmniMasonry"), "and the central theme's script that lays it out");
+	assert.equal((html.match(/class="segment clickable market-card"/g) || []).length, 3);
 	assert.ok(html.includes('<div class="market-by">by tanzim2000</div>'), "the author line");
 
-	// Installed is a green label, not a button; Install is a glass button
+	// Installed is a quiet label, not a button; Install stands out
+	assert.ok(html.includes('<span class="market-action is-installed">&#10003; Installed</span>'), "Installed");
 	assert.ok(
-		html.includes('<span class="btn-glossy btn-glossy-green market-action">&#10003; Installed</span>'),
-		"Installed"
-	);
-	assert.ok(
-		html.includes('<button type="button" class="glass market-action" data-install="world-clock" data-kind="module">Install</button>'),
+		html.includes('<button type="button" class="market-action is-install" data-install="world-clock" data-kind="module">Install</button>'),
 		"Install"
 	);
 
-	// The old grid that scrolled inside itself is gone
-	assert.doesNotMatch(html, /market-grid|market-wide|class="btn"/);
+	// The licence is on the listing's own page, not on the card
+	assert.ok(!/class="market-card"[^]*0BSD[^]*market-masonry/.test(html.split("data-no-match")[0]), "no licence on a card");
+
+	// The old grid that scrolled inside itself is gone, and so are the rows
+	assert.doesNotMatch(html, /market-grid|market-wide|class="btn"|market-item|market-tags/);
 });
 
 test("marketplace home: an unreachable registry says so, with a way to retry", async () => {
@@ -248,26 +249,28 @@ async function withVersion(version, run) {
 	}
 }
 
-// The tags under one listing's description on the Marketplace home
-function tagsOf(html, id) {
-	const row = html.split('class="segment clickable market-item"').find((part) => part.includes(`/${id}"`)) || "";
-	const tags = row.split('class="market-tags">')[1] || "";
-	return [...tags.split("</div>")[0].matchAll(/<span class="provides-tag( warn)?">([^<]*)<\/span>/g)].map((m) => (m[1] ? "!" : "") + m[2]);
+// One card on the Marketplace home: its chips (what it does), and what
+// its footer says it needs ("!" in front when it's drawn as a warning)
+function cardOf(html, id) {
+	const card = html.split('class="segment clickable market-card"').find((part) => part.includes(`/${id}"`)) || "";
+	const chips = [...((card.split('class="market-chips">')[1] || "").split("</div>")[0]).matchAll(/<span class="market-chip"><svg[^]*?<\/svg>([^<]*)<\/span>/g)].map((m) => m[1]);
+	const needs = (card.match(/<span class="market-needs( warn)?">([^<]*)<\/span>/) || []);
+	return { chips, needs: needs[2] ? (needs[1] ? "!" : "") + needs[2] : "", card };
 }
 
-test("marketplace traits: the listing row shows what a module does beyond its tile", () =>
+test("marketplace traits: a card shows what a module does, and the OmniCore it needs in its footer", () =>
 	withVersion("v1.19.6", async () => {
 		const { html } = await get("/marketplace");
 
-		assert.deepEqual(tagsOf(html, "world-clock"), [
-			"Runs in the background",
-			"Takes input",
-			"OmniCore 1.19.0 or newer"
-		], "notifies: \"yes\" isn't true, so no Sends notifications");
-		assert.deepEqual(tagsOf(html, "weather"), ["OmniCore 1.0.0 or newer"]);
-		assert.deepEqual(tagsOf(html, "windows8"), ["OmniCore 1.0.0 or newer"], "a theme never runs in the background");
+		const clock = cardOf(html, "world-clock");
+		assert.deepEqual(clock.chips, ["Runs in the background", "Takes input"], "notifies: \"yes\" isn't true, so no Sends notifications");
+		assert.equal(clock.needs, "OmniCore 1.19.0+");
 
-		// The tags are part of what search matches on
+		assert.deepEqual(cardOf(html, "weather").chips, [], "nothing it does beyond its tile: no chips at all");
+		assert.equal(cardOf(html, "weather").needs, "OmniCore 1.0.0+");
+		assert.deepEqual(cardOf(html, "windows8").chips, [], "a theme never runs in the background");
+
+		// What it does is part of what search matches on
 		assert.match(html, /data-search="world clock [^"]*runs in the background[^"]*"/);
 	}));
 
@@ -285,7 +288,11 @@ test("marketplace traits: a listing's own page says the same, one sentence each"
 test("marketplace traits: a module this OmniCore is too old for says so, in red", () =>
 	withVersion("v1.18.0", async () => {
 		const home = await get("/marketplace");
-		assert.deepEqual(tagsOf(home.html, "world-clock"), ["Runs in the background", "Takes input", "!Needs OmniCore 1.19.0"]);
+		const clock = cardOf(home.html, "world-clock");
+		assert.deepEqual(clock.chips, ["Runs in the background", "Takes input"]);
+		assert.equal(clock.needs, "!Needs OmniCore 1.19.0");
+		// Its card's Install can't be pressed either
+		assert.ok(clock.card.includes('<button type="button" class="glass market-action" disabled>Install</button>'));
 
 		const page = await get("/marketplace/modules/world-clock");
 		assert.ok(page.html.includes('<li class="warn">Needs OmniCore 1.19.0 or newer. This one is 1.18.0, so it can'));
@@ -293,6 +300,37 @@ test("marketplace traits: a module this OmniCore is too old for says so, in red"
 		// Its Install button can't be pressed: installing would be refused
 		assert.ok(page.html.includes('<button type="button" class="glass market-action" disabled>Install</button>'));
 		assert.ok(!page.html.includes('data-install="world-clock"'));
+	}));
+
+test("marketplace cards: an installed module with a newer reviewed version offers Update", () =>
+	withVersion("v1.19.6", async () => {
+		const realList = marketplace.listAvailable;
+		marketplace.listAvailable = async () => ({
+			modules: [
+				{ id: "fresh", name: "Fresh", minOmniCore: "1.0.0", installed: true, updateAvailable: true, updateCompatible: true },
+				{ id: "stuck", name: "Stuck", minOmniCore: "1.20.0", installed: true, updateAvailable: true, updateCompatible: false }
+			],
+			themes: [],
+			sourceFailures: []
+		});
+
+		try {
+			const { html } = await get("/marketplace");
+
+			// Update is the same install, told it's an update
+			const fresh = cardOf(html, "fresh");
+			assert.ok(fresh.card.includes('<button type="button" class="market-action is-update" data-install="fresh" data-kind="module" data-update="1">Update</button>'));
+			assert.equal(fresh.needs, "OmniCore 1.0.0+");
+			assert.ok(html.includes("update: updating"), "the button's script sends update: true");
+
+			// An update this OmniCore is too old for can't be pressed, and the
+			// footer says why
+			const stuck = cardOf(html, "stuck");
+			assert.ok(stuck.card.includes('<button type="button" class="glass market-action" disabled>Update</button>'));
+			assert.equal(stuck.needs, "!Update needs OmniCore 1.20.0");
+		} finally {
+			marketplace.listAvailable = realList;
+		}
 	}));
 
 test("marketplace traits: a listing with none of it has no tags and no Good to know", async () => {
@@ -305,7 +343,7 @@ test("marketplace traits: a listing with none of it has no tags and no Good to k
 
 	try {
 		const home = await get("/marketplace");
-		assert.ok(!home.html.includes('class="market-tags"'));
+		assert.ok(!home.html.includes('class="market-chips"'));
 
 		const page = await get("/marketplace/modules/plain");
 		assert.ok(!page.html.includes("Good to know"));

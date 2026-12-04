@@ -1490,28 +1490,80 @@ function settingsPagesCss() {
 		-webkit-backdrop-filter: blur(max(var(--glass-blur), 16px)) saturate(var(--glass-saturate));
 	}
 
-	/* As many columns as fit, each at least 30em wide: one on a phone, two
-	   on a laptop, three on a wide screen. .market's max-width is what
-	   stops a fourth. min() keeps one column from being wider than a
-	   narrow phone screen. Measured in em, so a bigger text size in
-	   Settings means fewer, wider columns. */
-	.market-list {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(30em, 100%), 1fr));
-		gap: 1em;
-	}
+	/* The listings, in a masonry (see "Masonry"): three columns on a
+	   wide screen, two on a narrower one, and on a phone the rows they
+	   always were. */
 
-	/* One listing: name, author and description on the left, its button
-	   on the right. The box is a .segment.clickable. */
-	.market-item {
+	/* One listing, a card: its icon, name, author and a short
+	   description, centred; then what it does (only what it really does:
+	   runs in the background, takes input, sends notifications), one
+	   chip under another; then a footer with the OmniCore it needs on
+	   the left and its button on the right, along the card's bottom edge
+	   however tall the card is. The card is a .segment.clickable; the
+	   whole of it opens the listing's own page, except the button. */
+	.market-card {
 		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		padding-bottom: 0;
+		overflow: hidden;
+	}
+	.market-card > .market-icon { align-self: center; margin-bottom: 0.8em; }
+	.market-card-text { display: flex; flex-direction: column; align-items: center; min-width: 0; width: 100%; }
+	.market-card h3 { margin: 0; font-size: 1.12em; font-weight: 600; line-height: 1.25; }
+	.market-card .market-by { margin: 0.2em 0 0; }
+	/* A short summary: never more than three lines */
+	.market-card .market-desc {
+		margin-top: 0.65em;
+		display: -webkit-box;
+		-webkit-line-clamp: 3;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.market-chips { display: flex; flex-direction: column; align-items: center; gap: 0.4em; margin-top: 0.85em; }
+	.market-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45em;
+		padding: 0.3em 0.85em 0.3em 0.65em;
+		border: 1px solid var(--glass-border);
+		border-radius: 999em;
+		background: var(--hover-subtle);
+		font-size: 0.78em;
+		line-height: 1.3;
+	}
+	.market-chip svg { width: 1.1em; height: 1.1em; flex: none; }
+	/* The footer: a strip across the bottom of the card, edge to edge */
+	.market-foot {
+		align-self: stretch;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1em;
+		gap: 0.75em;
+		margin: 1.1em -1.25em 0;
+		padding: 0.75em 1em 0.75em 1.25em;
+		border-top: 1px solid var(--segment-border);
+		background: rgba(0, 0, 0, 0.1);
+		text-align: left;
 	}
+	.market-needs { color: var(--fg-muted); font-size: 0.75em; line-height: 1.35; }
+	.market-needs.warn { color: var(--danger); }
 
-	.market-item-text { flex: 1; min-width: 0; }
+	/* On a phone: the rows they always were, the icon on the left, the
+	   words beside it, and the footer under both */
+	.masonry.is-rows > .market-card {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: 1em;
+		align-items: start;
+		text-align: left;
+	}
+	.masonry.is-rows > .market-card > .market-icon { align-self: start; margin: 0; }
+	.masonry.is-rows .market-card-text { align-items: flex-start; }
+	.masonry.is-rows .market-chips { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+	.masonry.is-rows .market-foot { grid-column: 1 / -1; }
 
 	/* A listing's icon: its own picture (an entry's \`icon\` in the
 	   registry, since 2.0.0) or, without one, a tile in a colour of its
@@ -1544,14 +1596,6 @@ function settingsPagesCss() {
 	}
 	.market-initial.big { font-size: 1.9em; width: 2.5em; height: 2.5em; border-radius: 0.58em; }
 
-	/* A narrow screen: the description gets the width beside the icon, and
-	   the button goes on a line of its own under it */
-	@media (max-width: 42em) {
-		.market-item { flex-wrap: wrap; align-items: flex-start; }
-		.market-item > .market-item-text { flex: 1 1 calc(100% - 4.25em); }
-		.market-item > .market-action { margin-left: 4.25em; }
-	}
-
 	/* The registry's banner behind the Marketplace's heading, darkened
 	   towards the bottom so the heading stays readable over any picture.
 	   A banner that won't load is taken away (marketPictureScript) and the
@@ -1583,16 +1627,11 @@ function settingsPagesCss() {
 	.market-head.has-banner h1 { color: #fff; }
 	.market-head.has-banner .lede,
 	.market-head.has-banner .help { color: rgba(255, 255, 255, 0.85); }
-	.market-item h3 { margin: 0; font-size: 1.05em; font-weight: 600; }
 	.market-by { color: var(--fg-muted); font-size: 0.8em; margin: 0.15em 0 0.5em 0; }
 	.market-desc { color: var(--fg-muted); font-size: 0.9em; line-height: 1.4; }
 
-	/* What a listing does beyond its tile (runs in the background, takes
-	   input, sends notifications) and the OmniCore it needs, as small
-	   tags under its description. A requirement this OmniCore doesn't
-	   meet is drawn in the danger colour. */
-	.market-tags { display: flex; flex-wrap: wrap; gap: 0.4em; margin-top: 0.6em; }
-	.market-tags .provides-tag { margin: 0; }
+	/* A requirement this OmniCore doesn't meet, wherever it's shown as a
+	   tag: drawn in the danger colour */
 	.provides-tag.warn { color: var(--danger); border-color: var(--danger-border); opacity: 1; }
 
 	/* The same facts on a listing's own page, one plain sentence each */
@@ -1628,6 +1667,33 @@ function settingsPagesCss() {
 	}
 
 	span.market-action { pointer-events: none; cursor: default; }
+
+	/* On a card: Install stands out (the page's own text colour, filled);
+	   Installed is a fact, not an invitation, so it's quiet, a green
+	   outline; Update is amber, to be noticed. One this OmniCore is too
+	   old for is a plain glass button that can't be pressed, with the
+	   reason beside it in the footer. */
+	.market-foot .market-action { padding: 0.5em 1em; font-size: 0.85em; font-weight: 600; border-radius: 0.6em; font-family: inherit; }
+	.market-action.is-install {
+		color: var(--bg);
+		background: var(--fg);
+		border: 1px solid transparent;
+		box-shadow: var(--lit-raised);
+	}
+	.market-action.is-install:hover:not(:disabled) { filter: brightness(0.92); }
+	.market-action.is-installed {
+		color: var(--success);
+		background: transparent;
+		border: 1px solid var(--success-border);
+		border-radius: 0.6em;
+	}
+	.market-action.is-update {
+		color: #4a2c00;
+		background: #ffcf7a;
+		border: 1px solid #e9ae4a;
+		box-shadow: var(--lit-raised);
+	}
+	.market-action.is-update:hover:not(:disabled) { background: #ffc35a; }
 
 	/* The registry couldn't be read: what went wrong, and a way to try
 	   again, in a box edged in the danger colour */
@@ -2256,63 +2322,11 @@ function otherPagesCss() {
 		border-radius: 0.25em;
 	}
 
-	/* ---------------------------------------------------------------
-	   The auto-advance timer: a small round lamp under a domed glass
-	   lens, echoing the glossy buttons rather than introducing a new
-	   visual idiom. The amber wedge drains as the seconds run out, so
-	   the redirect is never a surprise.
-
-	   Fixed bottom-left, always. The floating back button deliberately
-	   only offers bottom-right and top-left, so the two can never
-	   collide.
-	   --------------------------------------------------------------- */
-	/* Room for the timer at the bottom, so Create a new face never ends
-	   up beside it on a narrow screen */
-	body:where(.welcome-page):has(> .timer) { padding-bottom: calc(1.5em + 3.2em + 1.5em); }
-
-	:where(.welcome-page) .timer {
-		position: fixed;
-		bottom: 1.5em;
-		left: 1.5em;
-		width: 3.2em;
-		height: 3.2em;
-		border-radius: 50%;
-		border: 1px solid var(--glass-border);
-		background: var(--segment-bg);
-		backdrop-filter: blur(12px);
-		overflow: hidden;
-		z-index: 50;
-	}
-
-	/* The lamp itself. A conic gradient is what makes the wedge: the
-	   filled portion is amber, the rest is nothing, and shrinking the
-	   angle drains it like a pie chart losing its slice. */
-	.timer-lamp {
-		position: absolute;
-		inset: 0.45em;
-		border-radius: 50%;
-		background: conic-gradient(
-			#ffb43a calc(var(--remaining) * 1turn),
-			rgba(255, 180, 58, 0.12) 0
-		);
-		box-shadow: 0 0 0.75em rgba(255, 180, 58, 0.35);
-		transition: background 1s linear;
-	}
-
-	/* The dome: a sheen across the upper half, same treatment the glass
-	   buttons get, so the lamp reads as sitting under a lens. */
-	:where(.welcome-page) .timer::after {
-		content: "";
-		position: absolute;
-		top: 0;
-		left: 0;
-		right: 0;
-		height: 50%;
-		background: linear-gradient(
-			to bottom, var(--glass-sheen), transparent
-		);
-		pointer-events: none;
-	}
+	/* The auto-advance timer is the central timer (.omni-timer.in-corner,
+	   see "The timer"), in the bottom-left corner. Room for it at the
+	   bottom, so Create a new face never ends up beside it on a narrow
+	   screen. */
+	body:where(.welcome-page):has(> .omni-timer) { padding-bottom: calc(1.5em + 3.2em + 1.5em); }
 
 	:where(.welcome-page) .face {
 		display: flex;
@@ -2580,13 +2594,14 @@ const SETTINGS_HOME_CSS = `
 	@keyframes notch-drop { from { transform: translateY(-125%); } to { transform: translateY(0); } }
 
 	/* ---------------------------------------------------------------
-	   The island: the wheel and the Wi-Fi circle
+	   The island: the wheel and the signal lamp
 	   ---------------------------------------------------------------
-	   The wheel and the Wi-Fi circle, near the top right with some room
-	   above them, set side by side into a tray of dark glass (since
-	   2.0.0's lit glass), lit like everything else (The light): the tray
-	   bevelled and casting a shadow, the wheel sunk into a slot in it,
-	   the Wi-Fi circle a domed button. The second line of the three (two thirds
+	   The wheel and the signal lamp, near the top right with some room
+	   above them, set side by side into a board of polished walnut (since
+	   2.0.0; dark glass before), lit like everything else (The light): the
+	   board casting a shadow, the wheel sunk into a slot cut in it, the
+	   lamp (see "The signal lamp") in a round hole. The wood is drawn on
+	   the island's .island-tray canvas by TRAY_SCRIPT. The second line of the three (two thirds
 	   across) is where the wheel's left end stops curving and starts
 	   being straight: the wheel starts half its height before it. On a
 	   screen too narrow for that, the island keeps clear of the right
@@ -2605,20 +2620,19 @@ const SETTINGS_HOME_CSS = `
 		display: flex;
 		align-items: center;
 		gap: var(--island-gap);
-		/* The tray: its rim of 0.4em round the two pieces, pulled back up
-		   and left by as much, so the pieces stay where they were. Dark
-		   glass, whatever the page's colours, like the drum. */
+		/* The board: its rim of 0.4em round the two pieces, pulled back up
+		   and left by as much, so the pieces stay where they were. The
+		   wood itself is on the canvas behind them; the board only casts
+		   its shadow here. Walnut whatever the page's colours. */
 		padding: 0.4em;
 		margin: -0.4em 0 0 -0.4em;
 		border-radius: 999em;
-		background: linear-gradient(160deg, rgba(40, 40, 46, 0.55), rgba(0, 0, 0, 0.72));
-		backdrop-filter: blur(16px) saturate(1.4);
-		-webkit-backdrop-filter: blur(16px) saturate(1.4);
 		box-shadow:
-			inset 1px 1px 0 rgba(255, 255, 255, 0.22),
-			inset -1px -1px 0 rgba(0, 0, 0, 0.55),
-			3px 6px 12px rgba(0, 0, 0, 0.42),
-			12px 22px 44px rgba(0, 0, 0, 0.32);
+			3px 6px 12px rgba(0, 0, 0, 0.45),
+			12px 22px 44px rgba(0, 0, 0, 0.35);
+		/* The drum's metal takes on the dark wood around it, not the
+		   picture's colour */
+		--surround: #3a2416;
 		transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.05);
 	}
 
@@ -2628,38 +2642,29 @@ const SETTINGS_HOME_CSS = `
 		box-sizing: border-box;
 	}
 
-	/* The Wi-Fi circle */
-	.island-wifi {
-		width: var(--island);
-		position: relative;
-		border-radius: 50%;
-		display: grid;
-		place-items: center;
-		/* A dome of black glass: lit at its top left, dark underneath */
-		background: radial-gradient(circle at 34% 28%, #45454d 0, #121215 55%, #000 100%);
-		box-shadow:
-			inset 1px 1px 0 rgba(255, 255, 255, 0.28),
-			inset -2px -3px 5px rgba(0, 0, 0, 0.85),
-			0 0 0 1px rgba(0, 0, 0, 0.6);
-		color: #fff;
-		text-decoration: none;
-		transition: filter 0.2s, background 0.25s;
-	}
-	/* The dome's highlight, where the light catches it */
-	.island-wifi::after {
-		content: "";
+	/* The wood, under everything else on the board */
+	.island > .island-tray {
 		position: absolute;
-		top: 12%;
-		left: 20%;
-		width: 42%;
-		height: 26%;
-		border-radius: 50%;
-		background: radial-gradient(rgba(255, 255, 255, 0.35), transparent 70%);
-		transform: rotate(-25deg);
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		border-radius: 999em;
 		pointer-events: none;
 	}
-	a.island-wifi:hover { filter: brightness(1.15); }
-	.island-wifi:focus-visible,
+	.island > :not(.island-tray) { position: relative; z-index: 1; }
+
+	/* The signal lamp, in its hole in the board, at the island's height.
+	   A link to the Network page, unless OmniCore can't change the Wi-Fi
+	   here. */
+	.island-lamp {
+		display: block;
+		width: var(--island);
+		border-radius: 50%;
+		text-decoration: none;
+	}
+	.island-lamp > .omni-lamp { --s: var(--island); }
+	a.island-lamp:hover { filter: brightness(1.12); }
+	.island-lamp:focus-visible,
 	.island-wheel:has(.wheel-drum:focus-visible) { outline: 2px solid #fff; outline-offset: 3px; }
 
 	/* The wheel: a slot in the tray, the drum drawn inside it */
@@ -2733,9 +2738,9 @@ const SETTINGS_HOME_CSS = `
 	/* Up and out of sight as the page fades out; when the page fades in,
 	   the wheel arrives first and the Wi-Fi circle after it */
 	.island.island-up { transform: translateY(-160%); transition-duration: 0.18s; }
-	html.omni-arriving .island > * { animation: island-pop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.25) both; }
+	html.omni-arriving .island > :not(.island-tray) { animation: island-pop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.25) both; }
 	html.omni-arriving .island > .island-wheel { animation-delay: 0.3s; }
-	html.omni-arriving .island > .island-wifi { animation-delay: 0.42s; }
+	html.omni-arriving .island > .island-lamp { animation-delay: 0.42s; }
 	@keyframes island-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 
 	/* ---------------------------------------------------------------
@@ -2859,7 +2864,7 @@ const SETTINGS_HOME_CSS = `
 
 	@media (prefers-reduced-motion: reduce) {
 		.notch, .island { transition: none; }
-		html.omni-arriving .notch, html.omni-arriving .island > * { animation: none; }
+		html.omni-arriving .notch, html.omni-arriving .island > :not(.island-tray) { animation: none; }
 	}
 
 	/* The boxes: six columns, of different widths and heights, so a tab
@@ -3656,7 +3661,7 @@ function uiStyles(options) {
 	const curtain = (which) => `--curtain: ${curtainColour(settings, which)};`;
 	const colours =
 		`
-	:root {${paletteVariables(paletteFor(set))}${backdrop.glassVariables(settings)}${curtain(set)}}
+	:root {${paletteVariables(paletteFor(set))}${backdrop.glassVariables(settings)}${curtain(set)}${timerStyleVariable(settings)}}
 	${setRules(!pictured && set === "light")}` +
 		(device && !forced
 			? `
@@ -5296,7 +5301,9 @@ ${settingsPagesCss()}
 ${PRIORITY_CSS}
 ${PLACE_SEARCH_CSS}
 ${otherPagesCss()}
-${PIN_CSS}`;
+${PIN_CSS}
+${MASONRY_CSS}
+${TIMER_CSS}`;
 }
 
 // The floating back button's markup, or nothing when a page shouldn't
@@ -6552,48 +6559,453 @@ function curtainStyles() {
 	return `:root { --curtain: ${curtainColour()}; }` + CURTAIN_CSS;
 }
 
-// The status drawer and the takeover (network-status.js): on every page,
-// a theme's too
+// ---------------------------------------------------------------------
+// The walnut tray (since 2.0.0)
+//
+// The Settings home's island is set into a board of polished walnut: the
+// drum sunk into a slot cut in it, the signal lamp in a round hole. The
+// wood is real (core/ui-assets/wood-*: ambientCG's Wood067, CC0), and it's
+// lit as a surface, not laid on as a picture: every pixel gets the wood's
+// colour and fine relief, the board's shape (a rounded edge all round, and
+// a small cut edge down into each opening), soft light on the wood from
+// the top left, and a sharp reflection off the clear coat over it. Wood is
+// wood whatever the picture behind the page, so it's the same on every
+// background.
+//
+//   OmniTray.mount(island)   draws it behind the island's own parts, on
+//                            its .island-tray canvas, and again whenever
+//                            the island changes size
+//
+// The openings are wherever the island's .island-wheel and .island-lamp
+// are. Drawn once per size, not every frame.
+
+const TRAY_SCRIPT = `
+(function () {
+	if (window.OmniTray) return;
+	var ASSETS = "/omni-ui/";
+
+	function picture(name) {
+		return new Promise(function (ok, fail) {
+			var image = new Image();
+			image.onload = function () { ok(image); };
+			image.onerror = fail;
+			image.src = ASSETS + name;
+		});
+	}
+	var pictures = null;
+	// The wood's three maps, smoothly scaled to the size a tray needs, so
+	// the grain is filtered rather than sampled pixel by pixel (which
+	// would turn it into noise)
+	var scaled = {};
+	function maps(size) {
+		if (!pictures) pictures = Promise.all([picture("wood-color.jpg"), picture("wood-normal.jpg"), picture("wood-rough.jpg")]);
+		if (!scaled[size]) {
+			scaled[size] = pictures.then(function (images) {
+				return images.map(function (image) {
+					var canvas = document.createElement("canvas");
+					canvas.width = canvas.height = size;
+					var context = canvas.getContext("2d");
+					context.imageSmoothingEnabled = true;
+					context.imageSmoothingQuality = "high";
+					context.drawImage(image, 0, 0, size, size);
+					return context.getImageData(0, 0, size, size).data;
+				});
+			});
+		}
+		return scaled[size];
+	}
+
+	// Signed distance to a rounded rectangle (negative inside)
+	function rounded(px, py, cx, cy, hx, hy, r) {
+		var qx = Math.abs(px - cx) - (hx - r), qy = Math.abs(py - cy) - (hy - r);
+		return Math.sqrt(Math.max(qx, 0) * Math.max(qx, 0) + Math.max(qy, 0) * Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+	}
+
+	function draw(island, canvas) {
+		var box = island.getBoundingClientRect();
+		if (!box.width || !box.height) return;
+		var dpr = window.devicePixelRatio || 1;
+		var W = Math.round(box.width * dpr), H = Math.round(box.height * dpr);
+		var TEX = Math.max(64, Math.round(H * 3.2));   // the grain spans about three tray-heights
+		maps(TEX).then(function (m) {
+			canvas.width = W; canvas.height = H;
+			var context = canvas.getContext("2d");
+			var out = context.createImageData(W, H), o = out.data;
+			var col = m[0], nrm = m[1], rgh = m[2];
+
+			// The openings, in the canvas's pixels
+			function inBox(element) {
+				var r = element.getBoundingClientRect();
+				return { cx: (r.left - box.left + r.width / 2) * dpr, cy: (r.top - box.top + r.height / 2) * dpr, hx: r.width / 2 * dpr + 0.5, hy: r.height / 2 * dpr + 0.5 };
+			}
+			var wheel = island.querySelector(".island-wheel");
+			var lamp = island.querySelector(".island-lamp");
+			var slot = wheel ? inBox(wheel) : null;
+			var hole = lamp ? inBox(lamp) : null;
+
+			var cx = W / 2, cy = H / 2, hx = W / 2, hy = H / 2, R = H / 2;
+			var B = H * 0.16;    // the rounded edge round the outside
+			var C = H * 0.045;   // the cut edge down into each opening
+
+			// The light from the top left (y points down), and the viewer straight on
+			var Lx = -0.5, Ly = -0.68, Lz = 0.55, l = Math.sqrt(Lx * Lx + Ly * Ly + Lz * Lz);
+			Lx /= l; Ly /= l; Lz /= l;
+			var Hx = Lx, Hy = Ly, Hz = Lz + 1; l = Math.sqrt(Hx * Hx + Hy * Hy + Hz * Hz);
+			Hx /= l; Hy /= l; Hz /= l;
+			function lin(v) { return Math.pow(v / 255, 2.2); }
+			function enc(v) { return 255 * Math.pow(Math.max(0, Math.min(1, v)), 1 / 2.2); }
+			var shift = (TEX * 0.3) | 0;
+
+			for (var y = 0; y < H; y++) {
+				for (var x = 0; x < W; x++) {
+					var p = (y * W + x) * 4, px = x + 0.5, py = y + 0.5;
+					var d = rounded(px, py, cx, cy, hx, hy, R);
+					var dS = slot ? rounded(px, py, slot.cx, slot.cy, slot.hx, slot.hy, slot.hy) : 1e9;
+					var dL = hole ? Math.sqrt((px - hole.cx) * (px - hole.cx) + (py - hole.cy) * (py - hole.cy)) - hole.hx : 1e9;
+					var a = Math.max(0, Math.min(1, 0.5 - d)) * Math.max(0, Math.min(1, dS + 0.5)) * Math.max(0, Math.min(1, dL + 0.5));
+					if (a <= 0) { o[p + 3] = 0; continue; }
+
+					// The board's shape, as the way its surface faces
+					var nx = 0, ny = 0, nz = 1, occl = 1, t = -d;
+					if (t < B) {
+						var k = Math.max(0.001, t / B);
+						var slope = Math.min(5, (1 - k) / Math.sqrt(Math.max(1e-4, 1 - (1 - k) * (1 - k))));
+						nx += slope * (rounded(px + 1, py, cx, cy, hx, hy, R) - d);
+						ny += slope * (rounded(px, py + 1, cx, cy, hx, hy, R) - d);
+					}
+					if (slot && dS < C) {
+						nx -= 0.9 * (rounded(px + 1, py, slot.cx, slot.cy, slot.hx, slot.hy, slot.hy) - dS);
+						ny -= 0.9 * (rounded(px, py + 1, slot.cx, slot.cy, slot.hx, slot.hy, slot.hy) - dS);
+						occl *= 0.72 + 0.28 * dS / C;
+					}
+					if (hole && dL < C) {
+						var rr = dL + hole.hx || 1;
+						nx -= 0.9 * (px - hole.cx) / rr;
+						ny -= 0.9 * (py - hole.cy) / rr;
+						occl *= 0.72 + 0.28 * dL / C;
+					}
+					l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+					nx /= l; ny /= l; nz /= l;
+
+					// The wood: colour, fine relief, and how glossy this spot is
+					var ti = (((y + shift) % TEX) * TEX + (x % TEX)) * 4;
+					var ar = lin(col[ti]) * 1.05, ag = lin(col[ti + 1]) * 0.95, ab = lin(col[ti + 2]) * 0.88;
+					var dx = nx + (nrm[ti] / 127.5 - 1) * 0.35, dy = ny - (nrm[ti + 1] / 127.5 - 1) * 0.35, dz = nz;
+					l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+					dx /= l; dy /= l; dz /= l;
+					var rough = rgh[ti] / 255;
+
+					// Soft light on the wood itself
+					var lit = (0.28 + 0.12 * (-dy)) + Math.max(0, dx * Lx + dy * Ly + dz * Lz) * 0.95;
+					var r = ar * lit * occl, g = ag * lit * occl, b = ab * lit * occl;
+
+					// The clear coat over it: smooth, so it follows the board,
+					// not the grain; the cut edges are narrower and less polished
+					var nh = Math.max(0, nx * Hx + ny * Hy + nz * Hz);
+					var spec = (Math.pow(nh, 140) * 1.4 + Math.pow(nh, 18) * 0.06 * (1.2 - rough)) * (occl < 1 ? 0.45 : 1);
+					// and it reflects the room: bright above, dark below, more at a glancing angle
+					var up = Math.max(0, Math.min(1, -(2 * nz * ny) * 1.6));
+					var env = 0.05 + 0.5 * up;
+					var refl = (0.04 + 0.96 * Math.pow(1 - nz, 5)) * env * 1.1 + 0.035 * env;
+					r += spec + refl * 0.85; g += spec * 0.97 + refl * 0.9; b += spec * 0.92 + refl * 1.05;
+
+					o[p] = enc(r); o[p + 1] = enc(g); o[p + 2] = enc(b); o[p + 3] = 255 * a;
+				}
+			}
+			context.putImageData(out, 0, 0);
+		}).catch(function () {});
+	}
+
+	function mount(island) {
+		var canvas = island.querySelector(".island-tray");
+		if (!canvas) return;
+		var size = "";
+		function again() {
+			var box = island.getBoundingClientRect();
+			var now = Math.round(box.width) + "x" + Math.round(box.height) + "@" + (window.devicePixelRatio || 1);
+			if (now === size) return;
+			size = now;
+			draw(island, canvas);
+		}
+		again();
+		if (window.ResizeObserver) new ResizeObserver(again).observe(island);
+		else window.addEventListener("resize", again);
+		if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { size = ""; again(); });
+	}
+
+	window.OmniTray = { mount: mount };
+})();
+`;
+
+// ---------------------------------------------------------------------
+// The signal lamp (since 2.0.0)
+//
+// What the Wi-Fi is doing, as an old signal lamp: a cast-iron housing with
+// four bolts, a steel bezel, a hood over the top, and coloured glass with
+// the Wi-Fi mark painted on the inside, lit from behind. The look is the
+// one finalized in the design (WiFi.html), only with every class named
+// omni-lamp-..., so nothing on a theme's page can reach it.
+//
+//   strong          green, three arcs
+//   medium          green, two arcs
+//   weak            amber, one arc
+//   connecting      amber, flashing slowly like a filament warming up
+//   no-internet     red, the Wi-Fi mark with "!"
+//   not-supported   unlit smoked glass, an Ethernet port: OmniCore can't
+//                   read this server's Wi-Fi (or it's on a cable)
+//   unknown         unlit smoked glass, the Wi-Fi mark faint: not known yet
+//   online          the same as strong: the internet is back, signal not
+//                   known
+//
+// Where it is: in the Settings home's island, where it always shows the
+// Wi-Fi (settings-home.js), and on every other page, a theme's too, for a
+// few seconds in the top-right corner when the Wi-Fi changes, or for as
+// long as the internet is gone (network-status.js, .omni-net-lamp).
+//
+//   lampHtml(state)                   the lamp, for a page's markup
+//   LAMP_SCRIPT -> OmniLamp.html(state), OmniLamp.set(lamp, state)
+//
+// Its look is in STATUS_CSS, which every page and every theme's gets.
+
+const LAMP_STATES = ["strong", "medium", "weak", "connecting", "no-internet", "not-supported", "unknown", "online"];
+
+// All three marks are in every lamp; the state shows one (LAMP_CSS)
+const LAMP_SYMBOLS =
+	// The Wi-Fi mark: three arcs sharing one centre, 90 degrees wide
+	'<svg class="omni-lamp-symbol omni-lamp-wifi" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g transform="translate(50 66)">' +
+	'<path class="omni-lamp-ink omni-lamp-a3" stroke-width="7" d="M -24.7 -24.7 A 35 35 0 0 1 24.7 -24.7"/>' +
+	'<path class="omni-lamp-ink omni-lamp-a2" stroke-width="7" d="M -15.6 -15.6 A 22 22 0 0 1 15.6 -15.6"/>' +
+	'<path class="omni-lamp-ink omni-lamp-a1" stroke-width="7" d="M -6.4 -6.4 A 9 9 0 0 1 6.4 -6.4"/>' +
+	'<circle class="omni-lamp-ink-fill" cx="0" cy="3" r="4.6"/></g></svg>' +
+	// The Wi-Fi mark with an exclamation mark beside it
+	'<svg class="omni-lamp-symbol omni-lamp-nonet" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g transform="translate(40 68) scale(.86)">' +
+	'<path class="omni-lamp-ink" stroke-width="7" d="M -24.7 -24.7 A 35 35 0 0 1 24.7 -24.7"/>' +
+	'<path class="omni-lamp-ink" stroke-width="7" d="M -15.6 -15.6 A 22 22 0 0 1 15.6 -15.6"/>' +
+	'<path class="omni-lamp-ink" stroke-width="7" d="M -6.4 -6.4 A 9 9 0 0 1 6.4 -6.4"/>' +
+	'<circle class="omni-lamp-ink-fill" cx="0" cy="3" r="4.6"/></g>' +
+	'<line class="omni-lamp-ink" stroke-width="7" x1="78" y1="36" x2="78" y2="56"/><circle class="omni-lamp-ink-fill" cx="78" cy="68" r="4.2"/></svg>' +
+	// An Ethernet port seen from the front: the stepped opening and four contacts
+	'<svg class="omni-lamp-symbol omni-lamp-eth" viewBox="0 0 100 100" aria-hidden="true" focusable="false">' +
+	'<path class="omni-lamp-ink" stroke-width="6" d="M 27 30 H 73 V 62 H 64 V 70 H 57 V 76 H 43 V 70 H 36 V 62 H 27 Z"/>' +
+	'<g class="omni-lamp-ink" stroke-width="4"><line x1="38" y1="30" x2="38" y2="42"/><line x1="46" y1="30" x2="46" y2="42"/>' +
+	'<line x1="54" y1="30" x2="54" y2="42"/><line x1="62" y1="30" x2="62" y2="42"/></g></svg>';
+
+const LAMP_WORDS = {
+	strong: "Wi-Fi: strong signal",
+	medium: "Wi-Fi: medium signal",
+	weak: "Wi-Fi: weak signal",
+	connecting: "Wi-Fi: connecting",
+	"no-internet": "Connected to Wi-Fi, but there is no internet",
+	"not-supported": "OmniCore can't read this server's Wi-Fi",
+	unknown: "Wi-Fi",
+	online: "Back online"
+};
+
+function lampInner() {
+	return '<div class="omni-lamp-housing"></div>' +
+		'<div class="omni-lamp-bolt omni-lamp-b1"></div><div class="omni-lamp-bolt omni-lamp-b2"></div>' +
+		'<div class="omni-lamp-bolt omni-lamp-b3"></div><div class="omni-lamp-bolt omni-lamp-b4"></div>' +
+		'<div class="omni-lamp-glow"></div><div class="omni-lamp-bezel"></div>' +
+		'<div class="omni-lamp-lens"><div class="omni-lamp-light"></div>' + LAMP_SYMBOLS +
+		'<div class="omni-lamp-fresnel"></div><div class="omni-lamp-prism"></div><div class="omni-lamp-dome"></div></div>' +
+		'<div class="omni-lamp-visor"></div>';
+}
+
+// The lamp, for a page's markup
+function lampHtml(state) {
+	const at = LAMP_STATES.includes(state) ? state : "unknown";
+	return `<div class="omni-lamp" data-state="${at}" role="img" aria-label="${LAMP_WORDS[at]}">${lampInner()}</div>`;
+}
+
+// The same, made in the browser (network-status.js puts it on a theme's
+// page), and set to another state without being drawn again
+const LAMP_SCRIPT = `
+(function () {
+	if (window.OmniLamp) return;
+	var STATES = ${JSON.stringify(LAMP_STATES)};
+	var WORDS = ${JSON.stringify(LAMP_WORDS)};
+	var INNER = ${JSON.stringify(lampInner())};
+	function known(state) { return STATES.indexOf(state) === -1 ? "unknown" : state; }
+	window.OmniLamp = {
+		html: function (state) {
+			var at = known(state);
+			return '<div class="omni-lamp" data-state="' + at + '" role="img" aria-label="' + WORDS[at] + '">' + INNER + "</div>";
+		},
+		set: function (lamp, state) {
+			if (!lamp) return;
+			var at = known(state);
+			lamp.setAttribute("data-state", at);
+			lamp.setAttribute("aria-label", WORDS[at]);
+		},
+		// The signal's bars (0 to 4, as a phone shows them) as a state
+		fromBars: function (bars) {
+			bars = Number(bars) || 0;
+			return bars >= 3 ? "strong" : bars === 2 ? "medium" : "weak";
+		}
+	};
+})();
+`;
+
+// Its look: the finalized design, sized by --s (the lamp's width)
+const LAMP_CSS = `
+	.omni-lamp { --s: 3.5em; position: relative; display: block; flex: none; width: var(--s); height: var(--s); }
+	.omni-lamp > div, .omni-lamp-lens > div { position: absolute; }
+
+	/* Cast-iron housing, painted black, slightly worn */
+	.omni-lamp-housing {
+		inset: 0; border-radius: 50%;
+		background: radial-gradient(circle at 35% 28%, #3a3d44 0%, #1a1c21 45%, #0a0b0e 100%);
+		box-shadow: 0 10px 22px rgba(0,0,0,.6), inset 0 2px 1px rgba(255,255,255,.18), inset 0 -3px 6px rgba(0,0,0,.8);
+	}
+	/* Bolts on the housing */
+	.omni-lamp-bolt {
+		width: calc(var(--s) * .045); height: calc(var(--s) * .045); border-radius: 50%;
+		background: radial-gradient(circle at 35% 30%, #8a8d94, #2a2c31 70%);
+		box-shadow: 0 1px 1px rgba(0,0,0,.8);
+	}
+	.omni-lamp-b1 { left: 50%; top: 4.5%; transform: translateX(-50%); }
+	.omni-lamp-b2 { left: 50%; bottom: 4.5%; transform: translateX(-50%); }
+	.omni-lamp-b3 { top: 50%; left: 4.5%; transform: translateY(-50%); }
+	.omni-lamp-b4 { top: 50%; right: 4.5%; transform: translateY(-50%); }
+	/* Brass/steel bezel ring that holds the glass */
+	.omni-lamp-bezel {
+		inset: 13%; border-radius: 50%;
+		background: conic-gradient(from 200deg, #2b2d31, #6b6e75, #2b2d31, #15161a, #4a4d53, #2b2d31);
+		box-shadow: 0 0 0 1px #000, inset 0 0 0 1px rgba(0,0,0,.7);
+	}
+	/* The glass lens */
+	.omni-lamp-lens {
+		inset: 17%; border-radius: 50%; overflow: hidden;
+		background: radial-gradient(circle at 50% 55%, var(--omni-lamp-off-core) 0%, var(--omni-lamp-off-mid) 55%, var(--omni-lamp-off-edge) 100%);
+	}
+	/* Incandescent lamp behind the glass */
+	.omni-lamp-light {
+		inset: 0; border-radius: 50%;
+		background: radial-gradient(circle at 50% 54%, var(--omni-lamp-hot) 0%, var(--omni-lamp-c1) 12%, var(--omni-lamp-c2) 38%, var(--omni-lamp-c3) 72%, var(--omni-lamp-c4) 100%);
+		opacity: var(--omni-lamp-on, 0);
+		transition: opacity .6s;
+	}
+	/* Painted stencil (the symbol) on the inside of the glass: one of three */
+	.omni-lamp-symbol { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+	.omni-lamp .omni-lamp-ink { fill: none; stroke: var(--omni-lamp-ink); stroke-linecap: round; stroke-linejoin: round; }
+	.omni-lamp .omni-lamp-ink-fill { fill: var(--omni-lamp-ink); }
+	.omni-lamp .omni-lamp-wifi { display: block; }
+	.omni-lamp[data-state="no-internet"] .omni-lamp-wifi,
+	.omni-lamp[data-state="not-supported"] .omni-lamp-wifi { display: none; }
+	.omni-lamp[data-state="no-internet"] .omni-lamp-nonet,
+	.omni-lamp[data-state="not-supported"] .omni-lamp-eth { display: block; }
+	/* Fewer bars: the outer arcs faint */
+	.omni-lamp[data-state="medium"] .omni-lamp-a3,
+	.omni-lamp[data-state="weak"] .omni-lamp-a3,
+	.omni-lamp[data-state="weak"] .omni-lamp-a2,
+	.omni-lamp[data-state="unknown"] .omni-lamp-wifi { opacity: .28; }
+	/* Fresnel rings moulded into old signal glass */
+	.omni-lamp-fresnel {
+		inset: 0; border-radius: 50%;
+		background: repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.10) 0 1px, rgba(0,0,0,.16) 1.5px 2.5px, rgba(0,0,0,0) 3px 7px);
+		mix-blend-mode: overlay;
+	}
+	/* Tiny prism "waffle" pattern pressed into the glass */
+	.omni-lamp-prism {
+		inset: 0; border-radius: 50%;
+		background:
+			repeating-linear-gradient(45deg, rgba(255,255,255,.07) 0 1px, rgba(0,0,0,0) 1px 4px),
+			repeating-linear-gradient(-45deg, rgba(0,0,0,.10) 0 1px, rgba(0,0,0,0) 1px 4px);
+		mix-blend-mode: overlay;
+	}
+	/* Dome curvature: dark edge + glossy reflection */
+	.omni-lamp-dome {
+		inset: 0; border-radius: 50%;
+		background:
+			radial-gradient(ellipse 42% 26% at 36% 22%, rgba(255,255,255,.55), rgba(255,255,255,0) 70%),
+			radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 60%, rgba(0,0,0,.55) 100%);
+		box-shadow: inset 0 3px 6px rgba(0,0,0,.6);
+	}
+	/* Visor (the hood above old traffic lights), fading out toward its ends */
+	.omni-lamp-visor {
+		left: 9%; right: 9%; top: 6%; height: 48%;
+		border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+		border: calc(var(--s) * .07) solid #0d0e11;
+		border-bottom: none;
+		box-shadow: 0 -1px 0 rgba(255,255,255,.12) inset;
+		pointer-events: none;
+		-webkit-mask-image: linear-gradient(#000 35%, transparent 95%);
+		mask-image: linear-gradient(#000 35%, transparent 95%);
+	}
+	/* the shadow the visor casts down onto the glass */
+	.omni-lamp-visor::after {
+		content: ""; position: absolute; left: -6%; right: -6%; top: 0; height: 60%;
+		border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+		background: linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,0) 90%);
+	}
+	/* Light spilling out of the lens */
+	.omni-lamp-glow {
+		inset: 8%; border-radius: 50%;
+		box-shadow: 0 0 calc(var(--s) * .25) calc(var(--s) * .04) var(--omni-lamp-spill, transparent);
+		opacity: var(--omni-lamp-on, 0);
+		transition: opacity .6s;
+	}
+
+	/* Colours: old incandescent glass */
+	.omni-lamp[data-state="strong"], .omni-lamp[data-state="medium"], .omni-lamp[data-state="online"] {
+		--omni-lamp-off-core: #0f3a2a; --omni-lamp-off-mid: #072419; --omni-lamp-off-edge: #02100a;
+		--omni-lamp-hot: #f4fff8; --omni-lamp-c1: #a8ffd9; --omni-lamp-c2: #2fd79a; --omni-lamp-c3: #0b8a5f; --omni-lamp-c4: #034028;
+		--omni-lamp-spill: rgba(60, 230, 160, .55); --omni-lamp-ink: #04261a; --omni-lamp-on: 1;
+	}
+	.omni-lamp[data-state="weak"], .omni-lamp[data-state="connecting"] {
+		--omni-lamp-off-core: #4a2a06; --omni-lamp-off-mid: #2c1803; --omni-lamp-off-edge: #120900;
+		--omni-lamp-hot: #fffbe6; --omni-lamp-c1: #ffe08a; --omni-lamp-c2: #ffab1f; --omni-lamp-c3: #c06c00; --omni-lamp-c4: #552c00;
+		--omni-lamp-spill: rgba(255, 170, 40, .55); --omni-lamp-ink: #3a1d00; --omni-lamp-on: 1;
+	}
+	.omni-lamp[data-state="no-internet"] {
+		--omni-lamp-off-core: #4a0c08; --omni-lamp-off-mid: #2a0503; --omni-lamp-off-edge: #120100;
+		--omni-lamp-hot: #fff0e0; --omni-lamp-c1: #ffb08a; --omni-lamp-c2: #f0402a; --omni-lamp-c3: #a3120a; --omni-lamp-c4: #450300;
+		--omni-lamp-spill: rgba(255, 70, 45, .55); --omni-lamp-ink: #3a0300; --omni-lamp-on: 1;
+	}
+	.omni-lamp[data-state="not-supported"], .omni-lamp[data-state="unknown"] {
+		--omni-lamp-off-core: #2a2e36; --omni-lamp-off-mid: #171a20; --omni-lamp-off-edge: #08090c;
+		--omni-lamp-ink: rgba(255,255,255,.22); --omni-lamp-on: 0;
+	}
+
+	/* Connecting: slow incandescent flash (filament warms up and cools down) */
+	@keyframes omni-lamp-flash {
+		0%, 100% { opacity: 0; }
+		12%, 50% { opacity: 1; }
+		62% { opacity: .15; }
+	}
+	.omni-lamp[data-state="connecting"] .omni-lamp-light,
+	.omni-lamp[data-state="connecting"] .omni-lamp-glow { animation: omni-lamp-flash 1.6s ease-in-out infinite; }
+	@media (prefers-reduced-motion: reduce) {
+		.omni-lamp[data-state="connecting"] .omni-lamp-light,
+		.omni-lamp[data-state="connecting"] .omni-lamp-glow { animation: none; opacity: 1; }
+	}
+`;
+
+// The signal lamp in the corner and the takeover (network-status.js): on
+// every page, a theme's too
 const STATUS_CSS = `
-	/* The status drawer. The pane is bigger than what's seen: it runs past
-	   the top and right edges of the screen, so only its bottom-left corner
-	   is round on screen. Every touch goes through it. */
-	.omni-net-drawer {
+${LAMP_CSS}
+	/* The lamp in the top-right corner, when the Wi-Fi changes or the
+	   internet is gone. It pops in and out; every touch goes through it.
+	   A theme that shows it its own way can hide it
+	   (.omni-net-lamp { display: none }). */
+	.omni-net-lamp {
 		position: fixed;
-		top: 0;
-		right: 0;
+		top: 1.25em;
+		right: 1.25em;
 		z-index: 2147483000;
 		pointer-events: none;
-		font: 500 15px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-		color: #fff;
+		font-size: 16px;
+		opacity: 0;
+		transform: scale(0.6);
+		transition: opacity 0.25s ease, transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.25);
 	}
-	.omni-net-drawer[hidden] { display: none; }
-	.omni-net-pane {
-		position: absolute;
-		top: -1.25em;
-		right: -1.25em;
-		display: flex;
-		align-items: center;
-		gap: 0.75em;
-		padding: calc(1.25em + 0.7em) calc(1.25em + 1em) 0.7em 1em;
-		border-radius: 1.4em;
-		white-space: nowrap;
-		/* Clear glass: no blur, a faint tint, a bright rim, and what's
-		   behind a little darker so white stays readable on anything */
-		background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
-		border: 1px solid rgba(255, 255, 255, 0.32);
-		box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.25), 0 6px 22px rgba(0, 0, 0, 0.28);
-		-webkit-backdrop-filter: brightness(0.82) saturate(1.3);
-		backdrop-filter: brightness(0.82) saturate(1.3);
-		text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-		/* Out of sight until it moves. The script says where it rests
-		   (--omni-net-at) and animates it between those places. */
-		transform: var(--omni-net-at, translate(0, -150%));
+	.omni-net-lamp[hidden] { display: none; }
+	.omni-net-lamp.on { opacity: 1; transform: none; }
+	.omni-net-lamp.going { transition: opacity 0.3s ease, transform 0.3s ease-in; }
+	@media (prefers-reduced-motion: reduce) {
+		.omni-net-lamp { transform: none; transition: opacity 0.2s linear; }
 	}
-	.omni-net-pane svg { flex: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)); }
-	.omni-net-pane .omni-net-dim { opacity: 0.3; }
-	.omni-net-speeds { display: flex; gap: 0.9em; font-variant-numeric: tabular-nums; }
-	.omni-net-speeds span { min-width: 5.2em; }
 	.omni-net-hidden-text {
 		position: absolute;
 		width: 1px;
@@ -6673,6 +7085,646 @@ const CODE_FONTS = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 //   edge    the thin border round every box
 //   screen  laid over the whole screen behind the boxes, which is
 //           blurred too, so the boxes stand out from it
+// ---------------------------------------------------------------------
+// Masonry (since 2.0.0)
+//
+// Boxes of different heights in columns, each going into whichever column
+// is shortest at the time, left to right, so the gaps close up and the
+// order still reads roughly along the rows. The Marketplace's listings
+// are laid out this way.
+//
+//   <div class="masonry" data-masonry="54:3,34:2"> ...boxes... </div>
+//
+// data-masonry says how many columns from what width (in em of the box
+// itself): here three from 54em, two from 34em, and below that the boxes
+// one under another as rows (.is-rows). Without the script the boxes are
+// a plain grid.
+//
+//   var m = OmniMasonry.mount(element)  -> { layout }
+//   m.layout()   lay them out again (after hiding or showing some)
+//
+// It lays out again by itself when the box changes width.
+
+const MASONRY_CSS = `
+	.masonry {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(17em, 100%), 1fr));
+		gap: 1em;
+		align-items: start;
+	}
+	.masonry.is-columns { display: flex; align-items: flex-start; }
+	.masonry-column { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1em; }
+	.masonry.is-rows { display: flex; flex-direction: column; align-items: stretch; }
+`;
+
+const MASONRY_SCRIPT = `
+(function () {
+	if (window.OmniMasonry) return;
+
+	function steps(element) {
+		return (element.getAttribute("data-masonry") || "54:3,34:2").split(",").map(function (pair) {
+			var parts = pair.split(":");
+			return { from: Number(parts[0]), columns: Number(parts[1]) };
+		}).sort(function (a, b) { return b.from - a.from; });
+	}
+
+	function mount(element) {
+		// The boxes in their first order, which every layout starts from
+		var boxes = Array.prototype.slice.call(element.children).filter(function (child) {
+			return !child.classList.contains("masonry-column");
+		});
+		var columns = -1;
+
+		function count() {
+			var em = parseFloat(getComputedStyle(element).fontSize) || 16;
+			var width = element.clientWidth / em;
+			var list = steps(element);
+			for (var i = 0; i < list.length; i++) if (width >= list[i].from) return list[i].columns;
+			return 1;
+		}
+
+		function layout() {
+			columns = count();
+			// Back in order, straight in the box, before placing them again
+			Array.prototype.slice.call(element.querySelectorAll(":scope > .masonry-column")).forEach(function (column) { column.remove(); });
+			boxes.forEach(function (box) { element.appendChild(box); });
+			element.classList.toggle("is-rows", columns === 1);
+			element.classList.toggle("is-columns", columns > 1);
+			if (columns === 1) return;
+
+			var made = [];
+			for (var i = 0; i < columns; i++) {
+				var column = document.createElement("div");
+				column.className = "masonry-column";
+				element.appendChild(column);
+				made.push(column);
+			}
+			boxes.forEach(function (box) {
+				if (box.hidden) { made[0].appendChild(box); return; }
+				var shortest = made[0];
+				for (var j = 1; j < made.length; j++) {
+					if (made[j].offsetHeight < shortest.offsetHeight) shortest = made[j];
+				}
+				shortest.appendChild(box);
+			});
+		}
+
+		layout();
+		if (window.ResizeObserver) {
+			new ResizeObserver(function () { if (count() !== columns) layout(); }).observe(element);
+		} else {
+			window.addEventListener("resize", function () { if (count() !== columns) layout(); });
+		}
+		// The words in the boxes may still be loading their font
+		if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+		return { layout: layout };
+	}
+
+	window.OmniMasonry = { mount: mount };
+})();
+`;
+
+// ---------------------------------------------------------------------
+// The timer (since 2.0.0)
+//
+// What counts down in the bottom-left corner of the screen: the welcome
+// face's auto-advance to its only dashboard, and a notification's time
+// left. One element for both, given only how long it runs and how much
+// is left. Bottom-left is kept for it: the Back button never goes there.
+//
+// Two looks, picked per appearance profile (timerStyle):
+//
+//   moon      the default. A real moon, waning from full to new: full
+//             when the time starts, half at halfway, a thin crescent at
+//             the end. Its surface is NASA's (core/ui-assets/moon-*,
+//             baked once from the CGI Moon Kit's maps, see
+//             core/ui-assets/SOURCES.md) and it's lit live: the Sun swings
+//             round it, so craters along the edge of the light cast real
+//             shadows, the night side keeps a faint earthshine and, on a
+//             dark background, the moon has a soft glow.
+//   kitchen   a plastic kitchen timer, floating as if stuck to a fridge:
+//             the dial (0 to 300 seconds, a long mark every 30) turns back
+//             to 0 under a red pointer, with a red band for the time left.
+//             Its dial only goes to 300 seconds, so anything longer is
+//             timed by the moon, whatever the profile says.
+//
+// LIGHT OR DARK
+//
+// Each look has a version for a dark background and one for a light one
+// (the moon's glow and earthshine only show on dark; the kitchen timer's
+// shadow is softer on dark). Which one is decided by what's really behind
+// the timer:
+//
+//   data-surface="light"|"dark"     told outright
+//   --omni-timer-surface            or by the page around it (a
+//                                   notification's layer says light or
+//                                   dark, as the face's setting does)
+//   otherwise                       the timer looks at the background
+//                                   under its own corner: the picture or
+//                                   the video (at the brightness picked),
+//                                   the colour, or the page's own colour.
+//                                   A video is looked at again every few
+//                                   seconds; it only switches when the
+//                                   corner is clearly the other way, so
+//                                   it never flickers.
+//
+// IN A PAGE
+//
+//   timerHtml({ label, corner })  the element: a .omni-timer box (with
+//                                 .in-corner, fixed in the bottom-left
+//                                 corner)
+//   TIMER_SCRIPT                  the script behind it, which draws it:
+//
+//   var t = OmniTimer.mount(element, { total: 30 })   -> { set, stop }
+//   t.set(left)    seconds left; it moves smoothly between calls a second
+//                  apart (a whole second's movement at most, so a late
+//                  call never makes it jump back)
+//   t.stop()       stops drawing (removing the element stops it too)
+//
+// Which look: --omni-timer-style, "moon" or "kitchen", set from the
+// profile by uiStyles() and notificationStyles().
+
+// The element itself. The script fills it in.
+function timerHtml(options) {
+	const label = options && options.label ? String(options.label) : "Time left";
+	const corner = options && options.corner ? " in-corner" : "";
+	const id = options && options.id ? ` id="${String(options.id).replace(/[^\w-]/g, "")}"` : "";
+	const safe = label.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+	return `<div class="omni-timer${corner}"${id} role="timer" aria-label="${safe}" title="${safe}"></div>`;
+}
+
+// Which look a profile's timer has, as the CSS variable the script reads
+function timerStyleVariable(settings) {
+	return `--omni-timer-style: ${settings && settings.timerStyle === "kitchen" ? "kitchen" : "moon"};`;
+}
+
+const TIMER_CSS = `
+	/* The timer: a round thing, 3.2em across, drawn by TIMER_SCRIPT */
+	.omni-timer {
+		position: relative;
+		width: 3.2em;
+		height: 3.2em;
+		flex: none;
+		pointer-events: none;
+	}
+	/* The moon is drawn on a canvas larger than the timer, for its glow */
+	.omni-timer > canvas.omni-timer-art {
+		position: absolute;
+		inset: -25%;
+		width: 150%;
+		height: 150%;
+		display: block;
+	}
+	.omni-timer > svg.omni-timer-art {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		display: block;
+		overflow: visible;
+	}
+	/* The kitchen timer floats: a shadow down and to the right, as if it
+	   were stuck on a fridge door. Softer and darker on a dark background,
+	   where a light shadow wouldn't show. */
+	.omni-timer.omni-timer-kitchen.on-dark > svg.omni-timer-art {
+		filter: drop-shadow(0 0.08em 0.12em rgba(0, 0, 0, 0.7));
+	}
+	.omni-timer.omni-timer-kitchen.on-light > svg.omni-timer-art {
+		filter: drop-shadow(0.03em 0.09em 0.12em rgba(0, 0, 0, 0.28)) drop-shadow(0 0.01em 0.02em rgba(0, 0, 0, 0.25));
+	}
+	/* Its printed numbers, set here rather than on the drawing so nothing
+	   a theme or a notification sets on text can reach them */
+	.omni-timer .omni-kitchen-number {
+		font-family: "Helvetica Neue", Arial, "DejaVu Sans", sans-serif;
+		font-size: 10.5px;
+		font-weight: 700;
+		font-style: normal;
+		letter-spacing: -0.3px;
+	}
+	.omni-timer .omni-kitchen-grain { mix-blend-mode: multiply; }
+
+	/* In the bottom-left corner, which the Back button never offers */
+	.omni-timer.in-corner {
+		position: fixed;
+		bottom: 1.5em;
+		left: 1.5em;
+		z-index: 50;
+	}
+`;
+
+const TIMER_SCRIPT = `
+(function () {
+	if (window.OmniTimer) return;
+
+	var ASSETS = "/omni-ui/";
+	var KITCHEN_MOST = 300;   // seconds the kitchen timer's dial goes to
+	var DEG_PER_SECOND = 360 / KITCHEN_MOST;
+	var SUN = 0.0093;         // the Sun is about half a degree wide, so shadow edges are that soft
+
+	// ---- The moon's surface, decoded once per size ------------------
+
+	var pictures = null;
+	function picture(name) {
+		return new Promise(function (ok, fail) {
+			var image = new Image();
+			image.onload = function () { ok(image); };
+			image.onerror = fail;
+			image.src = ASSETS + name;
+		});
+	}
+	function moonPictures() {
+		if (!pictures) {
+			pictures = Promise.all([picture("moon-albedo.jpg"), picture("moon-normal.png"), picture("moon-horizon.png")]);
+		}
+		return pictures;
+	}
+	// The three pictures at size S x S, smoothly scaled
+	function pixelsAt(image, S) {
+		var canvas = document.createElement("canvas");
+		canvas.width = canvas.height = S;
+		var context = canvas.getContext("2d");
+		context.imageSmoothingEnabled = true;
+		context.imageSmoothingQuality = "high";
+		context.drawImage(image, 0, 0, S, S);
+		return context.getImageData(0, 0, S, S).data;
+	}
+
+	var surfaces = {};
+	function moonSurface(S) {
+		if (surfaces[S]) return surfaces[S];
+		surfaces[S] = moonPictures().then(function (images) {
+			var alb = pixelsAt(images[0], S), nrm = pixelsAt(images[1], S), hzp = pixelsAt(images[2], S);
+			var n = S * S;
+			var NX = new Float32Array(n), NY = new Float32Array(n), NZ = new Float32Array(n);
+			var SX = new Float32Array(n), SY = new Float32Array(n), SZ = new Float32Array(n);
+			var COV = new Float32Array(n), HZ = new Float32Array(n), ALB = new Float32Array(n * 3);
+			for (var i = 0; i < n; i++) {
+				// where this pixel is on the smooth sphere
+				var x = (i % S + 0.5) / S * 2 - 1, y = -(((i / S) | 0) + 0.5) / S * 2 + 1;
+				var z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
+				SX[i] = x; SY[i] = y; SZ[i] = z;
+				// which way the ground faces, eased into the sphere right at the
+				// rim (where a slope could otherwise face away from us)
+				var w = Math.min(1, z / 0.22);
+				var nx = (nrm[i * 4] / 127.5 - 1) * w + x * (1 - w);
+				var ny = (nrm[i * 4 + 1] / 127.5 - 1) * w + y * (1 - w);
+				var nz = (nrm[i * 4 + 2] / 127.5 - 1) * w + z * (1 - w);
+				var l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+				nx /= l; ny /= l; nz /= l;
+				// no slope steeper than about 35 degrees, like the real ground
+				var most = 0.82, dot = nx * x + ny * y + nz * z;
+				if (dot < most) {
+					var tx = nx - x * dot, ty = ny - y * dot, tz = nz - z * dot;
+					var k = Math.sqrt(1 - most * most) / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1);
+					nx = x * most + tx * k; ny = y * most + ty * k; nz = z * most + tz * k;
+				}
+				// and anything we can see faces us at least a little
+				var want = 0.6 * z;
+				if (nz < want) {
+					var t = Math.min(1, (want - nz) / Math.max(1e-6, z - nz));
+					nx = nx * (1 - t) + x * t; ny = ny * (1 - t) + y * t; nz = nz * (1 - t) + z * t;
+					l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+					nx /= l; ny /= l; nz /= l;
+				}
+				NX[i] = nx; NY[i] = ny; NZ[i] = Math.max(nz, 0.02);
+				COV[i] = nrm[i * 4 + 3] / 255;
+				HZ[i] = hzp[i * 4] / 255 * 20 * Math.PI / 180;
+				ALB[i * 3] = alb[i * 4] / 255; ALB[i * 3 + 1] = alb[i * 4 + 1] / 255; ALB[i * 3 + 2] = alb[i * 4 + 2] / 255;
+			}
+			return { S: S, NX: NX, NY: NY, NZ: NZ, SX: SX, SY: SY, SZ: SZ, COV: COV, HZ: HZ, ALB: ALB };
+		});
+		return surfaces[S];
+	}
+
+	// The moon lit for f of the time left (1 full, 0 new), into a canvas.
+	// Waning: the Sun swings round to the west (left) and the lit part
+	// shrinks toward the left edge. Returns how much of it is lit.
+	function lightMoon(m, f, dark, target) {
+		var S = m.S, n = S * S;
+		var image = target.context.createImageData(S, S), o = image.data;
+		var ph = Math.acos(2 * f - 1);   // the lit share of the disc follows the time left
+		var Lx = -Math.sin(ph), Ly = 0.03, Lz = Math.cos(ph);
+		// with the Sun behind us (near full) every shadow hides behind what casts it
+		var seen = Math.min(1, ph / 0.7);
+		var lit = 0, all = 0;
+		function g(v) { return 255 * Math.pow(Math.min(1, v), 1 / 1.1); }
+		for (var i = 0; i < n; i++) {
+			var p = i * 4, cov = m.COV[i];
+			if (cov === 0) { o[p + 3] = 0; continue; }
+			// how high the Sun stands over this spot, and whether the ground
+			// to the west hides it
+			var m0 = m.SX[i] * Lx + m.SY[i] * Ly + m.SZ[i] * Lz;
+			var sunUp = Math.asin(Math.max(-1, Math.min(1, m0)));
+			var ex = m.SZ[i], ez = -m.SX[i], el = Math.sqrt(ex * ex + ez * ez) || 1;
+			var west = Math.max(0, -(Lx * ex + Lz * ez) / el / Math.sqrt(Math.max(1e-6, 1 - m0 * m0)));
+			var blocked = 1 - Math.max(0, Math.min(1, (sunUp - m.HZ[i]) / SUN + 0.5));
+			var shade = 1 - blocked * Math.min(1, west * 1.2) * seen;
+			// Lommel-Seeliger: how moon dust reflects light (why a full moon looks flat)
+			var mu0 = m.NX[i] * Lx + m.NY[i] * Ly + m.NZ[i] * Lz;
+			var mu = Math.max(m.NZ[i], 0.03);
+			var day = Math.max(0, Math.min(1, (sunUp + 0.02) / 0.07));
+			var reach = Math.max(0, Math.min(1, (sunUp + 0.035) / 0.03));
+			var I = mu0 > 0 ? 2 * mu0 / (mu0 + mu) * shade * reach : 0;
+			var ar = m.ALB[i * 3], ag = m.ALB[i * 3 + 1], ab = m.ALB[i * 3 + 2];
+			var vis = Math.min(1, Math.max(day, I * 1.5));
+			if (dark) {
+				// earthshine lights the night side faintly, a little blue
+				var es = 0.26 * (1 - day);
+				o[p] = g(ar * I + ar * es * 0.82); o[p + 1] = g(ag * I + ag * es * 0.95); o[p + 2] = g(ab * I + ab * es * 1.3);
+				o[p + 3] = 255 * cov * (0.36 + 0.64 * vis);
+			} else {
+				// on a bright background, like the moon by day: the night side all but vanishes
+				o[p] = g(ar * I); o[p + 1] = g(ag * I); o[p + 2] = g(ab * I);
+				o[p + 3] = 255 * cov * (0.045 + 0.955 * vis);
+			}
+			all += cov; lit += cov * day;
+		}
+		target.context.putImageData(image, 0, 0);
+		return all ? lit / all : 0;
+	}
+
+	// ---- The kitchen timer's drawing ---------------------------------
+
+	var made = 0;
+	function kitchenSvg() {
+		var k = ++made;
+		function id(name) { return "omni-kt-" + name + "-" + k; }
+		function url(name) { return "url(#" + id(name) + ")"; }
+		function bevel(name, blur, scale, spec, exp) {
+			return '<filter id="' + id(name) + '" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">' +
+				'<feGaussianBlur in="SourceAlpha" stdDeviation="' + blur + '" result="b"/>' +
+				'<feDiffuseLighting in="b" surfaceScale="' + scale + '" diffuseConstant="1.05" lighting-color="#fff" result="d"><feDistantLight azimuth="225" elevation="57"/></feDiffuseLighting>' +
+				'<feSpecularLighting in="b" surfaceScale="' + scale + '" specularConstant="' + spec + '" specularExponent="' + exp + '" lighting-color="#fff" result="sp"><feDistantLight azimuth="225" elevation="41"/></feSpecularLighting>' +
+				'<feComposite in="sp" in2="SourceAlpha" operator="in" result="spIn"/>' +
+				'<feComposite in="SourceGraphic" in2="d" operator="arithmetic" k1="1.12" result="lit"/>' +
+				'<feComposite in="lit" in2="spIn" operator="arithmetic" k2="1" k3="1" result="out"/>' +
+				'<feComposite in="out" in2="SourceAlpha" operator="in"/></filter>';
+		}
+		function shadow(name, dx, dy, blur, alpha) {
+			return '<filter id="' + id(name) + '" x="-20%" y="-20%" width="150%" height="150%">' +
+				'<feDropShadow dx="' + dx + '" dy="' + dy + '" stdDeviation="' + blur + '" flood-color="#000" flood-opacity="' + alpha + '"/></filter>';
+		}
+		var s = '<svg class="omni-timer-art" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><defs>' +
+			// moulded plastic, lit from the top left; a taller bevel for the grip
+			bevel("bevel", 2.2, 3, 0.55, 22) + bevel("bevelHi", 3.2, 5, 0.7, 26) +
+			// shadows fall down and to the right, away from the light
+			shadow("shadowSm", 1.6, 2.4, 1.6, 0.35) + shadow("shadowLg", 2.5, 4, 3.2, 0.38) + shadow("shadowBody", 2, 3.5, 3, 0.55) +
+			// a faint grain, so the plastic isn't perfectly smooth
+			'<filter id="' + id("grain") + '"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="7"/>' +
+			'<feColorMatrix values="0 0 0 0 .5  0 0 0 0 .45  0 0 0 0 .4  0 0 0 .9 0"/></filter>' +
+			'<radialGradient id="' + id("base") + '" cx="42%" cy="38%" r="65%"><stop offset="0" stop-color="#fbf8ef"/><stop offset=".7" stop-color="#ebe5d4"/><stop offset="1" stop-color="#d6ceb8"/></radialGradient>' +
+			// the number ring slopes down to the outside, so it darkens outward
+			'<radialGradient id="' + id("skirt") + '" cx="50%" cy="50%" r="50%"><stop offset=".58" stop-color="#fdfbf5"/><stop offset=".85" stop-color="#f1ecde"/><stop offset="1" stop-color="#dcd4bf"/></radialGradient>' +
+			'<radialGradient id="' + id("cap") + '" cx="40%" cy="36%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f4f0e5"/><stop offset="1" stop-color="#d9d1bc"/></radialGradient>' +
+			'<linearGradient id="' + id("bar") + '" x1="0" x2="1"><stop offset="0" stop-color="#fffefb"/><stop offset=".5" stop-color="#f3efe3"/><stop offset="1" stop-color="#e2dac6"/></linearGradient>' +
+			'<radialGradient id="' + id("gloss") + '" cx="34%" cy="28%" r="40%"><stop offset="0" stop-color="rgba(255,255,255,.55)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></radialGradient>' +
+			'<clipPath id="' + id("disc") + '"><circle cx="100" cy="100" r="96"/></clipPath></defs>';
+
+		// the base ring, which doesn't turn
+		s += '<g filter="' + url("shadowBody") + '"><g filter="' + url("bevel") + '"><circle cx="100" cy="100" r="96" fill="' + url("base") + '"/></g></g>' +
+			'<circle cx="100" cy="100" r="86.5" fill="none" stroke="rgba(60,50,35,.45)" stroke-width="1.4"/>';
+
+		// the turning number ring. The light filters wrap the turning, so the
+		// light stays where it is while the dial turns under it.
+		s += '<g filter="' + url("bevel") + '"><g class="omni-kitchen-turn"><circle cx="100" cy="100" r="86" fill="' + url("skirt") + '"/>';
+		// a mark every 5 seconds, a long one every 30
+		for (var i = 0; i < KITCHEN_MOST / 5; i++) {
+			var major = i % 6 === 0;
+			s += '<line x1="100" y1="' + (major ? 16 : 17) + '" x2="100" y2="' + (major ? 26 : 22) + '" stroke="#1d1b19" stroke-width="' + (major ? 1.9 : 0.9) +
+				'" stroke-linecap="round" transform="rotate(' + (i * 5 * DEG_PER_SECOND) + ' 100 100)"/>';
+		}
+		s += '</g></g>';
+
+		// what's printed on it, kept crisp: the red band and the numbers
+		s += '<g class="omni-kitchen-turn"><path class="omni-kitchen-band" fill="none" stroke="#c9302a" stroke-width="5" opacity=".9"/>';
+		for (var sec = 0; sec < KITCHEN_MOST; sec += 30) {
+			s += '<text class="omni-kitchen-number" x="100" y="39" text-anchor="middle" fill="' + (sec === 0 ? "#c9302a" : "#1d1b19") +
+				'" transform="rotate(' + (sec * DEG_PER_SECOND) + ' 100 100)">' + sec + "</text>";
+		}
+		s += "</g>";
+
+		// the domed cap, its fine knurling, and the raised grip with its red dot
+		s += '<g filter="' + url("shadowLg") + '"><g filter="' + url("bevel") + '"><g class="omni-kitchen-turn"><circle cx="100" cy="100" r="50" fill="' + url("cap") + '"/></g></g></g>';
+		s += '<g class="omni-kitchen-turn" opacity=".35">';
+		for (var j = 0; j < 90; j++) {
+			s += '<line x1="100" y1="51.5" x2="100" y2="55" stroke="#6b604d" stroke-width=".55" transform="rotate(' + j * 4 + ' 100 100)"/>';
+		}
+		s += "</g>";
+		s += '<g filter="' + url("shadowSm") + '"><g filter="' + url("bevelHi") + '"><g class="omni-kitchen-turn"><rect x="88" y="52" width="24" height="96" rx="12" fill="' + url("bar") + '"/></g></g></g>';
+		s += '<g class="omni-kitchen-turn"><circle cx="100" cy="60" r="2.2" fill="#c9302a"/></g>';
+
+		// the red pointer, fixed at the top
+		s += '<g filter="' + url("shadowSm") + '"><g filter="' + url("bevel") + '"><path d="M100 14.5 L93 3.8 Q100 2.2 107 3.8 Z" fill="#d23a30"/></g></g>';
+
+		// grain and a soft gloss over the plastic
+		s += '<rect class="omni-kitchen-grain" width="200" height="200" filter="' + url("grain") + '" opacity=".07" clip-path="' + url("disc") + '"/>' +
+			'<circle cx="100" cy="100" r="96" fill="' + url("gloss") + '"/></svg>';
+		return s;
+	}
+
+	function turnKitchen(host, left) {
+		var angle = -left * DEG_PER_SECOND;
+		var turning = host.querySelectorAll(".omni-kitchen-turn");
+		for (var i = 0; i < turning.length; i++) turning[i].setAttribute("transform", "rotate(" + angle + " 100 100)");
+		// the red band: from 0 round to the time left, turning with the dial
+		var r = 79, deg = left * DEG_PER_SECOND;
+		function at(d) { var a = (d - 90) * Math.PI / 180; return (100 + r * Math.cos(a)) + " " + (100 + r * Math.sin(a)); }
+		host.querySelector(".omni-kitchen-band").setAttribute("d",
+			left > 0.05 ? "M" + at(0) + " A" + r + " " + r + " 0 " + (deg > 180 ? 1 : 0) + " 1 " + at(Math.min(deg, 359.9)) : "");
+	}
+
+	// ---- Light or dark: what's behind the timer ----------------------
+
+	function luminance(r, g, b) {
+		function lin(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+		return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+	}
+	function parseColour(text) {
+		var m = /rgba?\\(([^)]+)\\)/.exec(text || "");
+		if (!m) return null;
+		var parts = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+		if (parts.length >= 4 && parts[3] === 0) return null;
+		return parts;
+	}
+	function rootNumber(name, fallback) {
+		var value = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+		return isFinite(value) ? value : fallback;
+	}
+
+	// How bright the background is under the timer, 0-1, or null if it
+	// can't be told
+	function brightnessUnder(host) {
+		var box = host.getBoundingClientRect();
+		var layer = document.querySelector(".omni-backdrop");
+		var media = layer && (layer.querySelector("video") || layer.querySelector("img"));
+		if (media && getComputedStyle(media).opacity !== "0") {
+			var width = media.videoWidth || media.naturalWidth, height = media.videoHeight || media.naturalHeight;
+			if (width && height) {
+				try {
+					// where the timer is on the picture, which covers its box (object-fit: cover)
+					var shown = media.getBoundingClientRect();
+					var scale = Math.max(shown.width / width, shown.height / height);
+					var ox = (shown.width - width * scale) / 2, oy = (shown.height - height * scale) / 2;
+					var sx = (box.left - shown.left - ox) / scale, sy = (box.top - shown.top - oy) / scale;
+					var canvas = document.createElement("canvas");
+					canvas.width = canvas.height = 8;
+					var context = canvas.getContext("2d");
+					context.drawImage(media, sx, sy, box.width / scale, box.height / scale, 0, 0, 8, 8);
+					var data = context.getImageData(0, 0, 8, 8).data, sum = 0;
+					for (var i = 0; i < data.length; i += 4) sum += luminance(data[i], data[i + 1], data[i + 2]);
+					// at the brightness picked for it
+					return Math.min(1, sum / 64 * Math.pow(rootNumber("--backdrop-brightness", 1), 2.2));
+				} catch (error) {}
+			}
+		}
+		var colour = layer && layer.querySelector(".omni-colour");
+		if (colour) {
+			var c = parseColour(getComputedStyle(colour).backgroundColor);
+			if (c) {
+				var l = luminance(c[0], c[1], c[2]) * Math.pow(rootNumber("--colour-brightness", 1), 2.2);
+				var lift = rootNumber("--colour-lift", 0);
+				return l + (1 - l) * lift;
+			}
+		}
+		// the page's own colour
+		var own = parseColour(getComputedStyle(document.body).backgroundColor) || parseColour(getComputedStyle(document.documentElement).backgroundColor);
+		return own ? luminance(own[0], own[1], own[2]) : null;
+	}
+
+	// "light" or "dark", given what it was (so it only switches when the
+	// corner is clearly the other way)
+	function surfaceOf(host, was) {
+		var told = host.getAttribute("data-surface");
+		if (told === "light" || told === "dark") return told;
+		var given = getComputedStyle(host).getPropertyValue("--omni-timer-surface").trim();
+		if (given === "light" || given === "dark") return given;
+		var l = brightnessUnder(host);
+		if (l === null) return was || "dark";
+		if (was === "light") return l < 0.14 ? "dark" : "light";
+		if (was === "dark") return l > 0.26 ? "light" : "dark";
+		return l > 0.2 ? "light" : "dark";
+	}
+
+	// ---- One timer ---------------------------------------------------
+
+	function mount(host, options) {
+		var total = Math.max(1, Number(options && options.total) || 30);
+		var wanted = getComputedStyle(host).getPropertyValue("--omni-timer-style").trim();
+		var look = wanted === "kitchen" && total <= KITCHEN_MOST ? "kitchen" : "moon";
+		host.classList.remove("omni-timer-moon", "omni-timer-kitchen", "on-light", "on-dark");
+		host.classList.add("omni-timer-" + look);
+		host.innerHTML = "";
+
+		var stopped = false, frame = null;
+		var target = total, setAt = performance.now(), shown = null;
+		var surface = surfaceOf(host, null);
+		host.classList.add("on-" + surface);
+
+		// the moon's canvases: one it's lit into, one it's shown on
+		var moon = null, litAt = null, litShare = 1, lightCanvas = null, shownCanvas = null;
+		if (look === "kitchen") {
+			host.innerHTML = kitchenSvg();
+		} else {
+			shownCanvas = document.createElement("canvas");
+			shownCanvas.className = "omni-timer-art";
+			host.appendChild(shownCanvas);
+			var px = (host.getBoundingClientRect().width || 51) * (window.devicePixelRatio || 1);
+			var S = px <= 96 ? 128 : px <= 200 ? 256 : 512;
+			moonSurface(S).then(function (m) {
+				moon = m;
+				lightCanvas = document.createElement("canvas");
+				lightCanvas.width = lightCanvas.height = S;
+				lightCanvas.context = lightCanvas.getContext("2d");
+				litAt = null;
+				draw();
+			}).catch(function () {});
+		}
+
+		function paintMoon() {
+			var dpr = window.devicePixelRatio || 1;
+			var side = Math.round(shownCanvas.getBoundingClientRect().width * dpr) || 1;
+			if (shownCanvas.width !== side) shownCanvas.width = shownCanvas.height = side;
+			var context = shownCanvas.getContext("2d");
+			var size = side / 1.5, at = side / 6;
+			context.clearRect(0, 0, side, side);
+			context.imageSmoothingQuality = "high";
+			if (surface === "dark") {
+				// a soft glow, as bright as the lit part is big
+				context.save();
+				context.globalAlpha = 0.38 * litShare;
+				context.filter = "blur(" + size * 0.07 + "px)";
+				context.drawImage(lightCanvas, at, at, size, size);
+				context.restore();
+			}
+			context.drawImage(lightCanvas, at, at, size, size);
+		}
+
+		function draw() {
+			if (shown === null) return;
+			if (look === "kitchen") {
+				turnKitchen(host, shown);
+			} else if (moon) {
+				// the phase moves slowly: lit again every quarter of a second of it
+				if (litAt === null || Math.abs(litAt - shown) >= 0.25 || (shown === 0 && litAt !== 0)) {
+					litAt = shown;
+					litShare = lightMoon(moon, shown / total, surface === "dark", lightCanvas);
+					paintMoon();
+				}
+			}
+		}
+
+		function tick(now) {
+			frame = null;
+			if (stopped) return;
+			if (!host.isConnected) { stopped = true; return; }
+			// smooth between calls, a whole second's movement at most
+			var left = Math.max(0, Math.max(target - 1, target - (now - setAt) / 1000));
+			if (left !== shown) { shown = left; draw(); }
+			if (left > 0 && left > target - 1 && !document.hidden) frame = requestAnimationFrame(tick);
+		}
+		function go() {
+			if (!stopped && frame === null) frame = requestAnimationFrame(tick);
+		}
+
+		function recheck() {
+			if (stopped) return;
+			var now = surfaceOf(host, surface);
+			if (now !== surface) {
+				host.classList.remove("on-" + surface);
+				surface = now;
+				host.classList.add("on-" + surface);
+				litAt = null;
+				draw();
+			}
+		}
+		// a video changes under it, so it's looked at again now and then
+		var video = document.querySelector(".omni-backdrop video");
+		var watching = video ? setInterval(recheck, 3000) : null;
+		window.addEventListener("resize", recheck);
+		document.addEventListener("visibilitychange", go);
+
+		var api = {
+			set: function (left) {
+				target = Math.max(0, Math.min(total, Number(left) || 0));
+				setAt = performance.now();
+				go();
+			},
+			stop: function () {
+				stopped = true;
+				if (frame !== null) cancelAnimationFrame(frame);
+				if (watching) clearInterval(watching);
+				window.removeEventListener("resize", recheck);
+				document.removeEventListener("visibilitychange", go);
+			}
+		};
+		api.set(total);
+		return api;
+	}
+
+	window.OmniTimer = { mount: mount, KITCHEN_MOST: KITCHEN_MOST };
+})();
+`;
+
 const NOTE_GLASS = {
 	dark: {
 		tint: "rgba(0, 0, 0, 0.32)",
@@ -6714,6 +7766,10 @@ function notificationStyles(mode) {
 		   steps away, small enough that two stacked still fit on a
 		   short screen */
 		--omni-note-qr: min(22vh, 9.5em);
+		/* The timer drawn on this layer: the profile's look, for a light
+		   or a dark layer */
+		${timerStyleVariable(settings)}
+		--omni-timer-surface: ${light ? "light" : "dark"};
 
 		position: fixed;
 		inset: 0;
@@ -6998,25 +8054,19 @@ function notificationStyles(mode) {
 		.omni-note-link { flex: 0 0 auto; }
 	}
 
-	/* The timer, bottom-left. Deliberately the same lamp the welcome
-	   face's auto-advance uses -- a draining amber wedge under a domed
-	   lens -- because "time is running out on this thing on screen"
-	   already has a look in OmniCore and should not grow a second one.
-	   Its housing is the same frosted glass as the boxes. Bottom-left is
-	   reserved for exactly this; the floating back button only ever
-	   offers bottom-right and top-left so the two can't collide. */
-	.omni-note-timer {
+	/* The timer, bottom-left: the central timer (see "The timer"), the
+	   same one the welcome face's auto-advance uses, because "time is
+	   running out on this thing on screen" already has a look in OmniCore
+	   and should not grow a second one. It sits on this layer, which is
+	   dimmed or lightened as the face's Notifications setting says, so
+	   that's what it's drawn for (--omni-timer-surface, on the layer).
+	   Bottom-left is reserved for exactly this; the floating back button
+	   only ever offers bottom-right and top-left so the two can't
+	   collide. */
+	.omni-note-layer > .omni-timer {
 		position: fixed;
 		bottom: 1.5em;
 		left: 1.5em;
-		width: 3.2em;
-		height: 3.2em;
-		border-radius: 50%;
-		border: 1px solid var(--omni-note-edge);
-		background: var(--omni-note-segment);
-		backdrop-filter: blur(18px) saturate(1.3);
-		-webkit-backdrop-filter: blur(18px) saturate(1.3);
-		overflow: hidden;
 		z-index: 9001;
 		opacity: 0;
 		transform: scale(0.82);
@@ -7025,12 +8075,12 @@ function notificationStyles(mode) {
 			opacity 200ms ease;
 	}
 
-	.omni-note-layer.is-open .omni-note-timer {
+	.omni-note-layer.is-open > .omni-timer {
 		opacity: 1;
 		transform: scale(1);
 	}
 
-	.omni-note-layer.is-closing .omni-note-timer {
+	.omni-note-layer.is-closing > .omni-timer {
 		opacity: 0;
 		transform: scale(0.9);
 		transition:
@@ -7038,47 +8088,19 @@ function notificationStyles(mode) {
 			opacity 200ms ease-in;
 	}
 
-	.omni-note-lamp {
-		/* How much time is left, 1 to 0: full until the script says */
-		--remaining: 1;
-		position: absolute;
-		inset: 0.45em;
-		border-radius: 50%;
-		background: conic-gradient(
-			#ffb43a calc(var(--remaining) * 1turn),
-			rgba(255, 180, 58, 0.12) 0
-		);
-		box-shadow: 0 0 0.75em rgba(255, 180, 58, 0.35);
-		transition: background 1s linear;
-	}
-
-	/* The lamp's domed lens: a sheen over its top half */
-	.omni-note-timer::after {
-		content: "";
-		position: absolute;
-		top: 0;
-		left: 0;
-		right: 0;
-		height: 50%;
-		background: linear-gradient(
-			to bottom, var(--omni-note-sheen), transparent
-		);
-		pointer-events: none;
-	}
-
 	/* Someone who has asked their system for less motion gets the same
 	   notification without the movement. It still arrives, holds and
 	   leaves -- only the scaling stops. */
 	@media (prefers-reduced-motion: reduce) {
 		.omni-note,
-		.omni-note-timer,
+		.omni-note-layer > .omni-timer,
 		.omni-note-layer.is-closing .omni-note,
-		.omni-note-layer.is-closing .omni-note-timer {
+		.omni-note-layer.is-closing > .omni-timer {
 			transition: opacity 200ms ease;
 			transform: none;
 		}
 	}
-`;
+${TIMER_CSS}`;
 }
 
 
@@ -7117,5 +8139,16 @@ module.exports = {
 	PIN_CSS,
 	PIN_SCRIPT,
 	pinDial,
+	MASONRY_CSS,
+	MASONRY_SCRIPT,
+	LAMP_CSS,
+	LAMP_SCRIPT,
+	TRAY_SCRIPT,
+	LAMP_STATES,
+	lampHtml,
+	TIMER_CSS,
+	TIMER_SCRIPT,
+	timerHtml,
+	timerStyleVariable,
 	colourSet
 };

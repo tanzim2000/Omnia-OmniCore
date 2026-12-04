@@ -87,6 +87,14 @@ const DEFAULTS = {
 	// machine. Turned on and off on the Appearance tab.
 	uiDepth: false,
 
+	// The look of the timer that counts down in the bottom-left corner
+	// (the welcome face's auto-advance, a notification's time left):
+	// "moon" (since 2.0.0, the default: a real moon waning from full to
+	// new) or "kitchen" (a plastic kitchen timer turning back to 0). The
+	// kitchen timer's dial only goes to 300 seconds, so anything longer
+	// uses the moon whatever this says. See the timer in ui-theme.js.
+	timerStyle: "moon",
+
 	// --- Background and glass (since v2) -----------------------------
 	// What's behind OmniCore's own pages: "plain" is the Default (black,
 	// or Beige Cream with black text), "picture", "animated" and

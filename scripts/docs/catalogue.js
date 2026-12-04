@@ -47,10 +47,22 @@ const CATALOGUE_CSS = `
 `;
 
 // The samples that do something when clicked: tabs that switch, a stepper
-// that counts. The Show / Hide button uses ui-theme.js's own script.
+// that counts. The Show / Hide button uses ui-theme.js's own script, and
+// the timer and the masonry samples are drawn by theirs.
 function sampleScripts(passwordScript) {
+	const theme = require("../../core/ui-theme");
 	return `
 <script>${passwordScript}</script>
+<script>${theme.TIMER_SCRIPT}</script>
+<script>${theme.MASONRY_SCRIPT}</script>
+<script>
+	// A timer sample: data-demo-timer="left/total"
+	document.querySelectorAll("[data-demo-timer]").forEach(function (box) {
+		var parts = box.getAttribute("data-demo-timer").split("/");
+		OmniTimer.mount(box, { total: Number(parts[1]) }).set(Number(parts[0]));
+	});
+	document.querySelectorAll("[data-demo-masonry]").forEach(function (box) { OmniMasonry.mount(box); });
+</script>
 <script>
 	document.querySelectorAll("[data-demo-tabs]").forEach(function (tabs) {
 		tabs.addEventListener("click", function (event) {

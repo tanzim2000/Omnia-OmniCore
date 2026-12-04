@@ -78,7 +78,7 @@ test("welcome face: with no faces, it sends you to the wizard", async () => {
 		"expected a redirect to the wizard, since there is nothing to pick"
 	);
 	assert.ok(
-		!html.includes('class="timer"'),
+		!html.includes('class="omni-timer'),
 		"there should be no countdown when there is nothing to count down to"
 	);
 });
@@ -523,8 +523,8 @@ test("dashboard face: a qr block arrives drawn, over real HTTP", async () => {
 test("welcome face: with one face, it offers the countdown", async () => {
 	const html = await (await fetch(`http://127.0.0.1:${WELCOME_PORT}/`)).text();
 
-	assert.ok(html.includes('class="timer"'), "expected the auto-advance timer");
-	assert.ok(html.includes("conic-gradient"), "expected the draining wedge");
+	assert.ok(html.includes('class="omni-timer in-corner"'), "expected the auto-advance timer, in its corner");
+	assert.ok(html.includes("OmniTimer.mount"), "expected the central timer to count it down");
 	assert.ok(
 		html.includes("cancelAutoAdvance"),
 		"the countdown must be cancellable by interacting"
@@ -537,7 +537,7 @@ test("welcome face: with several faces, there is no countdown", async () => {
 	const html = await (await fetch(`http://127.0.0.1:${WELCOME_PORT}/`)).text();
 
 	assert.ok(
-		!html.includes('class="timer"'),
+		!html.includes('class="omni-timer'),
 		"nothing is safe to auto-pick once there is more than one face"
 	);
 	assert.ok(html.includes("Smoke Test Face"), "first face missing from the list");

@@ -146,22 +146,31 @@ function notchHtml() {
 	<div class="notch" data-omni-notch><h1 class="notch-title">Settings</h1></div>`;
 }
 
-// The island: the wheel and the Wi-Fi circle.
+// The island: the wheel and the signal lamp, set into a board of walnut
+// (since 2.0.0; a Wi-Fi circle in dark glass before). The wood is drawn on
+// its .island-tray canvas by the central theme (TRAY_SCRIPT), and the lamp
+// is the central theme's too (lampHtml).
 //
-// `status.network` is false when OmniCore can't change the Wi-Fi here: the
-// Wi-Fi circle is then a plain circle, not a link to the Network page.
+// `status.network` is false when OmniCore can't change the Wi-Fi here:
+// the lamp is then unlit, with an Ethernet port on it ("not supported"),
+// and not a link to the Network page. Otherwise it starts unlit and the
+// page asks how the Wi-Fi is (ISLAND_LAMP_SCRIPT), and the network
+// stream changes it while the page is open (network-status.js).
 //
 // The wheel has two parts. Its drum (.wheel-drum) is drawn by the script,
 // a slider for screen readers and the keyboard. Its links (.wheel-links)
 // are for a browser without the script, which never sees the drum.
 function islandHtml(status = {}) {
-	const wifiIcon = svg(TILE_ICONS.network, 28);
-	const wifi =
-		status.network === false
-			? `<span class="island-wifi" role="img" aria-label="Network">${wifiIcon}</span>`
-			: `<a class="island-wifi" href="/network" aria-label="Network">${wifiIcon}</a>`;
+	const { lampHtml } = require("./ui-theme");
+	const supported = status.network !== false;
+	const resting = supported ? "unknown" : "not-supported";
+	const lamp = lampHtml(resting).replace('<div class="omni-lamp"', `<div class="omni-lamp" data-resting="${resting}"`);
+	const holder = supported
+		? `<a class="island-lamp" href="/network" aria-label="Network">${lamp}</a>`
+		: `<span class="island-lamp">${lamp}</span>`;
 	return `
 	<div class="island" data-omni-island>
+		<canvas class="island-tray" aria-hidden="true"></canvas>
 		<div class="island-wheel">
 			<div class="wheel-drum" role="slider" tabindex="0" aria-label="Settings tab"
 				aria-valuemin="0" aria-valuemax="${TABS.length - 1}" aria-valuenow="0" aria-valuetext="${TABS[0].label}"><canvas aria-hidden="true"></canvas></div>
@@ -169,9 +178,46 @@ function islandHtml(status = {}) {
 				${TABS.map((tab) => `<a href="#${tab.id}" data-tab="${tab.id}">${tab.label}</a>`).join("")}
 			</nav>
 		</div>
-		${wifi}
+		${holder}
 	</div>`;
 }
+
+// The island's walnut and its lamp, once the page is open: the wood drawn
+// (OmniTray), and the lamp set to how the Wi-Fi is now, from the Network
+// page's own look at it (/network/now). That's what it goes back to after
+// the network stream has shown something else for a while:
+//
+//   strong, medium, weak   the Wi-Fi's signal (its bars)
+//   not-supported          OmniCore can't change the Wi-Fi here, or the
+//                          server is on a cable with no Wi-Fi in use
+//   no-internet            the internet's gone (the stream says so too)
+const ISLAND_LAMP_SCRIPT = `
+(function () {
+	var island = document.querySelector("[data-omni-island]");
+	if (!island) return;
+	if (window.OmniTray) OmniTray.mount(island);
+	var lamp = island.querySelector(".omni-lamp");
+	if (!lamp || !window.OmniLamp || !window.fetch) return;
+	if (lamp.getAttribute("data-resting") === "not-supported") return;
+
+	fetch("/network/now", { credentials: "same-origin", cache: "no-store" })
+		.then(function (response) { return response.ok ? response.json() : null; })
+		.then(function (now) {
+			if (!now) return;
+			var card = now.card;
+			var resting =
+				!now.available || now.canChange === false ? "not-supported"
+				: card && card.connected ? OmniLamp.fromBars(card.bars)
+				: now.cable ? "not-supported"
+				: "unknown";
+			var was = lamp.getAttribute("data-resting");
+			lamp.setAttribute("data-resting", resting);
+			// Unless the stream is showing something else right now
+			if (lamp.getAttribute("data-state") === was) OmniLamp.set(lamp, now.state === "no-internet" ? "no-internet" : resting);
+		})
+		.catch(function () {});
+})();
+`;
 
 // A whole box on the Resources tab that is a link: its icon at the top,
 // its name and a line under it at the foot. `attrs` is anything else the
@@ -872,6 +918,7 @@ const MARKET_TILE_SCRIPT = `
 // The look. Added to the admin face's own styles.
 
 module.exports = {
+	ISLAND_LAMP_SCRIPT,
 	TABS,
 	HOME_SCRIPT,
 	STARTING_TAB_SCRIPT,

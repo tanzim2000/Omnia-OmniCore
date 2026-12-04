@@ -9,6 +9,7 @@
 
 const { attachBackdropRoute } = require("./backdrop");
 const { attachIconRoute } = require("./icon");
+const { attachUiAssetsRoute } = require("./ui-assets");
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
@@ -135,6 +136,9 @@ function startFace(face) {
 		const app = express();
 		// The browser tab's icon (core/icon.js)
 		attachIconRoute(app);
+		// The pictures the central theme's elements are drawn from (the
+		// timer's moon, the island's wood): core/ui-assets.js
+		attachUiAssetsRoute(app);
 
 		// Which appearance profile the browser asking uses (its cookie), so
 		// everything this port draws or sends (the page, the picture behind

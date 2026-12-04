@@ -30,6 +30,7 @@
 
 const { attachBackdropRoute } = require("./backdrop");
 const { ICON_LINK, attachIconRoute } = require("./icon");
+const { attachUiAssetsRoute } = require("./ui-assets");
 const { pageStart } = require("./page-motion");
 const backdropStore = require("./backdrop");
 const express = require("express");
@@ -74,6 +75,8 @@ const {
 	CONTROLS_SCRIPT,
 	PIN_SCRIPT,
 	WHEEL_SCRIPT,
+	TRAY_SCRIPT,
+	MASONRY_SCRIPT,
 	pinDial,
 	DEFAULT_DARK,
 	DEFAULT_LIGHT
@@ -862,9 +865,11 @@ function backgroundPanel(settings, options) {
 	// corner on the preview. Saved, then the page reloads to move it.
 	const topLeft = settings.backButtonCorner === "top-left";
 
-	// Depth on the Settings home, under it: the same kind of switch, Off
-	// or On. Shown at once (the page starts or stops it), kept with Save.
-	// Off to start with, as it's heavy on a slower machine.
+	// Depth on the Settings home: the same kind of switch as the Back
+	// button's, Off or On, in the Frosted glass box (it moves the glass and
+	// the picture against each other), after its sliders. Shown at once (the
+	// page starts or stops it), kept with Save. Off to start with, as it's
+	// heavy on a slower machine.
 	const depth = settings.uiDepth === true;
 
 	// The preview is the way to change what's behind the pages: it dims on
@@ -899,21 +904,6 @@ function backgroundPanel(settings, options) {
 								aria-pressed="${topLeft}">Top left</button>
 							<button type="button" class="tab-btn${topLeft ? "" : " active"}" data-value="bottom-right"
 								aria-pressed="${!topLeft}">Bottom right</button>
-						</div>
-					</div>
-
-					<div class="field depth-switch">
-						<label id="depth-label">Depth ${infoTip(
-							"On the Settings home, the picture is far away and the glass near: move the pointer, or tilt " +
-								"a phone, and they shift against each other. Every box blurs what's behind it again as it " +
-								"moves, so it's heavy on a slower machine. Never with reduced motion.",
-							"About depth"
-						)}</label>
-						<div class="tabs" id="depth-tabs" role="group" aria-labelledby="depth-label">
-							<button type="button" class="tab-btn${depth ? "" : " active"}" data-value="off"
-								aria-pressed="${!depth}">Off</button>
-							<button type="button" class="tab-btn${depth ? " active" : ""}" data-value="on"
-								aria-pressed="${depth}">On</button>
 						</div>
 					</div>
 				</div>
@@ -1076,6 +1066,21 @@ function backgroundPanel(settings, options) {
 						</div>`
 								: ""
 						}
+
+						<div class="field depth-switch">
+							<label id="depth-label">Depth ${infoTip(
+								"On the Settings home, the picture is far away and the glass near: move the pointer, or tilt " +
+									"a phone, and they shift against each other. Every box blurs what's behind it again as it " +
+									"moves, so it's heavy on a slower machine. Never with reduced motion.",
+								"About depth"
+							)}</label>
+							<div class="tabs" id="depth-tabs" role="group" aria-labelledby="depth-label">
+								<button type="button" class="tab-btn${depth ? "" : " active"}" data-value="off"
+									aria-pressed="${!depth}">Off</button>
+								<button type="button" class="tab-btn${depth ? " active" : ""}" data-value="on"
+									aria-pressed="${depth}">On</button>
+							</div>
+						</div>
 					</div>
 				</div>
 `;
@@ -3373,6 +3378,9 @@ function startAdminFace() {
 	const app = express();
 	// The browser tab's icon (core/icon.js)
 	attachIconRoute(app);
+	// The pictures the central theme's elements are drawn from (the
+	// timer's moon, the island's wood): core/ui-assets.js
+	attachUiAssetsRoute(app);
 
 	// Which appearance profile the browser asking uses (its cookie), so
 	// everything this port draws or sends (the page, the picture behind
@@ -3713,7 +3721,9 @@ function startAdminFace() {
 			portLinkScript +
 			localTimeScript +
 			WHEEL_SCRIPT +
+			TRAY_SCRIPT +
 			settingsHome.HOME_SCRIPT +
+			settingsHome.ISLAND_LAMP_SCRIPT +
 			settingsHome.MARKET_TILE_SCRIPT +
 			networkPage.TILE_SCRIPT +
 			pane.script +
@@ -4423,12 +4433,13 @@ function startAdminFace() {
 	const marketInstallScript = marketPostScript + `
 		for (const button of document.querySelectorAll("[data-install]")) {
 			button.addEventListener("click", async function () {
+				const updating = button.dataset.update === "1";
 				const ok = await post(
 					"/marketplace/install",
-					{ id: button.dataset.install, kind: button.dataset.kind },
+					{ id: button.dataset.install, kind: button.dataset.kind, update: updating },
 					button,
-					"Installing...",
-					"Installed"
+					updating ? "Updating..." : "Installing...",
+					updating ? "Updated" : "Installed"
 				);
 
 				if (ok) {
@@ -4518,14 +4529,64 @@ function startAdminFace() {
 		return traits;
 	}
 
-	// One row per entry, in a grid the search box filters client-side.
-	// `data-search` holds the text a match is judged against -- built once
-	// here rather than recomputed on every keystroke. The whole row links
-	// to its own page except the Install button, which needs its own
-	// click -- see .market-link in the stylesheet.
+	// What a listing does, as a chip with a small picture: the same facts
+	// as listingTraits' first three, which is where the words come from
+	const TRAIT_ICONS = {
+		"Runs in the background":
+			'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>',
+		"Takes input":
+			'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>',
+		"Sends notifications":
+			'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>'
+	};
+
+	// A card's button, in its footer:
 	//
-	// Under the grid sits a "nothing matches" line, hidden until a search
-	// hides every row.
+	//   Install     not here yet, and this OmniCore can run it
+	//   Installed   here, and up to date: a label, nothing to press
+	//   Update      here, and the registry has a newer reviewed version
+	//               (the same install, with update: true)
+	//   (disabled)  this OmniCore is too old for it, or for its update:
+	//               the footer says which OmniCore it needs
+	function cardAction(entry, kind) {
+		const id = escapeHtml(entry.id);
+		if (entry.installed && entry.updateAvailable) {
+			return entry.updateCompatible
+				? `<button type="button" class="market-action is-update" data-install="${id}" data-kind="${kind}" data-update="1">Update</button>`
+				: '<button type="button" class="glass market-action" disabled>Update</button>';
+		}
+		if (entry.installed) {
+			return '<span class="market-action is-installed">&#10003; Installed</span>';
+		}
+		if (!marketplace.checkCompatibility(entry).compatible) {
+			return '<button type="button" class="glass market-action" disabled>Install</button>';
+		}
+		return `<button type="button" class="market-action is-install" data-install="${id}" data-kind="${kind}">Install</button>`;
+	}
+
+	// What the footer says on the left: the OmniCore it needs, in the
+	// danger colour when this one is too old (for it, or for its update)
+	function cardNeeds(entry) {
+		if (!entry.minOmniCore) return "";
+		const required = escapeHtml(String(entry.minOmniCore).replace(/^v/, ""));
+		const tooOld = entry.installed && entry.updateAvailable
+			? entry.updateCompatible === false
+			: !entry.installed && !marketplace.checkCompatibility(entry).compatible;
+		if (tooOld) {
+			return `<span class="market-needs warn">${entry.installed ? "Update needs" : "Needs"} OmniCore ${required}</span>`;
+		}
+		return `<span class="market-needs">OmniCore ${required}+</span>`;
+	}
+
+	// One card per entry, in a masonry (ui-theme.js) the search box
+	// filters client-side. `data-search` holds the text a match is judged
+	// against -- built once here rather than recomputed on every
+	// keystroke. The whole card links to its own page except its button,
+	// which needs its own click -- see .market-link in the stylesheet. The
+	// licence isn't on the card: it's on the listing's own page.
+	//
+	// Under the cards sits a "nothing matches" line, hidden until a search
+	// hides every card.
 	function marketplaceListings(entries, kind) {
 		if (!entries.length) {
 			return '<div class="segment"><span class="empty">Nothing listed yet.</span></div>';
@@ -4538,46 +4599,54 @@ function startAdminFace() {
 				const description = entry.description || "";
 				const detailUrl = `/marketplace/${kind}s/${encodeURIComponent(entry.id)}`;
 
-				const traits = listingTraits(entry, kind);
+				// Only what it does gets a chip; the OmniCore it needs is
+				// in the footer
+				const does = listingTraits(entry, kind).filter((t) => TRAIT_ICONS[t.tag]);
 
-				// The tags are searchable too: typing "background" or
+				// What it does is searchable too: typing "background" or
 				// "notifications" finds the listings that do that
 				const searchText = escapeHtml(
-					[name, description, author, ...traits.map((t) => t.tag)].join(" ").toLowerCase()
+					[name, description, author, ...does.map((t) => t.tag)].join(" ").toLowerCase()
 				);
 
-				const tags = traits.length
-					? `<div class="market-tags">${traits
-							.map((t) => `<span class="provides-tag${t.warn ? " warn" : ""}">${escapeHtml(t.tag)}</span>`)
+				const chips = does.length
+					? `<div class="market-chips">${does
+							.map((t) => `<span class="market-chip">${TRAIT_ICONS[t.tag]}${escapeHtml(t.tag)}</span>`)
 							.join("")}</div>`
 					: "";
 
 				return `
-					<div class="segment clickable market-item" data-search="${searchText}">
+					<div class="segment clickable market-card" data-search="${searchText}">
 						<a class="market-link" href="${escapeHtml(detailUrl)}" aria-label="${escapeHtml(name)}"></a>
 						${marketIcon(entry, false)}
-						<div class="market-item-text">
+						<div class="market-card-text">
 							<h3>${escapeHtml(name)}</h3>
 							${author ? `<div class="market-by">by ${escapeHtml(author)}</div>` : ""}
 							${description ? `<div class="market-desc">${escapeHtml(description)}</div>` : ""}
-							${tags}
+							${chips}
 						</div>
-						${marketAction(entry, kind)}
+						<div class="market-foot">
+							${cardNeeds(entry) || "<span></span>"}
+							${cardAction(entry, kind)}
+						</div>
 					</div>`;
 			})
 			.join("");
 
 		return `
-			<div class="market-list">${listings}</div>
+			<div class="masonry market-masonry" data-masonry="54:3,34:2">${listings}</div>
 			<div class="segment" data-no-match hidden>
 				<span class="empty">Nothing matches that search.</span>
 			</div>`;
 	}
 
-	// "9 items available", or "1 item available"
-	function itemsAvailable(count) {
-		return `${count} ${count === 1 ? "item" : "items"} available`;
-	}
+	// Lays out every masonry on the page (ui-theme.js), so a search can
+	// lay its own out again
+	const masonryScript = MASONRY_SCRIPT + `
+		var masonries = Array.prototype.map.call(document.querySelectorAll(".masonry"), function (element) {
+			return { element: element, layout: OmniMasonry.mount(element).layout };
+		});
+	`;
 
 	app.get("/marketplace", async (req, res) => {
 		let available = null;
@@ -4600,8 +4669,8 @@ function startAdminFace() {
 			</p>`
 			: "";
 
-		// Search, the Modules / Themes switch and the count, pinned at the
-		// top as the list scrolls. Then one panel of listings per tab.
+		// Search and the Modules / Themes switch, pinned at the top as the
+		// list scrolls. Then one panel of listings per tab.
 		const listings = failure
 			? marketErrorBanner(failure)
 			: `
@@ -4613,7 +4682,6 @@ function startAdminFace() {
 						<button type="button" class="tab-btn active" data-tab-btn="module">Modules</button>
 						<button type="button" class="tab-btn" data-tab-btn="theme">Themes</button>
 					</div>
-					<span class="toolbar-note" data-market-count>${itemsAvailable(available.modules.length)}</span>
 				</div>
 
 				<div data-tab-panel="module">
@@ -4647,25 +4715,23 @@ function startAdminFace() {
 				${listings}
 			</div>`;
 
-		const script = marketInstallScript + `
+		const script = marketInstallScript + masonryScript + `
 			var search = document.querySelector("[data-market-search]");
-			var count = document.querySelector("[data-market-count]");
 
 			// The panel for whichever tab is showing
 			function activePanel() {
 				return document.querySelector("[data-tab-panel]:not([hidden])");
 			}
 
-			// Hides the rows that don't match what's typed, then says how
-			// many are left: "9 items available" with nothing typed, "2 of
-			// 9 shown" while searching, and "Nothing matches" under the
-			// grid when the search hides every row.
+			// Hides the cards that don't match what's typed, lays the rest
+			// out again, and says "Nothing matches" under them when the
+			// search hides every card.
 			function applySearch() {
 				var panel = activePanel();
 				if (!panel) return;
 
 				var query = search ? search.value.trim().toLowerCase() : "";
-				var items = panel.querySelectorAll(".market-item");
+				var items = panel.querySelectorAll(".market-card");
 				var shown = 0;
 
 				for (var i = 0; i < items.length; i++) {
@@ -4677,11 +4743,13 @@ function startAdminFace() {
 				var none = panel.querySelector("[data-no-match]");
 				if (none) none.hidden = !(items.length && shown === 0);
 
-				if (count) {
-					count.textContent = query
-						? shown + " of " + items.length + " shown"
-						: items.length + (items.length === 1 ? " item" : " items") + " available";
-				}
+				layoutPanel(panel);
+			}
+
+			// A panel's masonry, laid out again (it can't measure itself
+			// while its tab is hidden, so it's done when the tab shows)
+			function layoutPanel(panel) {
+				masonries.forEach(function (m) { if (panel.contains(m.element)) m.layout(); });
 			}
 
 			// Modules / Themes. Switching clears the search -- starting
@@ -4702,6 +4770,7 @@ function startAdminFace() {
 
 					if (search) search.value = "";
 					applySearch();
+					layoutPanel(activePanel());
 				});
 			}
 
@@ -5160,7 +5229,7 @@ function startAdminFace() {
 				</div>`}
 			</div>`;
 
-		res.send(page(authorName, body, marketInstallScript, "", "/marketplace"));
+		res.send(page(authorName, body, marketInstallScript + masonryScript, "", "/marketplace"));
 	});
 
 	app.post("/marketplace/install", async (req, res) => {

@@ -1,25 +1,30 @@
 // core/network-status.js
-// What every face shows about the network (since 2.0.0): the status
-// drawer and the takeover.
+// What every face shows about the network (since 2.0.0): the signal
+// lamp and the takeover.
 //
 // THE TWO THINGS ON SCREEN
 //
-//   The status drawer: a clear pane of glass that comes out of the
-//   top-right corner. It has no buttons and lets every touch through; when
-//   it's closed it's entirely out of sight. Its motion: it drops in from
-//   the top with only a sliver of it on screen, slides open to the left,
-//   and leaves by sliding straight up. It shows
+//   The signal lamp (since 2.0.0, in place of the status drawer): the
+//   central theme's lamp (ui-theme.js), popping into the top-right corner.
+//   It has no buttons and lets every touch through; when it's not wanted
+//   it's out of sight. It shows
 //
-//     - the Wi-Fi logo with a question mark, on EVERY face (Settings,
-//       About, Inports, dashboards, all of them), for as long as the Wi-Fi
-//       is connected but the internet isn't there
-//     - the Wi-Fi logo with its signal, and live download and upload
-//       speeds, on DASHBOARD faces (port 4000 and up) only, for ten seconds,
-//       when the Wi-Fi comes back after being disconnected
+//     - red, the Wi-Fi mark with "!", on EVERY face (Settings, About,
+//       Inports, dashboards, all of them), for as long as the Wi-Fi is
+//       connected but the internet isn't there
+//     - green for a few seconds when the internet comes back after that
+//     - the Wi-Fi's signal (green, or amber when it's weak) for a few
+//       seconds on DASHBOARD faces (port 4000 and up) only, when the Wi-Fi
+//       comes back after being disconnected
+//
+//   A page with the Settings home's island already has the lamp, in the
+//   island: there, it changes that lamp instead, and it goes back to the
+//   Wi-Fi's own signal afterwards. While a network is being joined (the
+//   Network page, Manual Setup), the island's lamp flashes amber.
 //
 //   The takeover: when the Wi-Fi is disconnected, the core's core takes
 //   over every face, pauses it, and says so: "Wi-Fi disconnected". No
-//   drawer then. Under that, Manual Setup (network-setup.js), in a frame
+//   lamp then. Under that, Manual Setup (network-setup.js), in a frame
 //   from the admin face's port so that a theme's page can't read what's
 //   typed into it.
 //
@@ -37,10 +42,10 @@
 // the same client (CLIENT_HTML): page-motion.js's pageStart() for OmniCore's
 // own pages, face-events.js's clientBundle() for a theme's. The server
 // knows what kind of face each stream is for and sends the dashboard-only
-// drawer only to dashboards, so the client never has to know.
+// signal only to dashboards, so the client never has to know.
 //
-// What goes down the stream is only the state and, for the ten seconds,
-// signal bars and speeds: never a network's name. It's open to everyone
+// What goes down the stream is only the state and, for those few seconds,
+// the signal's bars: never a network's name. It's open to everyone
 // who can reach the face (Settings' sign-in page too: that's a face to
 // take over as well), so it holds nothing to look up.
 //
@@ -55,8 +60,8 @@
 // Hears about it: <html> carries data-omnicore-network="online",
 // "no-internet" or "disconnected", and the window gets an
 // "omnicore:network" event with { state } whenever it changes. A theme
-// that wants to show it its own way can hide Core's drawer
-// (.omni-net-drawer { display: none }); the takeover can't be hidden.
+// that wants to show it its own way can hide Core's lamp
+// (.omni-net-lamp { display: none }); the takeover can't be hidden.
 
 const EVENTS_PATH = "/omnicore-network/events";
 
@@ -67,15 +72,16 @@ const SETUP_PATH = "/omnicore-network/setup";
 const { ADMIN_PORT, WELCOME_PORT } = require("./face-links");
 const resetNote = require("./reset-note");
 
-// How long the drawer stays out when the Wi-Fi comes back
-const RECONNECT_SHOWN_MS = 10000;
+// How long the lamp stays in the corner when the Wi-Fi comes back, or
+// the internet does (3 to 5 seconds)
+const RECONNECT_SHOWN_MS = 4000;
 
 // Every open stream: its response and what kind of face it's on
 const clients = new Set();
 
 // What's true now, for anyone who connects later
 let current = { state: "starting" };
-let reconnect = null; // { until, bars, down, up } for the ten seconds
+let reconnect = null; // { until, bars } for those few seconds
 
 let keepAlive = null;
 
@@ -111,7 +117,6 @@ function attach(app, kind) {
 		send(client, "state", current);
 		if (client.kind === "dashboard" && reconnect && reconnect.until > Date.now()) {
 			send(client, "reconnected", { bars: reconnect.bars, ms: reconnect.until - Date.now() });
-			if (reconnect.down !== null) send(client, "speed", { down: reconnect.down, up: reconnect.up });
 		}
 
 		// A comment now and then, so nothing between here and the screen
@@ -157,19 +162,11 @@ function setState(state) {
 	}
 }
 
-// The Wi-Fi is back after being disconnected: the drawer on dashboards,
-// with its signal, for ten seconds
+// The Wi-Fi is back after being disconnected: the lamp on dashboards,
+// with its signal, for a few seconds
 function showReconnected(bars) {
-	reconnect = { until: Date.now() + RECONNECT_SHOWN_MS, bars: Number(bars) || 0, down: null, up: null };
+	reconnect = { until: Date.now() + RECONNECT_SHOWN_MS, bars: Number(bars) || 0 };
 	broadcast("reconnected", { bars: reconnect.bars, ms: RECONNECT_SHOWN_MS }, "dashboard");
-}
-
-// Bytes a second, down and up, while the drawer is out
-function showSpeed(down, up) {
-	if (!reconnect || reconnect.until <= Date.now()) return;
-	reconnect.down = down;
-	reconnect.up = up;
-	broadcast("speed", { down, up }, "dashboard");
 }
 
 function state() {
@@ -200,27 +197,27 @@ function broadcastMode(mode) {
 }
 
 // ---------------------------------------------------------------------
-// The client, the same on every page: the central theme's drawer and
-// takeover (ui-theme.js, STATUS_CSS) and one <script> that moves them
+// The client, the same on every page: the central theme's lamp and
+// takeover (ui-theme.js, LAMP_SCRIPT and STATUS_CSS) and one <script> that
+// moves them
 
-// The Wi-Fi logo: a dot and three arcs. `lit` is how many of the four
-// parts are bright (signal bars); the rest are faint.
+// The Wi-Fi logo, for the takeover: a dot and three arcs, with whatever
+// else it needs drawn over it (a line through it)
 function wifiSvg(extra) {
 	return `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-		<path class="omni-net-b3" d="M2.5 9a14 14 0 0 1 19 0"/>
-		<path class="omni-net-b2" d="M5.5 12.2a9.5 9.5 0 0 1 13 0"/>
-		<path class="omni-net-b1" d="M8.7 15.4a5 5 0 0 1 6.6 0"/>
-		<circle class="omni-net-b0" cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/>
+		<path d="M2.5 9a14 14 0 0 1 19 0"/>
+		<path d="M5.5 12.2a9.5 9.5 0 0 1 13 0"/>
+		<path d="M8.7 15.4a5 5 0 0 1 6.6 0"/>
+		<circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/>
 		${extra || ""}
 	</svg>`;
 }
 
-// The drawer's and the takeover's look: the central theme's overlay bundle
+// The lamp's and the takeover's look: the central theme's overlay bundle
 // (ui-theme.js), sent with this script onto every page, a theme's too
 const CLIENT_CSS = require("./ui-theme").STATUS_CSS;
 
-
-const CLIENT_SCRIPT = `
+const CLIENT_SCRIPT = require("./ui-theme").LAMP_SCRIPT + `
 (function () {
 	// Once per page, and only where a browser can listen
 	if (window.__omniNetworkStatus || !window.EventSource || !document.body) return;
@@ -229,105 +226,74 @@ const CLIENT_SCRIPT = `
 	var still = window.matchMedia("(prefers-reduced-motion: reduce)");
 	var root = document.documentElement;
 
-	// --- The drawer -------------------------------------------------------
-	var drawer = document.createElement("div");
-	drawer.className = "omni-net-drawer";
-	drawer.setAttribute("role", "status");
-	drawer.hidden = true;
-	var pane = document.createElement("div");
-	pane.className = "omni-net-pane";
-	drawer.appendChild(pane);
-	document.body.appendChild(drawer);
-
-	var WIFI = ${JSON.stringify(wifiSvg())};
-	var QUESTION = ${JSON.stringify(wifiSvg('<path class="omni-net-q" d="M16.6 13.4a2.7 2.7 0 1 1 3.8 2.5c-.7.3-1 .8-1 1.5v.5" stroke-width="2.1"/><circle class="omni-net-q" cx="19.4" cy="21.3" r="1.2" fill="currentColor" stroke="none"/>'))};
-
-	// Where the pane is at each moment of its motion:
-	//   gone    above the screen, pushed almost all the way right
-	//   sliver  dropped to its height, a sliver on screen at the right
-	//   open    in the corner
-	//   up      straight up and out of sight, from wherever it is
-	var GONE = "translate(calc(100% - 2.25em), -150%)";
-	var SLIVER = "translate(calc(100% - 2.25em), 0)";
-	var OPEN = "translate(0, 0)";
-	var UP = "translate(0, -150%)";
-
-	var showing = null; // "no-internet", "connected" or null
-	var motion = null;
+	// --- The lamp -------------------------------------------------------
+	// The island's own (the Settings home), or one in the corner, made
+	// the first time it's wanted. The island is looked for each time:
+	// this script runs before the rest of the page is there.
+	function island() { return document.querySelector("[data-omni-island] .omni-lamp"); }
+	var corner = null;
+	var showing = null;    // "no-internet", "briefly" or null
 	var closing = null;
+	var leaving = null;
 
-	// Where the pane rests between movements: a CSS variable the drawer's
-	// rule reads (its transform), so the script never sets a look itself
-	function setTransform(value) {
-		pane.style.setProperty("--omni-net-at", value);
-	}
-	setTransform(GONE);
-
-	function play(frames, duration, easing) {
-		if (motion) motion.cancel();
-		if (!pane.animate) {
-			var last = frames[frames.length - 1].transform;
-			if (last) setTransform(last);
-			return Promise.resolve();
+	function cornerLamp() {
+		if (!corner) {
+			corner = document.createElement("div");
+			corner.className = "omni-net-lamp";
+			corner.setAttribute("role", "status");
+			corner.hidden = true;
+			corner.innerHTML = OmniLamp.html("unknown");
+			document.body.appendChild(corner);
 		}
-		motion = pane.animate(frames, { duration: duration, easing: easing, fill: "forwards" });
-		var mine = motion;
-		return mine.finished.then(function () {
-			var end = frames[frames.length - 1].transform;
-			if (end) setTransform(end);
-			// Keep the end where it is without the animation holding it
-			if (motion === mine) { mine.cancel(); motion = null; }
-		}, function () {});
+		return corner;
 	}
 
-	function openDrawer() {
+	// What the island's lamp goes back to: the Wi-Fi's own signal, which
+	// the Settings home works out (data-resting)
+	function rest() {
+		var islandLamp = island();
+		if (islandLamp) OmniLamp.set(islandLamp, islandLamp.getAttribute("data-resting") || "unknown");
+	}
+
+	// Show a state: for \`ms\` and then gone (or back to the island's own),
+	// or with no \`ms\` until something else is said
+	function showLamp(state, ms) {
 		clearTimeout(closing);
-		if (!drawer.hidden && pane.dataset.at === "open") return;
-		drawer.hidden = false;
-		pane.dataset.at = "open";
-		if (still.matches) {
-			setTransform(OPEN);
-			play([{ opacity: 0, transform: OPEN }, { opacity: 1, transform: OPEN }], 200, "linear");
-			return;
+		var islandLamp = island();
+		if (islandLamp) {
+			OmniLamp.set(islandLamp, state);
+		} else {
+			var box = cornerLamp();
+			OmniLamp.set(box.querySelector(".omni-lamp"), state);
+			clearTimeout(leaving);
+			box.classList.remove("going");
+			if (box.hidden) {
+				box.hidden = false;
+				// The next frame, so it pops in rather than appearing
+				requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add("on"); }); });
+			} else {
+				box.classList.add("on");
+			}
 		}
-		// Drop in (a quick fall that settles with a little give), then
-		// slide open into the corner without overshooting
-		play([{ transform: GONE }, { transform: SLIVER }], 250, "cubic-bezier(0.25, 0.9, 0.3, 1.18)").then(function () {
-			if (pane.dataset.at !== "open") return;
-			play([{ transform: SLIVER }, { transform: OPEN }], 400, "cubic-bezier(0.32, 0.72, 0, 1)");
-		});
+		if (ms) closing = setTimeout(hideLamp, ms);
 	}
 
-	function closeDrawer() {
+	function hideLamp() {
 		clearTimeout(closing);
 		showing = null;
-		if (drawer.hidden) return;
-		pane.dataset.at = "up";
-		var from = getComputedStyle(pane).transform;
-		var leave = still.matches
-			? play([{ opacity: 1 }, { opacity: 0 }], 200, "linear")
-			: play([{ transform: from === "none" ? OPEN : from }, { transform: UP }], 350, "cubic-bezier(0.5, 0, 0.75, 0)");
-		leave.then(function () {
-			if (pane.dataset.at !== "up") return;
-			drawer.hidden = true;
-			setTransform(GONE);
-		});
-	}
-
-	// Bytes a second, the way a person reads it
-	function rate(value) {
-		if (typeof value !== "number" || !isFinite(value)) return "\\u2013";
-		var units = ["B/s", "KB/s", "MB/s", "GB/s"];
-		var at = 0;
-		while (value >= 1000 && at < units.length - 1) { value = value / 1000; at++; }
-		return (value >= 100 || at === 0 ? Math.round(value) : value.toFixed(1)) + " " + units[at];
+		if (island()) { rest(); return; }
+		if (!corner || corner.hidden) return;
+		corner.classList.remove("on");
+		corner.classList.add("going");
+		leaving = setTimeout(function () {
+			corner.hidden = true;
+			corner.classList.remove("going");
+		}, still.matches ? 200 : 320);
 	}
 
 	function showNoInternet() {
 		showing = "no-internet";
-		pane.innerHTML = QUESTION + '<span class="omni-net-hidden-text">Connected to Wi-Fi, but there is no internet</span>';
-		pane.querySelectorAll(".omni-net-b0, .omni-net-b1, .omni-net-b2, .omni-net-b3").forEach(function (part) { part.classList.add("omni-net-dim"); });
-		openDrawer();
+		showLamp("no-internet");
 	}
 
 	function showConnected(bars, ms) {
@@ -337,21 +303,20 @@ const CLIENT_SCRIPT = `
 			setTimeout(function () { showConnected(bars, ms - wait); }, wait + 30);
 			return;
 		}
-		showing = "connected";
-		pane.innerHTML = WIFI +
-			'<span class="omni-net-speeds"><span data-down>\\u2193 \\u2013</span><span data-up>\\u2191 \\u2013</span></span>' +
-			'<span class="omni-net-hidden-text">Wi-Fi connected</span>';
-		for (var level = 1; level < 4; level++) {
-			// The dot is always lit; each bar past the first lights one
-			// more arc outwards (four bars: the dot and all three)
-			if (level >= bars) {
-				var part = pane.querySelector(".omni-net-b" + level);
-				if (part) part.classList.add("omni-net-dim");
-			}
+		showing = "briefly";
+		showLamp(OmniLamp.fromBars(bars), ms || ${RECONNECT_SHOWN_MS});
+	}
+
+	// Joining a network (the admin face's stream only): the island's lamp
+	// flashes while it's under way
+	function setupStep(step) {
+		var islandLamp = island();
+		if (!islandLamp || !step) return;
+		if (step.phase === "connecting" || step.phase === "joined") {
+			OmniLamp.set(islandLamp, "connecting");
+		} else if (showing !== "no-internet") {
+			rest();
 		}
-		openDrawer();
-		clearTimeout(closing);
-		closing = setTimeout(function () { if (showing === "connected") closeDrawer(); }, ms || 10000);
 	}
 
 	// --- The takeover -----------------------------------------------------
@@ -422,25 +387,29 @@ const CLIENT_SCRIPT = `
 		if (state === "starting") state = "online";
 		announce(state);
 		if (state === "disconnected") {
-			// No drawer then: the takeover says it
-			if (showing) {
-				showing = null;
-				drawer.hidden = true;
-				setTransform(GONE);
-			}
+			// No lamp then: the takeover says it
+			if (showing) hideLamp();
 			setTakeover(true);
 		} else if (state === "no-internet") {
 			setTakeover(false);
 			showNoInternet();
 		} else {
 			setTakeover(false);
-			if (showing === "no-internet") closeDrawer();
+			// The internet is back: green, for a few seconds
+			if (showing === "no-internet") {
+				showing = "briefly";
+				showLamp("online", ${RECONNECT_SHOWN_MS});
+			}
 		}
+	});
+
+	source.addEventListener("setup", function (event) {
+		setupStep(read(event));
 	});
 
 	source.addEventListener("reconnected", function (event) {
 		var data = read(event);
-		showConnected(Number(data.bars) || 0, Number(data.ms) || 10000);
+		showConnected(Number(data.bars) || 0, Number(data.ms) || ${RECONNECT_SHOWN_MS});
 	});
 
 	// --- A factory reset ------------------------------------------------------
@@ -525,14 +494,6 @@ const CLIENT_SCRIPT = `
 		return location.protocol + "//" + host + ":" + port;
 	}
 
-	source.addEventListener("speed", function (event) {
-		if (showing !== "connected") return;
-		var data = read(event);
-		var down = pane.querySelector("[data-down]");
-		var up = pane.querySelector("[data-up]");
-		if (down) down.textContent = "\\u2193 " + rate(data.down);
-		if (up) up.textContent = "\\u2191 " + rate(data.up);
-	});
 })();
 `;
 
@@ -559,7 +520,6 @@ module.exports = {
 	attach,
 	setState,
 	showReconnected,
-	showSpeed,
 	state,
 	broadcastSetup,
 	broadcastMode,

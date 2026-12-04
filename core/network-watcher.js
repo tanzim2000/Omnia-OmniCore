@@ -9,8 +9,8 @@
 //   no-internet    the Wi-Fi (or a cable) is connected, but nothing gets
 //                  through: the router or the internet provider is down.
 //                  OmniCore never drops a working connection over this.
-//                  Every face shows the drawer with a question mark until
-//                  the internet is back.
+//                  Every face shows the signal lamp, red, until the
+//                  internet is back (then green, for a few seconds).
 //   disconnected   no network at all. The core takes over every face:
 //                  "Wi-Fi disconnected".
 //
@@ -43,7 +43,7 @@
 // THE WI-FI COMING BACK
 //
 // From "disconnected" to "online": the takeover ends, and dashboard faces
-// get the drawer with the Wi-Fi's signal and live speeds for ten seconds.
+// get the signal lamp with the Wi-Fi's signal for a few seconds.
 //
 // OMNICORE_NETWORK_WATCH=off in the compose file turns all of this off.
 
@@ -75,7 +75,7 @@ async function internetWorks() {
 }
 
 // What the helper says about the Wi-Fi, as the state it means, plus the
-// connected card (for the drawer's signal and speeds)
+// connected card (for the lamp's signal)
 function readNetwork(found) {
 	if (!found || !found.available) return { state: "no-internet", card: null };
 	const card = (found.wifi || []).find((wifi) => wifi.connected) || null;
@@ -84,13 +84,12 @@ function readNetwork(found) {
 }
 
 // The watcher. `deps` is for the tests: what checks the internet, what
-// looks at the Wi-Fi, the clock, what's told, and how speeds are read.
+// looks at the Wi-Fi, the clock, and what's told.
 function createWatcher(deps = {}) {
 	const checkInternet = deps.checkInternet || internetWorks;
 	const probe = deps.probe || (() => networkHelper.probe({ fresh: true }));
 	const now = deps.now || (() => Date.now());
 	const status = deps.status || networkStatus;
-	const watchCounters = deps.watchCounters || networkHelper.watchCounters;
 	// Whether a network is being joined (network-setup.js): the Wi-Fi
 	// drops for a moment while it switches, which is no outage
 	const busy = deps.busy || (() => require("./network-setup").busy());
@@ -106,16 +105,9 @@ function createWatcher(deps = {}) {
 		state = next;
 		status.setState(next);
 
-		// The Wi-Fi is back: its signal and live speeds, on dashboards
+		// The Wi-Fi is back: its signal, on dashboards
 		if (previous === "disconnected" && next === "online") {
 			status.showReconnected(card ? card.bars : 0);
-			if (card && card.name) {
-				watchCounters(card.name, Math.round(networkStatus.RECONNECT_SHOWN_MS / 1000), (sample) =>
-					status.showSpeed(sample.down, sample.up)
-				).catch(() => {
-					// No speeds, then: the drawer shows dashes
-				});
-			}
 		}
 	}
 

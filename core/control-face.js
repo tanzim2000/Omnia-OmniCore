@@ -15,12 +15,15 @@
 
 const { attachBackdropRoute } = require("./backdrop");
 const { ICON_LINK, attachIconRoute } = require("./icon");
+const { attachUiAssetsRoute } = require("./ui-assets");
 const { pageStart } = require("./page-motion");
 const express = require("express");
 const faceStore = require("./face-store");
 const {
 	uiStyles,
-	styleTag
+	styleTag,
+	timerHtml,
+	TIMER_SCRIPT
 } = require("./ui-theme");
 const { attachFontRoute } = require("./font-service");
 const {
@@ -71,6 +74,9 @@ function startControlFace() {
 	const app = express();
 	// The browser tab's icon (core/icon.js)
 	attachIconRoute(app);
+	// The pictures the central theme's elements are drawn from (the
+	// timer's moon, the island's wood): core/ui-assets.js
+	attachUiAssetsRoute(app);
 
 	// Which appearance profile the browser asking uses (its cookie), so
 	// everything this port draws or sends (the page, the picture behind
@@ -183,17 +189,10 @@ function startControlFace() {
 				</button>
 			</div>
 			${settingsButton()}
-			${
-				single
-					? `<div class="timer" id="timer" title="Opening ${escapeHtml(
-							faces[0].name
-					  )} shortly">
-					<div class="timer-lamp" id="lamp" style="--remaining: 1"></div>
-				</div>`
-					: ""
-			}`;
+			${single ? timerHtml({ id: "timer", corner: true, label: `Opening ${faces[0].name} shortly` }) : ""}`;
 
 		const script =
+			(single ? TIMER_SCRIPT : "") +
 			portLinkScript +
 			`
 			function goToFace(port) { omniGo(faceUrl(port)); }
@@ -207,17 +206,17 @@ function startControlFace() {
 			(single
 				? `
 			// Only one face exists, so there's no real choice to make —
-			// drain the lamp and go there. Any interaction at all cancels
-			// it: someone who touched the screen is deciding for
+			// count down on the timer and go there. Any interaction at all
+			// cancels it: someone who touched the screen is deciding for
 			// themselves, and shouldn't be overridden mid-thought.
 			var remaining = ${AUTO_ADVANCE_SECONDS};
-			var lamp = document.getElementById("lamp");
 			var timer = document.getElementById("timer");
+			var countdown = OmniTimer.mount(timer, { total: ${AUTO_ADVANCE_SECONDS} });
 			var onlyFace = ${faces[0].id};
 
 			var tick = setInterval(function () {
 				remaining -= 1;
-				lamp.style.setProperty("--remaining", remaining / ${AUTO_ADVANCE_SECONDS});
+				countdown.set(remaining);
 
 				if (remaining <= 0) {
 					clearInterval(tick);
@@ -227,6 +226,7 @@ function startControlFace() {
 
 			function cancelAutoAdvance() {
 				clearInterval(tick);
+				countdown.stop();
 				if (timer) { timer.remove(); }
 			}
 

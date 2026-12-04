@@ -11,5 +11,7 @@ themes
 # ...and the licence's own files (LICENSE has no .md, so it's in already)
 !LICENSING.md
 !TRADEMARKS.md
+# ...and where the moon's and the walnut's pictures come from, beside them
+!core/ui-assets/SOURCES.md
 docs/
 BACKLOG.md

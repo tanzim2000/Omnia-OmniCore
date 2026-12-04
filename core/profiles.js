@@ -59,6 +59,7 @@ const KEYS = [
 	"uiFontSize",
 	"backButtonCorner",
 	"uiDepth",
+	"timerStyle",
 	"backgroundKind",
 	"backgroundType",
 	"backgroundFile",
@@ -342,6 +343,7 @@ function cleanValues(given, files) {
 		out.backButtonCorner = values.backButtonCorner;
 	}
 	if (typeof values.uiDepth === "boolean") out.uiDepth = values.uiDepth;
+	if (values.timerStyle === "moon" || values.timerStyle === "kitchen") out.timerStyle = values.timerStyle;
 
 	// The background: a picture of some kind with its file in the profile,
 	// or a colour. Nothing else makes a profile.

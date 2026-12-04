@@ -209,7 +209,8 @@ until the Marketplace puts something in them.
 | `getting-started-page.js`  | Getting Started's page and routes on 3999/getting-started: its steps, one sheet at a time. |
 | `major-offer.js`           | What's offered when a new major version is out (its document and OmniCore's own closing part), for Settings and Getting Started. |
 | `face-links.js`            | The cross-port link helper. A face on one port cannot assume the host name another is reached on, so links are resolved in the browser. Also the port numbers other faces link to (welcome, wizard, admin).                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `ui-theme.js`              | The shared component library behind the admin face, wizard, fallback page and input faces: colours, buttons (glass, and the coloured `.btn-glossy` ones), the `.toolbar` row, the password box with Show / Hide, the round corner button, the `.badge` label, the `.dock` capsule (with `.danger` for a red section), and `.segment`, the one box every page is built from (frosted glass, on since v2: `--segment-blur`, with the picture behind it from `backdrop.js`; since 2.0.0's lit glass, lit by one light from the top left, the same as the Settings wheel's drum: the `--lit-*` variables, from each palette's `lit*` colours, give every box its edge, bevel, sheen, grain and shadows, every button its raised look and every text box its pressed-in one), and pop-ups (`.modal`, the same glass). Every checkbox is drawn as a toggle and every slider the same way (`CONTROLS_SCRIPT` keeps a slider's filled part up to date). Hovers fade rather than snap: a clickable box carries its glow at rest, transparent, and every control fades its colours. Its colours are the font colour's set, for the whole install (white text, the dark set; black text, the light set): there is no Light or Dark mode since 2.0.0. Never a dashboard theme. **Every page OmniCore draws is built only from these elements**, with no looks of its own (`test/central-theme.test.js` fails on any, a style a page script makes included: a page switches classes and sets CSS variables, nothing more); each page's own layout is a body class (`.settings-page`, `.wizard-page`, `.welcome-page`, `.centred-page`). The one exception is Face:1303, the About face, which never loads this stylesheet and has its own look (`about-face.css`), with only Core's Back button (`backButtonStyles()`), page fade, drawer and takeover on it. |
+| `ui-theme.js`              | The shared component library behind the admin face, wizard, fallback page and input faces: colours, buttons (glass, and the coloured `.btn-glossy` ones), the `.toolbar` row, the password box with Show / Hide, the round corner button, the `.badge` label, the `.dock` capsule (with `.danger` for a red section), and `.segment`, the one box every page is built from (frosted glass, on since v2: `--segment-blur`, with the picture behind it from `backdrop.js`; since 2.0.0's lit glass, lit by one light from the top left, the same as the Settings wheel's drum: the `--lit-*` variables, from each palette's `lit*` colours, give every box its edge, bevel, sheen, grain and shadows, every button its raised look and every text box its pressed-in one), and pop-ups (`.modal`, the same glass). Every checkbox is drawn as a toggle and every slider the same way (`CONTROLS_SCRIPT` keeps a slider's filled part up to date). Hovers fade rather than snap: a clickable box carries its glow at rest, transparent, and every control fades its colours. Its colours are the font colour's set, for the whole install (white text, the dark set; black text, the light set): there is no Light or Dark mode since 2.0.0. Never a dashboard theme. **Every page OmniCore draws is built only from these elements**, with no looks of its own (`test/central-theme.test.js` fails on any, a style a page script makes included: a page switches classes and sets CSS variables, nothing more); each page's own layout is a body class (`.settings-page`, `.wizard-page`, `.welcome-page`, `.centred-page`). The one exception is Face:1303, the About face, which never loads this stylesheet and has its own look (`about-face.css`), with only Core's Back button (`backButtonStyles()`), page fade, signal lamp and takeover on it. Since 2.0.0 it also has the drawn elements: the timer (`OmniTimer`, a moon or a kitchen timer), the signal lamp (`OmniLamp`), the masonry (`OmniMasonry`) and the walnut tray (`OmniTray`). |
+| `ui-assets.js`             | Serves the pictures those drawn elements are made from (the moon's surface, the walnut) at `/omni-ui/<name>`, on every face's server that draws OmniCore's own pages. Only the files it names, nothing else in the folder. Where they come from and how to make them again: `core/ui-assets/SOURCES.md`. |
 | `font-service.js`          | The UI font setting. Searches Google Fonts, downloads the chosen one once, then serves it locally so it works with no internet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `install-store.js`         | What is installed, at which pinned commit, and when that commit was made (`data/installed.json`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `update-store.js`          | The record of update checks (`data/update-checks.json`): when last checked, what was offered.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -1287,13 +1288,13 @@ itself rather than sitting stale until somebody reloads it by hand.
 
 ### The network (since 2.0.0)
 
-The same injection brings the **status drawer** and the **takeover**
-(`core/network-status.js`). A theme doesn't draw either, but it can hear
-about the network: `<html>` carries `data-omnicore-network` (`online`,
-`no-internet` or `disconnected`), and the window gets an
+The same injection brings the **signal lamp** in the corner and the
+**takeover** (`core/network-status.js`). A theme doesn't draw either, but it
+can hear about the network: `<html>` carries `data-omnicore-network`
+(`online`, `no-internet` or `disconnected`), and the window gets an
 `omnicore:network` event with `{ state }` whenever that changes. A theme
-that wants to show it its own way can hide Core's drawer
-(`.omni-net-drawer { display: none }`). The takeover can't be hidden: it's
+that wants to show it its own way can hide Core's lamp
+(`.omni-net-lamp { display: none }`). The takeover can't be hidden: it's
 how a screen nobody can reach any more says why.
 
 ---
@@ -1896,7 +1897,14 @@ Above them, since 2.0.0's test run, a black notch hangs from the top edge
 the page's heading in it, white whatever the font colour. Split the width
 in three: the tip of the notch's right ear is on the first line. Near the
 top right, with some room above, is the island (`islandHtml`): the wheel
-and the Wi-Fi circle, with the notch's thin light edge.
+and the signal lamp, set into a board of polished walnut. The wood is a
+canvas (`.island-tray`) drawn by `OmniTray` (`TRAY_SCRIPT` in
+`ui-theme.js`) from a scanned walnut's colour, normal and roughness maps
+(`/omni-ui/wood-*.jpg`, see `core/ui-assets/SOURCES.md`): each pixel lit as
+a surface, a rounded edge along the outline, a short cut edge down into
+each opening, and a clear coat's reflection. It's the same on every
+background, and drawn once for its size (again when that changes), not on
+every frame.
 
 - The wheel, whose left end stops curving on the second line. Its drum
   (`.wheel-drum`, a `role="slider"`) is a canvas drawn by `OmniWheel`
@@ -1912,8 +1920,14 @@ and the Wi-Fi circle, with the notch's thin light edge.
   Past either end it stiffens and eases back. A short burst of filtered
   noise clicks at each tab (Web Audio, made on the page, nothing loaded).
   Without the script it's four plain links (`.wheel-links`).
-- The Wi-Fi circle: a link to the Network page, or a plain circle when
-  OmniCore can't change the Wi-Fi here.
+- The signal lamp (`.island-lamp`, `lampHtml` in `ui-theme.js`): a link
+  to the Network page, always showing the Wi-Fi. `ISLAND_LAMP_SCRIPT`
+  reads `/network/now` once for where it rests (green with three or two
+  arcs, amber with one), and the network client changes it while
+  something happens (amber and flashing while a network is joined, red
+  with no internet) and puts it back after. When OmniCore can't change
+  the Wi-Fi here, or the server is on a cable, it's unlit with an
+  Ethernet port, and not a link.
 
 On a phone held upright (under 42em) the notch is in the middle of the top
 edge and the island at the bottom, above the home bar, and the sign-out
@@ -2051,21 +2065,22 @@ it has lasted 30 (checked every 10 meanwhile); good news at once.
 `/omnicore-network/events` (`networkStatus.attach(app, kind)`; on the admin
 face before sign-in, since the takeover is for every screen), and every
 page gets the same client (`pageStart()` and `clientBundle()`). The stream
-carries only the state, signal bars and speeds, never a network's name. The
+carries only the state and the signal's bars, never a network's name. The
 one exception is the admin face's own stream (`attach(app, "admin")`): how a
 join is going (`setup` events, with the network's name) and the setup
 page's view (`setup-mode`) go only there, for the setup page and the
 Network page. A theme's page is on another port and can't open it.
 
-- **no-internet**: the drawer with a question mark, on every face, until
-  it's back.
+- **no-internet**: the signal lamp, red with "!", in the top-right corner
+  of every face, until it's back; then green for four seconds.
 - **disconnected**: the takeover on every face, "Wi-Fi disconnected"; no
-  drawer.
+  lamp.
 - **disconnected to online**: the takeover fades, then on dashboard faces
-  only (the server sends it to `kind: "dashboard"` streams) the drawer
-  shows the signal and live speeds for ten seconds. The speeds are the
-  card's own byte counters, read once a second by a helper
-  (`watchCounters`): nothing is downloaded to measure them.
+  only (the server sends it to `kind: "dashboard"` streams) the lamp shows
+  the Wi-Fi's signal for four seconds.
+
+On the Settings home the island's own lamp changes instead of one popping
+into the corner. The lamp lets every touch through.
 
 **Manual Setup** (`core/network-setup.js`). Under the takeover's message,
 a list of the networks around (a fresh scan), a password box, and Connect.
@@ -2241,11 +2256,8 @@ Wi-Fi, it says so in words. The server's own network is looked up through
 the probe and remembered for five minutes, and told at once when OmniCore
 joins one.
 
-The drawer is clear glass with no blur, lets every touch through, and
-moves with the Web Animations API: it drops in at the top right as a
-sliver (0.25 s, settling with a little give), slides open left (0.4 s, no
-overshoot), and leaves straight up (0.35 s, speeding up as it goes); with
-reduced motion it fades.
+The lamp in the corner pops in (a little larger, settling to its size)
+and fades out; with reduced motion it only fades.
 
 ### Image proxying
 
@@ -2542,7 +2554,7 @@ the tabs rather than pages of their own; a picture, an animation or a
 video behind OmniCore's pages under frosted glass; page fades, with a
 signal for a theme's entrance; place search from seven services; Info
 order lists dragged into place; Network Management (the takeover, the
-status drawer, Manual Setup, OmniSync's hotspot, the Network page, saved
+signal lamp, Manual Setup, OmniSync's hotspot, the Network page, saved
 passwords and the Guest Wi-Fi widget). See "The settings home and page
 fades", "Background and glass", "Location" and "Network Management" in §8,
 §5e, and the CHANGELOG.

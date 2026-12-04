@@ -14,7 +14,7 @@ Decided to ship in 2.0.0 (Nov 2026). Built in steps, one zip each:
 
 1. **The network helper** (done): reads the host's Wi-Fi through a
    short-lived copy of OmniCore on the host's network. Read-only.
-2. **The watcher, the takeover and the status drawer** (done).
+2. **The watcher, the takeover and the status drawer** (done; the drawer is the signal lamp since the island went walnut).
 3. **Manual Setup** (done): nearby networks, a password typed on a
    physical keyboard, back to the old network if the new one doesn't
    work. Not yet: hidden networks (typing a name), WEP and 802.1X
@@ -50,7 +50,7 @@ Wi-Fi hardware yet, only stand-ins and BusyBox):
 - The takeover when the Wi-Fi goes, and Manual Setup on the server's
   screen: joining, a wrong password (put back within the minute), a
   network with no internet (put back).
-- The no-internet drawer, and the reconnect drawer with its speeds.
+- The signal lamp in the corner: red with no internet, the signal when the Wi-Fi comes back.
 - The OmniSync hotspot: it comes up, its QR code shows, ten-minute rounds,
   "Set up manually" turns it off.
 - The Network page: joining from Networks around; the priorities in
@@ -71,14 +71,14 @@ Decided (Nov 2026): every page OmniCore draws is built only from the
 central theme's elements (`core/ui-theme.js`), with no looks of its own.
 An element a page needs is made there, described in `docs/ui-elements.js`,
 and reused wherever something looks the same. Things that have to carry
-their own look onto dashboards (the status drawer, the takeover,
+their own look onto dashboards (the signal lamp, the takeover,
 notifications, the page fade) are central elements too, handed out by
 `ui-theme.js` as a separate bundle, since a theme's page doesn't load the
 whole Default UI. Page scripts only switch classes, `hidden` and CSS
 variables (`--x`), never a colour, size or spacing. The one exception is
 Face:1303 (the About face, `about-face.js` and `about-face.css`), which
 never uses the central theme: Core adds only its own elements there (the
-Back button, the page fade, the status drawer and the takeover), and its
+Back button, the page fade, the signal lamp and the takeover), and its
 look is its own, following Dark and Light only.
 
 `test/central-theme.test.js` checks every file in `core/` for style blocks,
@@ -147,7 +147,7 @@ desktop and phone, taken before it, pixel by pixel.
    light (`data-mode` on `<html>`, or the device's own), its own
    background and its own buttons; Core sends its Back button
    (`backButtonStyles()`, with the room the button keeps free at the top
-   or bottom of a page), the page fade, the drawer and the takeover.
+   or bottom of a page), the page fade, the signal lamp and the takeover.
    `STILL_TO_MOVE` is empty. An Inport's page joined its picker in
    selecting no words on a tap (what's typed into its number box still
    can be).

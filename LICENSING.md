@@ -121,6 +121,13 @@ Authors) and Bebas Neue (Copyright 2019 The Bebas Neue Project Authors).
 OmniCore carries only their digits, in `core/fonts/`, with each licence
 beside it.
 
+Two pictures OmniCore draws from aren't its own either, and both are free
+for any use: the timer's moon is NASA's (the Scientific Visualization
+Studio's CGI Moon Kit, from the Lunar Reconnaissance Orbiter's maps,
+public domain), and the island's walnut is ambientCG's Wood067 (CC0 1.0).
+Where each came from and what was done to it is in
+[core/ui-assets/SOURCES.md](core/ui-assets/SOURCES.md).
+
 ## 0BSD (for the code examples)
 
 > Copyright (C) 2026 Tanzim Ahmed
