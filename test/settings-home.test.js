@@ -143,7 +143,7 @@ test("the island: the wheel and the signal lamp, set into walnut, nothing else",
 	assert.ok(!island.includes("health") && !island.includes("island-wifi"), "no health circle, no Wi-Fi circle");
 	assert.ok(island.includes('<a class="island-lamp" href="/network" aria-label="Network"><div class="omni-lamp" data-resting="unknown" data-state="unknown"'), "the lamp opens the Network page, unlit until the page asks");
 	assert.match(island, /<div class="wheel-drum" role="slider" tabindex="0" aria-label="Settings tab"\s+aria-valuemin="0" aria-valuemax="3"/, "a slider for the keyboard and screen readers");
-	for (const [id, label] of [["general", "General"], ["appearance", "Appearance"], ["resources", "Resources"], ["system", "System"]]) {
+	for (const [id, label] of [["general", "General"], ["appearance", "Appearance"], ["resources", "Resources"], ["about", "About"]]) {
 		assert.ok(island.includes(`<a href="#${id}" data-tab="${id}">${label}</a>`), `${id}, a plain link without the script`);
 	}
 	assert.ok(!island.includes("http"), "nothing from the internet");
@@ -182,16 +182,17 @@ test("the wheel: drawn by the central theme, turning with the strip", () => {
 });
 
 test("the tabs: one page, the address points at each tab's heading, the scripts parse", () => {
-	const html = settingsHome.homeHtml({ general: "G", appearance: "A", resources: "R", system: "S" }, { network: true });
+	const html = settingsHome.homeHtml({ general: "G", appearance: "A", resources: "R", about: "S" }, { network: true });
 	assert.ok(html.indexOf("data-omni-notch") < html.indexOf("data-omni-island") && html.indexOf("data-omni-island") < html.indexOf("home-panes"), "the notch and the island at the top");
-	for (const id of ["general", "appearance", "resources", "system"]) {
+	for (const id of ["general", "appearance", "resources", "about"]) {
 		const centred = id === "general" || id === "appearance" ? " pane-centred" : "";
 		assert.match(html, new RegExp(`<section class="home-pane${centred}" data-pane="${id}"[^>]*>\\s*<h2 class="pane-title" id="${id}">`));
 	}
 	assert.ok(!/<section[^>]* id="/.test(html), "not the tab itself: the browser would focus it and scroll the strip");
 	assert.ok(html.indexOf("home-still") < html.indexOf("home-track"), "the starting tab is picked before the tabs are drawn");
 	assert.doesNotThrow(() => new vm.Script(settingsHome.STARTING_TAB_SCRIPT));
-	assert.ok(settingsHome.STARTING_TAB_SCRIPT.includes('var old = {"about":"system"};'), "an old /#about, or a remembered About, arrives on System");
+	assert.ok(settingsHome.STARTING_TAB_SCRIPT.includes('var old = {"system":"about"};'), "an old /#system, or a remembered System, arrives on About");
+	assert.ok(settingsHome.HOME_SCRIPT.includes('var OLD_TABS = {"system":"about"};') && settingsHome.HOME_SCRIPT.includes("if (OLD_TABS[id]) id = OLD_TABS[id];"), "and a link to it once the page is open");
 	assert.doesNotThrow(() => new vm.Script(settingsHome.HOME_SCRIPT));
 	assert.ok(settingsHome.HOME_SCRIPT.includes('localStorage.setItem("omnicore-settings-tab"'), "remembered");
 	assert.ok(settingsHome.HOME_SCRIPT.includes("strip.scrollTo({ left: pane.offsetLeft"), "picking a tab glides the strip there");
@@ -345,7 +346,7 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 	assert.ok(text.includes("data-omni-island"));
 	assert.ok(text.includes("window.OmniWheel"), "the wheel's script is on the page");
 	assert.ok(!text.includes("island-health"), "no health circle");
-	assert.ok(!text.includes("version-pill"), "the System tab has the version");
+	assert.ok(!text.includes("version-pill"), "the About tab has the version");
 
 	// Each box on its own tab
 	const pane = (id) => {
@@ -354,10 +355,10 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 		return text.slice(start, next === -1 ? text.indexOf('id="font-modal"') : next);
 	};
 	for (const [id, boxes] of [
-		["general", ["Location Service", "Place search", "Saved keys", "Try a city search"]],
+		["general", ["Location", "Network", "Security", "Saved keys", "Factory reset"]],
 		["appearance", ["Frosted glass", "Background", 'id="appearance-actions"', "<h2>Typography</h2>"]],
 		["resources", ["Manage Faces", "Marketplace", "Installed Resources"]],
-		["system", ["OmniCore 2.0.", "Address", "Updates", "Network", "Security", "Factory reset", "Release notes"]]
+		["about", ["OmniCore 2.0.", "Address", "Updates", "Release notes"]]
 	]) {
 		for (const box of boxes) assert.ok(pane(id).includes(box), `${box} on ${id}`);
 	}
@@ -393,20 +394,34 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 	}
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento > \.lends-room \{ width: calc\(100% - min\(15%, 5em\)\); \}/);
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento > \.borrows-room \{ margin-left: calc\(-1 \* min\(15%, 5em\)\); \}/);
-	// General: Location Service wide on top, Saved keys and the search box
-	// side by side under it, Place search two rows tall beside them. No
-	// empty box kept for later (since 2.0.0's test run), so Place search
-	// is never taller than the other two rows (Security moved to System)
-	assert.match(pane("general"), /class="segment c4 row1">\s*<h2>Location Service<\/h2>/);
-	assert.match(pane("general"), /class="segment c2 r2" id="place-search"/);
-	assert.ok(!pane("general").includes("general-more"));
-	assert.ok(!pane("general").includes("row3"));
-	assert.ok(!pane("general").includes("Security"));
+	// General (since 2.0.0's General tab): setting up this machine.
+	// Location, Network and Security on the first row; Saved keys wide and
+	// Factory reset, glowing red, on the second; on a phone in that order.
+	// Location Service and Place search are on the Location page.
+	const generalOrder = ["location", "network", "security", "saved-keys", "factory-reset"].map((tile) => pane("general").indexOf(`data-tile="${tile}"`));
+	assert.ok(generalOrder.every((at, i) => at !== -1 && (i === 0 || at > generalOrder[i - 1])), "the order a phone stacks them in");
+	assert.match(pane("general"), /<a class="segment clickable home-tile c2 row1" href="\/location" data-tile="location">/);
+	assert.match(pane("general"), /<a class="segment clickable home-tile c2 row1" href="\/security" data-tile="security">/);
+	assert.match(pane("general"), /<a class="segment clickable home-tile c2 row2 tile-danger" href="\/factory-reset" data-tile="factory-reset">/);
+	for (const [tile, place] of [
+		["location", "grid-column: 1 / span 2; grid-row: 1;"],
+		["network", "grid-column: 3 / span 2; grid-row: 1;"],
+		["security", "grid-column: 5 / span 2; grid-row: 1;"],
+		["saved-keys", "grid-column: 1 / span 4; grid-row: 2;"],
+		["factory-reset", "grid-column: 5 / span 2; grid-row: 2;"]
+	]) {
+		assert.ok(theme.SETTINGS_HOME_CSS.includes(`[data-tile=${tile}] { ${place} }`), `${tile}'s place`);
+	}
+	assert.match(theme.SETTINGS_HOME_CSS, /html \.segment\.clickable\.tile-danger \{[^}]*color-mix\(in srgb, var\(--danger\) 28%, transparent\)/, "red all the time");
+	assert.match(theme.SETTINGS_HOME_CSS, /html \.segment\.clickable\.tile-danger:hover,[^{]*\{[^}]*var\(--danger\) 55%/, "redder pointed at");
+	assert.ok(settingsHome.HOME_SCRIPT.includes('var tiles = bento.querySelector(".home-tile") && !bento.parentElement.classList.contains("pane-centred");'), "General is measured, tiles and all");
+	for (const gone of ["Location Service", 'id="place-search"', 'id="place-try"', "row3"]) {
+		assert.ok(!pane("general").includes(gone), `${gone} isn't on General`);
+	}
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento:has\(> \.row3\) \{ grid-template-rows: var\(--rows, minmax\(0, auto\) minmax\(0, auto\) minmax\(0, 1fr\)\); \}/);
 	// Every tab ends level: the second row's boxes reach the bottom
 	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento \.row2 \{ grid-row: 2; align-self: stretch; \}/);
-	assert.match(pane("general"), /class="segment c2 row2" id="saved-keys"/);
-	assert.match(pane("general"), /class="segment c2 row2" id="place-try"/);
+	assert.match(pane("general"), /class="segment c4 row2" id="saved-keys" data-tile="saved-keys"/);
 	assert.match(pane("resources"), /class="segment clickable home-tile c2 r2" href="\/marketplace"/);
 
 	// Resources: what goes on the dashboards. On a phone held upright,
@@ -415,7 +430,7 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 	// under it, the Marketplace tall on the right)
 	const order = ["faces", "installed", "marketplace"].map((tile) => pane("resources").indexOf(`data-tile="${tile}"`));
 	assert.ok(order.every((at, i) => at !== -1 && (i === 0 || at > order[i - 1])), "the order a phone stacks them in");
-	assert.ok(!pane("resources").includes('data-tile="network"'), "Network is on System now");
+	assert.ok(!pane("resources").includes('data-tile="network"'), "Network is on General now");
 	for (const [tile, place] of [
 		["faces", "grid-column: 1 / span 4; grid-row: 1;"],
 		["installed", "grid-column: 1 / span 4; grid-row: 2;"],
@@ -425,25 +440,13 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 		assert.ok(theme.SETTINGS_HOME_CSS.includes(`[data-tile=${tile}] { ${place} }`), `${tile}'s place`);
 	}
 
-	// System: the machine itself. OmniCore and Updates on the first row,
-	// Network, Security and Factory reset side by side on the second, the
+	// About: OmniCore itself. OmniCore and Updates on the first row, the
 	// release notes in what's left; on a phone in that order
-	const systemOrder = ['id="about-link"', "<h2>Updates</h2>", 'data-tile="network"', 'data-tile="security"', 'data-tile="factory-reset"', 'id="release-notes"'].map((bit) =>
-		pane("system").indexOf(bit)
-	);
-	assert.ok(systemOrder.every((at, i) => at !== -1 && (i === 0 || at > systemOrder[i - 1])), "the order a phone stacks them in");
-	assert.match(pane("system"), /<a class="segment clickable home-tile c2 row2" href="\/security" data-tile="security">/);
-	assert.match(pane("system"), /<a class="segment clickable home-tile c2 row2" href="\/factory-reset" data-tile="factory-reset">/);
-	for (const [tile, place] of [
-		["network", "grid-column: 1 / span 2; grid-row: 2;"],
-		["security", "grid-column: 3 / span 2; grid-row: 2;"],
-		["factory-reset", "grid-column: 5 / span 2; grid-row: 2;"]
-	]) {
-		assert.ok(theme.SETTINGS_HOME_CSS.includes(`[data-tile=${tile}] { ${place} }`), `${tile}'s place`);
+	const aboutOrder = ['id="about-link"', "<h2>Updates</h2>", 'id="release-notes"'].map((bit) => pane("about").indexOf(bit));
+	assert.ok(aboutOrder.every((at, i) => at !== -1 && (i === 0 || at > aboutOrder[i - 1])), "the order a phone stacks them in");
+	for (const gone of ["network", "security", "factory-reset"]) {
+		assert.ok(!pane("about").includes(`data-tile="${gone}"`), `${gone} is on General now`);
 	}
-
-	// The location is set right in its box
-	assert.ok(pane("general").includes('id="location-manual"'));
 	assert.ok(!text.includes('id="location-modal"'));
 
 	for (const source of [...text.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])) {
@@ -456,7 +459,7 @@ test("pages: a development build's Updates box says it doesn't check", async () 
 	assert.ok(text.includes("A development build doesn't check for updates."));
 	assert.ok(!text.includes('id="check"'), "nothing to check");
 	assert.ok(!text.includes('id="apply"'), "nothing to install");
-	assert.ok(text.includes('<div class="segment c6 row3 release-notes" id="release-notes">'), "its notes instead");
+	assert.ok(text.includes('<div class="segment c6 row2 release-notes" id="release-notes">'), "its notes instead");
 });
 
 test("the notch: a dewdrop at the first third, its heading white over anything", () => {

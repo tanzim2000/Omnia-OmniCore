@@ -420,32 +420,36 @@ test("pages: /geocode on the admin pages and in the wizard gives the matches, wh
 	}
 });
 
-test("pages: Place search on Settings' General tab, with keys never on it", async () => {
+test("pages: Place search on the Location page, Saved keys on General, with keys never on either", async () => {
 	writeSettings({ placeSearchPrimary: "geonames", placeSearchSecondary: "nominatim", placeSearchKeys: { geonames: "my-geonames-user" } });
 
-	// Its page from earlier in v2 opens the tab now
+	// Its page from earlier in v2 opens the Location page now
 	const old = await fetch("http://127.0.0.1:3000/place-search", { headers: { cookie }, redirect: "manual" });
 	assert.equal(old.status, 302);
-	assert.equal(old.headers.get("location"), "/#general");
+	assert.equal(old.headers.get("location"), "/location");
 
 	const { status, text } = await get(3000, "/");
 	assert.equal(status, 200);
 	const general = text.slice(text.indexOf('data-pane="general"'), text.indexOf('data-pane="appearance"'));
-	assert.ok(general.includes('<div class="segment c2 r2" id="place-search">'), "on the General tab, two rows tall");
-	assert.ok(!text.includes("my-geonames-user"), "the saved key isn't on the page");
-	assert.match(general, /<option value="geonames" selected>GeoNames \(needs a username\)<\/option>/);
-	assert.ok(!general.includes('value="google"'), "Google isn't offered");
-	assert.ok(general.includes("Only what you type is sent"), "says what leaves the machine");
+	const page = await get(3000, "/location");
+	assert.equal(page.status, 200);
+	const place = page.text;
+	assert.ok(place.includes('<div class="segment" id="place-search">'), "on the Location page");
+	assert.ok(!general.includes('id="place-search"'), "not on General any more");
+	assert.ok(!text.includes("my-geonames-user") && !place.includes("my-geonames-user"), "the saved key isn't on either page");
+	assert.match(place, /<option value="geonames" selected>GeoNames \(needs a username\)<\/option>/);
+	assert.ok(!place.includes('value="google"'), "Google isn't offered");
+	assert.ok(place.includes("Only what you type is sent"), "says what leaves the machine");
 
 	// Saved keys: a row for each saved one, with Change and Remove; the
 	// rest are there, hidden, for a key saved later
-	assert.ok(general.includes('<div class="segment c2 row2" id="saved-keys">'));
+	assert.ok(general.includes('<div class="segment c4 row2" id="saved-keys" data-tile="saved-keys">'));
+	assert.ok(general.includes('id="keys-status"'), "it says how a change went itself");
 
-	// Trying a search has a box of its own, with no heading, between
-	// Saved keys and Place search
-	assert.ok(general.includes('<div class="segment c2 row2" id="place-try">'));
-	const place = general.slice(general.indexOf('id="place-search"'), general.indexOf('id="saved-keys"'));
-	assert.ok(!place.includes('id="try"'), "not in Place search any more");
+	// Trying a search is inside Place search, under Secondary
+	const placeBox = place.slice(place.indexOf('id="place-search"'));
+	assert.ok(placeBox.indexOf('id="secondary"') < placeBox.indexOf('<div class="field place-try" id="place-try">'));
+	assert.ok(!general.includes('id="try"'), "not on General");
 	assert.ok(general.includes('<div class="saved-key" data-key-row="geonames">'), "the saved one shows");
 	assert.ok(general.includes('<div class="saved-key" data-key-row="geoapify" hidden>'), "one not saved doesn't");
 	assert.ok(general.includes('data-change-key="geonames"') && general.includes('data-remove-key="geonames"'));
@@ -456,16 +460,17 @@ test("pages: Place search on Settings' General tab, with keys never on it", asyn
 	// service is picked, with a link to get one, and "a", never "an"
 	assert.ok(!general.includes("data-key-for"), "no key boxes");
 	assert.ok(!general.includes("Place search keys") && !general.includes("The services"));
-	assert.ok(text.includes('title: "Do you have a " + service.name'));
-	assert.ok(text.includes('link: { text: "Get one from " + service.name, url: service.signUp }'));
-	assert.ok(general.includes('id="place-warning" hidden'), "nothing to warn about");
-	assert.ok(general.includes('id="try-search"'), "a box to try a search");
+	assert.ok(place.includes('title: "Do you have a " + service.name'));
+	assert.ok(place.includes('link: { text: "Get one from " + service.name, url: service.signUp }'));
+	assert.ok(place.includes('id="place-warning" hidden'), "nothing to warn about");
+	assert.ok(place.includes('id="try-search"'), "a search to try");
 	assertScriptsParse(text, "Settings");
+	assertScriptsParse(place, "the Location page");
 
 	writeSettings({ placeSearchKeys: {} });
 	const warned = await get(3000, "/");
 	assert.match(warned.text, /id="no-keys">/, "None yet, with nothing saved");
-	assert.ok(warned.text.includes("GeoNames has no key saved, so every search goes straight to Nominatim (OpenStreetMap)."));
+	assert.ok((await get(3000, "/location")).text.includes("GeoNames has no key saved, so every search goes straight to Nominatim (OpenStreetMap)."));
 });
 
 test("pages: saving the setting, and nothing that answers carries a key", async () => {
@@ -494,10 +499,10 @@ test("pages: saving the setting, and nothing that answers carries a key", async 
 });
 
 test("pages: all three that search share the same drawing, with the credit line", async () => {
-	const home = await get(3000, "/");
-	assert.ok(home.text.includes("function findPlaces("), "Settings");
+	const home = await get(3000, "/location");
+	assert.ok(home.text.includes("function findPlaces("), "Settings' Location page");
 	assert.ok(home.text.includes(".place-credit"), "and its look");
-	assertScriptsParse(home.text, "Settings");
+	assertScriptsParse(home.text, "Settings' Location page");
 
 	const wizard = await get(3999, "/create-dashboard");
 	assert.ok(wizard.text.includes("function findPlaces("), "the wizard");

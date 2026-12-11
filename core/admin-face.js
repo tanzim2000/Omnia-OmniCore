@@ -2543,7 +2543,7 @@ function homeAddress() {
 	return /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(raw) ? raw : null;
 }
 
-// The System tab's updates. Until v2 they were a page of their own,
+// The About tab's updates (System until 2.0.0's General tab). Until v2 they were a page of their own,
 // /updates; that address now opens the tab:
 //
 //   aboutBox    which OmniCore this is: version, its address on the home
@@ -2696,7 +2696,7 @@ async function updatesPanel() {
 		</div>`;
 
 	const notesBox = `
-		<div class="segment c6 row3 release-notes" id="release-notes">
+		<div class="segment c6 row2 release-notes" id="release-notes">
 			<h2>Release notes</h2>
 			<div class="notes-body" id="notes-body" aria-live="polite"><p class="hint">Loading the notes...</p></div>
 		</div>`;
@@ -3050,7 +3050,7 @@ async function updatesPanel() {
 	return { aboutBox, updatesBox, notesBox, majorModal, script, updateReady: offered || Boolean(last.nextMajor) };
 }
 
-// The release notes for the System tab, as headings and HTML, in the order
+// The release notes for the About tab, as headings and HTML, in the order
 // they're shown: what a newer version brings, what isn't released yet (a
 // development build only), and what's in this one
 async function releaseNotes() {
@@ -3095,16 +3095,229 @@ async function releaseNotes() {
 	].filter(Boolean);
 }
 
-// The General tab's Place search (since v2 it had a page of its own; it's
-// on the settings home now, and /place-search opens the tab). Which
-// service a "Search for a city" box asks, the keys saved for the ones that
-// need one, and a box to try a search. See place-search.js.
+// The Location page's Location Service box (since 2.0.0's General tab; it
+// was on the General tab until then): whether OmniCore knows where it is,
+// worked out or set by hand, and what it believes now, so it's obvious
+// whether detection worked. Its script saves each change and reloads.
+// findPlaces (the matches, the note and the credit line, shared with a
+// widget's page and the wizard: place-search-ui.js) is left outside the
+// script's own scope, as Place search's Try a city search uses it too.
+async function locationPanel(settings) {
+	// Location: show what OmniCore currently believes, so it's
+	// obvious whether automatic detection actually worked
+	const current = await getLocation();
+
+	// One line: the place's name, then its coordinates a little apart
+	// in a quieter colour (no dash between them)
+	const currentHtml = !settings.locationEnabled
+		? "Location services are off."
+		: current
+		? escapeHtml(current.label || "Unnamed") +
+		  `<span class="coords">${current.latitude.toFixed(3)}, ${current.longitude.toFixed(3)}</span>`
+		: "No location available. Detection may have failed.";
+
+	const manualLocation = settings.locationMode === "manual";
+
+	// Location Service. "Set it myself" opens its boxes right here: a
+	// search through the Place search setting, the place's name, and
+	// its coordinates.
+	const box = `
+		<div class="segment" id="location-service">
+			<h2>Location Service</h2>
+			<p class="lede">
+				Used by weather and prayer-time modules to know where
+				you are. Turn it off and OmniCore never looks one up
+				and never hands one out.
+			</p>
+
+			<label class="option spaced">
+				<input type="checkbox" role="switch" id="enabled"
+					${settings.locationEnabled ? "checked" : ""}>
+				<span>Let OmniCore know where it is</span>
+			</label>
+
+			<div id="location-detail"${settings.locationEnabled ? "" : " hidden"}>
+				<div class="tabs spaced" id="location-mode-tabs">
+					<button type="button" class="tab-btn ${
+						manualLocation ? "" : "active"
+					}" data-value="auto">Work it out automatically</button>
+					<button type="button" class="tab-btn ${
+						manualLocation ? "active" : ""
+					}" data-value="manual">Set it myself</button>
+				</div>
+
+				<div class="inset">
+					<div class="inset-text">
+						<div class="inset-label">CURRENTLY ${
+							manualLocation ? "SET" : "DETECTED"
+						}</div>
+						<div class="inset-value" id="location-value">${currentHtml}</div>
+					</div>
+					<button class="glass" id="location-action"${manualLocation ? " hidden" : ""}>
+						Refresh
+					</button>
+				</div>
+
+				<div id="location-manual" class="location-manual"${manualLocation ? "" : " hidden"}>
+					<div class="field">
+						<label for="city">Search for a city</label>
+						<div class="search-row">
+							<input type="text" id="city" placeholder="Regina">
+							<button class="glass medium"
+								id="search">Search</button>
+						</div>
+						<div id="results"></div>
+					</div>
+					<div class="field">
+						<label for="label">Place name</label>
+						<input type="text" id="label"
+							value="${escapeHtml(settings.locationLabel || "")}"
+							placeholder="Home">
+					</div>
+					<div class="field pair">
+						<div>
+							<label for="latitude">Latitude</label>
+							<input type="number" step="any" id="latitude"
+								value="${escapeHtml(
+									settings.latitude === null ? "" : settings.latitude
+								)}">
+						</div>
+						<div>
+							<label for="longitude">Longitude</label>
+							<input type="number" step="any" id="longitude"
+								value="${escapeHtml(
+									settings.longitude === null ? "" : settings.longitude
+								)}">
+						</div>
+					</div>
+					<button class="glass medium" id="save-location">Save location</button>
+					<p class="status" id="location-status"></p>
+				</div>
+			</div>
+		</div>`;
+
+	const script =
+		PLACE_SEARCH_SCRIPT +
+		`
+		(function () {
+			const enabled = document.getElementById("enabled");
+			const detail = document.getElementById("location-detail");
+			const manual = document.getElementById("location-manual");
+			const action = document.getElementById("location-action");
+
+			enabled.addEventListener("change", function () {
+				detail.hidden = !this.checked;
+				saveLocation({ locationEnabled: this.checked });
+			});
+
+			let locationMode = ${JSON.stringify(manualLocation ? "manual" : "auto")};
+
+			for (const tab of document.querySelectorAll("#location-mode-tabs .tab-btn")) {
+				tab.addEventListener("click", function () {
+					for (const sibling of tab.parentElement.children) {
+						sibling.classList.remove("active");
+					}
+					tab.classList.add("active");
+					locationMode = tab.dataset.value;
+
+					// "Set it myself" shows its boxes; nothing changes until
+					// Save location. Back to automatic saves at once.
+					if (locationMode === "manual") {
+						manual.hidden = false;
+						action.hidden = true;
+						document.getElementById("city").focus();
+					} else {
+						manual.hidden = true;
+						saveLocation({ locationMode: "auto" });
+					}
+				});
+			}
+
+			// Automatic: run detection again rather than showing whatever
+			// was cached when the page loaded
+			action.addEventListener("click", function () {
+				this.disabled = true;
+				this.textContent = "...";
+				saveLocation({ locationMode: "auto" });
+			});
+
+			async function saveLocation(patch) {
+				const body = Object.assign({
+					locationEnabled: enabled.checked,
+					locationMode: locationMode,
+					locationLabel: document.getElementById("label").value,
+					latitude: document.getElementById("latitude").value,
+					longitude: document.getElementById("longitude").value
+				}, patch || {});
+
+				const response = await fetch("/location", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(body)
+				});
+
+				if (response.ok) {
+					location.reload();
+				} else {
+					throw new Error();
+				}
+			}
+
+
+			function runSearch() {
+				return findPlaces(
+					document.getElementById("city").value,
+					document.getElementById("results"),
+					function (place) {
+						document.getElementById("latitude").value = place.latitude;
+						document.getElementById("longitude").value = place.longitude;
+						document.getElementById("label").value = place.label;
+					}
+				);
+			}
+
+			document.getElementById("search").addEventListener("click", runSearch);
+
+			document.getElementById("city").addEventListener("keydown", function (event) {
+				if (event.key === "Enter") {
+					event.preventDefault();
+					runSearch();
+				}
+			});
+
+			document.getElementById("save-location").addEventListener("click", async function () {
+				const status = document.getElementById("location-status");
+				this.disabled = true;
+				status.textContent = "";
+
+				try {
+					await saveLocation({ locationMode: "manual" });
+				} catch (error) {
+					status.textContent = "Couldn't save.";
+					status.className = "status bad";
+					this.disabled = false;
+				}
+			});
+		})();
+		`;
+
+	return { box, script };
+}
+
+// Place search: which service a "Search for a city" box asks, the keys
+// saved for the ones that need one, and a search to try. See
+// place-search.js. (Since v2 it had a page of its own, then a place on the
+// General tab; since 2.0.0's General tab it's on the Location page, and
+// /place-search opens that.)
 //
-//   placeBox   Primary, Secondary, the warning
+//   placeBox   Primary, Secondary, the warning, and under them Try a city
+//              search, with the services picked (the matches float over
+//              the page). On the Location page.
 //   keysBox    Saved keys: a row per key that's saved (never the key
-//              itself), each with Change and Remove
-//   tryBox     a box of its own, with no heading, to try a search with
-//              the services picked; the matches float over the page
+//              itself), each with Change and Remove. On the General tab.
+//
+// One script for both, so it's on both pages: each part does what it can
+// with the boxes the page it's on has.
 //
 // A key is asked for when its service is picked, and only then: there's
 // no box to type one in ahead of time. The question says what the service
@@ -3144,7 +3357,7 @@ function placeSearchPanel(settings) {
 	const anySaved = services.some((service) => service.keySaved);
 
 	const placeBox = `
-		<div class="segment c2 r2" id="place-search">
+		<div class="segment" id="place-search">
 			<h2>Place search</h2>
 			<p class="lede">
 				Where a search for a city looks: in the Location Service, on a
@@ -3170,23 +3383,20 @@ function placeSearchPanel(settings) {
 				<div class="help">Asked when the Primary finds nothing, can't be reached, refuses its key or has none saved.</div>
 			</div>
 			<p class="status" id="place-status" aria-live="polite"></p>
-		</div>`;
 
-	const tryBox = `
-		<div class="segment c2 row2" id="place-try">
-			<div class="field">
+			<div class="field place-try" id="place-try">
 				<label for="try">Try a city search</label>
 				<div class="search-row">
 					<input type="text" id="try" placeholder="Bekkestua">
 					<button type="button" class="glass medium" id="try-search">Search</button>
 				</div>
 				<div id="try-results"></div>
+				<div class="help">With the Primary and Secondary picked above. Nothing is saved.</div>
 			</div>
-			<p class="hint">With the Primary and Secondary picked in Place search. Nothing is saved.</p>
 		</div>`;
 
 	const keysBox = `
-		<div class="segment c2 row2" id="saved-keys">
+		<div class="segment c4 row2" id="saved-keys" data-tile="saved-keys">
 			<h2>Saved keys</h2>
 			<p class="lede">
 				For the place search services that need one. Kept by OmniCore and
@@ -3194,9 +3404,11 @@ function placeSearchPanel(settings) {
 				isn't shown again.
 			</p>
 			<p class="hint" id="no-keys"${anySaved ? " hidden" : ""}>
-				None yet. A service that needs a key asks for it when it's picked.
+				None yet. A service that needs a key asks for it when it's picked
+				in Place search, on the Location page.
 			</p>
 			${keyRows}
+			<p class="status" id="keys-status" aria-live="polite"></p>
 		</div>`;
 
 	const script = `
@@ -3208,16 +3420,20 @@ function placeSearchPanel(settings) {
 			return SERVICES.find(function (service) { return service.id === id; });
 		};
 
+		// Place search's boxes (the Location page) and Saved keys (the
+		// General tab): whichever this page has
 		const primary = document.getElementById("primary");
 		const secondary = document.getElementById("secondary");
-		const status = document.getElementById("place-status");
+		const noKeys = document.getElementById("no-keys");
 
 		// What came back from a save: the warning, and which keys are saved
 		function saved(answer) {
 			SERVICES = answer.services;
 			const warning = document.getElementById("place-warning");
-			warning.hidden = !answer.warning;
-			warning.textContent = answer.warning || "";
+			if (warning) {
+				warning.hidden = !answer.warning;
+				warning.textContent = answer.warning || "";
+			}
 
 			// Saved keys: a row for each one that's saved
 			let any = false;
@@ -3227,14 +3443,16 @@ function placeSearchPanel(settings) {
 				row.hidden = !service.keySaved;
 				if (service.keySaved) any = true;
 			}
-			document.getElementById("no-keys").hidden = any;
+			if (noKeys) noKeys.hidden = any;
 		}
 
 		function keyName(service) {
 			return service.key === "username" ? "username" : "API key";
 		}
 
-		async function save(change) {
+		// Said under the box it was changed from
+		async function save(change, statusId) {
+			const status = document.getElementById(statusId);
 			status.className = "status";
 			status.textContent = "";
 			try {
@@ -3305,18 +3523,20 @@ function placeSearchPanel(settings) {
 				change.keys[select.value] = key;
 			}
 
-			if (await save(change)) {
+			if (await save(change, "place-status")) {
 				primary.dataset.was = primary.value;
 				secondary.dataset.was = secondary.value;
 			}
 		}
 
-		primary.dataset.was = primary.value;
-		secondary.dataset.was = secondary.value;
-		matchSecondary();
+		if (primary && secondary) {
+			primary.dataset.was = primary.value;
+			secondary.dataset.was = secondary.value;
+			matchSecondary();
 
-		primary.addEventListener("change", function () { picked(primary); });
-		secondary.addEventListener("change", function () { picked(secondary); });
+			primary.addEventListener("change", function () { picked(primary); });
+			secondary.addEventListener("change", function () { picked(secondary); });
+		}
 
 		// Change: a new key in place of the saved one
 		for (const button of document.querySelectorAll("[data-change-key]")) {
@@ -3332,7 +3552,7 @@ function placeSearchPanel(settings) {
 				if (!key) return;
 				const keys = {};
 				keys[service.id] = key;
-				save({ keys: keys });
+				save({ keys: keys }, "keys-status");
 			});
 		}
 
@@ -3345,7 +3565,7 @@ function placeSearchPanel(settings) {
 					confirm: "Remove",
 					danger: true
 				});
-				if (sure) save({ removeKeys: [service.id] });
+				if (sure) save({ removeKeys: [service.id] }, "keys-status");
 			});
 		}
 
@@ -3357,17 +3577,20 @@ function placeSearchPanel(settings) {
 			);
 		}
 
-		document.getElementById("try-search").addEventListener("click", trySearch);
-		document.getElementById("try").addEventListener("keydown", function (event) {
-			if (event.key === "Enter") {
-				event.preventDefault();
-				trySearch();
-			}
-		});
+		const tryButton = document.getElementById("try-search");
+		if (tryButton) {
+			tryButton.addEventListener("click", trySearch);
+			document.getElementById("try").addEventListener("keydown", function (event) {
+				if (event.key === "Enter") {
+					event.preventDefault();
+					trySearch();
+				}
+			});
+		}
 	})();
 	`;
 
-	return { placeBox, keysBox, tryBox, script };
+	return { placeBox, keysBox, script };
 }
 
 // The routes that take a file as it is rather than JSON. See the JSON
@@ -3414,7 +3637,7 @@ function startAdminFace() {
 
 	// Which OmniCore is answering: its version, a name for this particular
 	// start of it, and how healthy Docker thinks it is. Open, because the
-	// System tab asks it while an update restarts OmniCore -- and a
+	// About tab asks it while an update restarts OmniCore -- and a
 	// restart signs everyone out (sessions live in memory), so by the
 	// time the new version answers, the page asking isn't signed in any
 	// more. Nothing here is secret: the About face shows the version and
@@ -3534,103 +3757,38 @@ function startAdminFace() {
 		const settings = readSettings();
 		const installedFont = fontService.installedFont();
 
-		// Location: show what OmniCore currently believes, so it's
-		// obvious whether automatic detection actually worked
-		const current = await getLocation();
-
-		// One line: the place's name, then its coordinates a little apart
-		// in a quieter colour (no dash between them)
-		const currentHtml = !settings.locationEnabled
-			? "Location services are off."
-			: current
-			? escapeHtml(current.label || "Unnamed") +
-			  `<span class="coords">${current.latitude.toFixed(3)}, ${current.longitude.toFixed(3)}</span>`
-			: "No location available. Detection may have failed.";
-
-		const manualLocation = settings.locationMode === "manual";
-
 		// --- General --------------------------------------------------------
 
-		// Location Service. "Set it myself" opens its boxes right here: a
-		// search through the Place search setting, the place's name, and
-		// its coordinates.
-		const locationBox = `
-			<div class="segment c4 row1">
-				<h2>Location Service</h2>
-				<p class="lede">
-					Used by weather and prayer-time modules to know where
-					you are. Turn it off and OmniCore never looks one up
-					and never hands one out.
-				</p>
-
-				<label class="option spaced">
-					<input type="checkbox" role="switch" id="enabled"
-						${settings.locationEnabled ? "checked" : ""}>
-					<span>Let OmniCore know where it is</span>
-				</label>
-
-				<div id="location-detail"${settings.locationEnabled ? "" : " hidden"}>
-					<div class="tabs spaced" id="location-mode-tabs">
-						<button type="button" class="tab-btn ${
-							manualLocation ? "" : "active"
-						}" data-value="auto">Work it out automatically</button>
-						<button type="button" class="tab-btn ${
-							manualLocation ? "active" : ""
-						}" data-value="manual">Set it myself</button>
-					</div>
-
-					<div class="inset">
-						<div class="inset-text">
-							<div class="inset-label">CURRENTLY ${
-								manualLocation ? "SET" : "DETECTED"
-							}</div>
-							<div class="inset-value" id="location-value">${currentHtml}</div>
-						</div>
-						<button class="glass" id="location-action"${manualLocation ? " hidden" : ""}>
-							Refresh
-						</button>
-					</div>
-
-					<div id="location-manual" class="location-manual"${manualLocation ? "" : " hidden"}>
-						<div class="field">
-							<label for="city">Search for a city</label>
-							<div class="search-row">
-								<input type="text" id="city" placeholder="Regina">
-								<button class="glass medium"
-									id="search">Search</button>
-							</div>
-							<div id="results"></div>
-						</div>
-						<div class="field">
-							<label for="label">Place name</label>
-							<input type="text" id="label"
-								value="${escapeHtml(settings.locationLabel || "")}"
-								placeholder="Home">
-						</div>
-						<div class="field pair">
-							<div>
-								<label for="latitude">Latitude</label>
-								<input type="number" step="any" id="latitude"
-									value="${escapeHtml(
-										settings.latitude === null ? "" : settings.latitude
-									)}">
-							</div>
-							<div>
-								<label for="longitude">Longitude</label>
-								<input type="number" step="any" id="longitude"
-									value="${escapeHtml(
-										settings.longitude === null ? "" : settings.longitude
-									)}">
-							</div>
-						</div>
-						<button class="glass medium" id="save-location">Save location</button>
-						<p class="status" id="location-status"></p>
-					</div>
-				</div>
-			</div>`;
-
-		// Place search, all of it: the choice, the keys, the services
+		// Setting up this machine (since 2.0.0's General tab). On the first
+		// row Location, Network and Security, each a box opening a page of
+		// its own; on the second Saved keys (Place search's, with Change
+		// and Remove) and Factory reset, glowing red so it reads as careful
+		// before anyone reads it. Each has its own place on a wide screen
+		// (ui-theme.js, by data-tile).
+		//
+		// The Network box is a plain box saying why when OmniCore can't
+		// change the Wi-Fi here (no Docker, no Wi-Fi tools, a Wi-Fi it
+		// can't drive). Known at once, or found out once the page is open
+		// (network-page.js, TILE_SCRIPT).
 		const places = placeSearchPanel(settings);
+		const networkAbility = networkPage.ability();
+		const networkTile =
+			networkAbility && networkAbility.canChange === false
+				? settingsHome.staticTileHtml("network", "Network", networkAbility.message, "c2 row1", 'data-tile="network"')
+				: settingsHome.tileHtml("/network", "network", "Network", "The server's Wi&#8209;Fi, and the networks around", "c2 row1", 'data-tile="network"');
+		const generalPane =
+			settingsHome.tileHtml("/location", "location", "Location", "Where OmniCore is, and where a city search looks", "c2 row1", 'data-tile="location"') +
+			networkTile +
+			settingsHome.tileHtml("/security", "security", "Security", "Your PIN and recovery questions", "c2 row1", 'data-tile="security"') +
+			places.keysBox +
+			settingsHome.tileHtml(
+				"/factory-reset",
+				"reset",
+				"Factory reset",
+				"Erase everything and start again as new",
+				"c2 row2 tile-danger",
+				'data-tile="factory-reset"'
+			);
 
 		// --- Appearance -----------------------------------------------------
 
@@ -3654,41 +3812,20 @@ function startAdminFace() {
 			) +
 			settingsHome.tileHtml("/marketplace", "marketplace", "Marketplace", "Modules and themes to install", "c2 r2", 'data-tile="marketplace" data-market-slides');
 
-		// --- System ---------------------------------------------------------
+		// --- About ----------------------------------------------------------
 
-		// The machine itself. OmniCore (its version and address) and Updates
-		// in the first row; Network, Security and Factory reset, each a box
-		// opening a page of its own, in the second; the release notes in
-		// what's left.
-		//
-		// The Network box is a plain box saying why when OmniCore can't
-		// change the Wi-Fi here (no Docker, no Wi-Fi tools, a Wi-Fi it
-		// can't drive). Known at once, or found out once the page is open
-		// (network-page.js, TILE_SCRIPT).
+		// OmniCore itself. OmniCore (its version and address) and Updates
+		// in the first row, the release notes in what's left. (System until
+		// 2.0.0's General tab, with Network, Security and Factory reset.)
 		const updates = await updatesPanel();
-		const networkAbility = networkPage.ability();
-		const networkTile =
-			networkAbility && networkAbility.canChange === false
-				? settingsHome.staticTileHtml("network", "Network", networkAbility.message, "c2 row2", 'data-tile="network"')
-				: settingsHome.tileHtml("/network", "network", "Network", "The server's Wi&#8209;Fi, and the networks around", "c2 row2", 'data-tile="network"');
-		const systemPane =
-			updates.aboutBox +
-			updates.updatesBox +
-			networkTile +
-			settingsHome.tileHtml("/security", "security", "Security", "Your PIN and recovery questions", "c2 row2", 'data-tile="security"') +
-			settingsHome.tileHtml("/factory-reset", "reset", "Factory reset", "Erase everything and start again as new", "c2 row2", 'data-tile="factory-reset"') +
-			updates.notesBox;
+		const aboutPane = updates.aboutBox + updates.updatesBox + updates.notesBox;
 
 		const body = settingsHome.homeHtml(
 			{
-				general:
-					locationBox +
-					places.placeBox +
-					places.keysBox +
-					places.tryBox,
+				general: generalPane,
 				appearance: pane.boxes,
 				resources: resourcesPane,
-				system: systemPane
+				about: aboutPane
 			},
 			{ network: !(networkAbility && networkAbility.canChange === false), depth: settings.uiDepth === true }
 		) + `
@@ -3772,109 +3909,6 @@ function startAdminFace() {
 				if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 				event.preventDefault();
 				omniGo(aboutLink.href);
-			});
-
-			// --- Location -------------------------------------------
-			const enabled = document.getElementById("enabled");
-			const detail = document.getElementById("location-detail");
-			const manual = document.getElementById("location-manual");
-			const action = document.getElementById("location-action");
-
-			enabled.addEventListener("change", function () {
-				detail.hidden = !this.checked;
-				saveLocation({ locationEnabled: this.checked });
-			});
-
-			let locationMode = ${JSON.stringify(manualLocation ? "manual" : "auto")};
-
-			for (const tab of document.querySelectorAll("#location-mode-tabs .tab-btn")) {
-				tab.addEventListener("click", function () {
-					for (const sibling of tab.parentElement.children) {
-						sibling.classList.remove("active");
-					}
-					tab.classList.add("active");
-					locationMode = tab.dataset.value;
-
-					// "Set it myself" shows its boxes; nothing changes until
-					// Save location. Back to automatic saves at once.
-					if (locationMode === "manual") {
-						manual.hidden = false;
-						action.hidden = true;
-						document.getElementById("city").focus();
-					} else {
-						manual.hidden = true;
-						saveLocation({ locationMode: "auto" });
-					}
-				});
-			}
-
-			// Automatic: run detection again rather than showing whatever
-			// was cached when the page loaded
-			action.addEventListener("click", function () {
-				this.disabled = true;
-				this.textContent = "...";
-				saveLocation({ locationMode: "auto" });
-			});
-
-			async function saveLocation(patch) {
-				const body = Object.assign({
-					locationEnabled: enabled.checked,
-					locationMode: locationMode,
-					locationLabel: document.getElementById("label").value,
-					latitude: document.getElementById("latitude").value,
-					longitude: document.getElementById("longitude").value
-				}, patch || {});
-
-				const response = await fetch("/location", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(body)
-				});
-
-				if (response.ok) {
-					location.reload();
-				} else {
-					throw new Error();
-				}
-			}
-
-			// The matches, the note and the credit line: findPlaces, shared
-			// with a widget's page and the wizard (place-search-ui.js)
-			${PLACE_SEARCH_SCRIPT}
-
-			function runSearch() {
-				return findPlaces(
-					document.getElementById("city").value,
-					document.getElementById("results"),
-					function (place) {
-						document.getElementById("latitude").value = place.latitude;
-						document.getElementById("longitude").value = place.longitude;
-						document.getElementById("label").value = place.label;
-					}
-				);
-			}
-
-			document.getElementById("search").addEventListener("click", runSearch);
-
-			document.getElementById("city").addEventListener("keydown", function (event) {
-				if (event.key === "Enter") {
-					event.preventDefault();
-					runSearch();
-				}
-			});
-
-			document.getElementById("save-location").addEventListener("click", async function () {
-				const status = document.getElementById("location-status");
-				this.disabled = true;
-				status.textContent = "";
-
-				try {
-					await saveLocation({ locationMode: "manual" });
-				} catch (error) {
-					status.textContent = "Couldn't save.";
-					status.className = "status bad";
-					this.disabled = false;
-				}
 			});
 
 			// --- Appearance profiles --------------------------------------
@@ -4149,11 +4183,11 @@ function startAdminFace() {
 						var answer = await response.json().catch(function () { return {}; });
 						if (!response.ok) throw new Error(answer.error || "It couldn't be started.");
 
-						// The System tab's Updates box follows it from here,
+						// The About tab's Updates box follows it from here,
 						// through the restart: it picks up an update already
 						// under way when the page opens
 						closeModal("major-modal");
-						location.hash = "system";
+						location.hash = "about";
 						location.reload();
 					} catch (error) {
 						starting = false;
@@ -4300,15 +4334,38 @@ function startAdminFace() {
 		next(error);
 	});
 
+	// ---- location -------------------------------------------------------
+	//
+	// The Location page (since 2.0.0's General tab, from the Location box
+	// on it): the title in a box over two boxes, Location Service and
+	// Place search (with Try a city search in it), the same layout as
+	// Security. Each saves as it changes; the Back button goes to General.
+	app.get("/location", async (req, res) => {
+		const settings = readSettings();
+		const location = await locationPanel(settings);
+		const places = placeSearchPanel(settings);
+		const body = `
+	<div class="bento">
+		<div class="segment">
+			<h1>Location</h1>
+			<p class="lede">Where OmniCore is, for the modules that need it, and where a search for a city looks.</p>
+		</div>
+		<div class="bento-row two top">
+			${location.box}
+			${places.placeBox}
+		</div>
+	</div>`;
+		res.send(page("Location", body, location.script + places.script, "centered", "/#general"));
+	});
+
 	// ---- place search ---------------------------------------------------
 	//
 	// Which service a "Search for a city" box asks, and the keys for the
-	// ones that need one. See place-search.js. Reached from the settings
-	// page.
-	// Place search had a page of its own until the settings home had tabs;
-	// that address now opens the General tab
+	// ones that need one. See place-search.js. Place search had a page of
+	// its own until the settings home had tabs, then a place on the
+	// General tab; that address now opens the Location page.
 	app.get("/place-search", (req, res) => {
-		res.redirect("/#general");
+		res.redirect("/location");
 	});
 
 	app.post("/place-search", (req, res) => {
@@ -4603,11 +4660,10 @@ function startAdminFace() {
 				// in the footer
 				const does = listingTraits(entry, kind).filter((t) => TRAIT_ICONS[t.tag]);
 
-				// What it does is searchable too: typing "background" or
-				// "notifications" finds the listings that do that
-				const searchText = escapeHtml(
-					[name, description, author, ...does.map((t) => t.tag)].join(" ").toLowerCase()
-				);
+				// Searched by its name and its author only (since 2.0.0's
+				// General tab: what it says about itself, and its chips,
+				// found listings that only mentioned a word)
+				const searchText = escapeHtml([name, author].join(" ").toLowerCase());
 
 				const chips = does.length
 					? `<div class="market-chips">${does
@@ -4676,7 +4732,7 @@ function startAdminFace() {
 			: `
 				<div class="segment toolbar market-toolbar">
 					<input type="text" data-market-search
-						placeholder="Search by name, author, or description"
+						placeholder="Search by name or author"
 						aria-label="Search the Marketplace">
 					<div class="tabs">
 						<button type="button" class="tab-btn active" data-tab-btn="module">Modules</button>
@@ -5261,12 +5317,13 @@ function startAdminFace() {
 	// through the same coreUpdater.applyUpdate(), started on purpose. The
 	// page then follows it all the way: downloading, OmniCore restarting,
 	// and the new version coming up healthy (or being rolled back).
-	// The Updates page moved onto the settings home's System tab (v2)
+	// The Updates page moved onto the settings home's System tab (v2),
+	// called About since 2.0.0's General tab
 	app.get("/updates", (req, res) => {
-		res.redirect("/#system");
+		res.redirect("/#about");
 	});
 
-	// The System tab's release notes, fetched once the page is up
+	// The About tab's release notes, fetched once the page is up
 	app.get("/updates/notes", async (req, res) => {
 		res.setHeader("Cache-Control", "no-store");
 		res.json({ sections: await releaseNotes() });

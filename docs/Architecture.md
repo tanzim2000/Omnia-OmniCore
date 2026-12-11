@@ -77,7 +77,7 @@ administrative label; `title` is decoration on the screen itself.
 
 | Port    | Purpose                                                                                                                                             |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `1303`  | The About face. What OmniCore is and real system facts; its version tile shows a dot when an update is ready (Settings' System tab has it). Unauthenticated.                        |
+| `1303`  | The About face. What OmniCore is and real system facts; its version tile shows a dot when an update is ready (Settings' About tab has it). Unauthenticated.                        |
 | `3000`  | The admin face. Settings, faces, installed resources. OmniCore's own UI; no third-party code ever runs here.                                        |
 | `3999`  | The wizards, each at its own address: `/getting-started` (Getting Started) and `/create-dashboard` (Create Dashboard, the face wizard). `3999/` on its own isn't an address: anything that sends someone there is a bug. |
 | `4000`  | The control face. Face creation, and the registry OmniView will read.                                                                               |
@@ -163,11 +163,11 @@ until the Marketplace puts something in them.
 | `network-passwords.js`     | Saved Wi-Fi passwords, each sealed with AES-256-GCM, for the Guest Wi-Fi widget and the Network page. What a Wi-Fi QR code holds. See Network Management in §8. |
 | `fallback-page.js`         | The built-in "pick a theme" screen shown when a face has no usable theme. Not part of any theme. Carries the same live connection as a theme page, so it swaps itself for a theme picked in Settings and is counted as a screen.                                                                                                                                                                                                                                                                                                                                                                                 |
 | `control-face.js`          | Port 4000. Face registry API, and the welcome face: its title in a box of glass, the faces in a pane under it, the Settings button in the corner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `admin-face.js`            | Port 3000. All settings UI, built from the Default UI's segments. Renders every settings form from declared schemas. The settings home's four tabs (with `settings-home.js`), including the updates and Update now on the System tab.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `admin-face.js`            | Port 3000. All settings UI, built from the Default UI's segments. Renders every settings form from declared schemas. The settings home's four tabs (with `settings-home.js`), including the updates and Update now on the About tab, and the Location page (`/location`).                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `admin-auth.js`            | The admin PIN (4 digits since 2.0.0: no account, no username, no password), its 5 recovery questions and Forgot PIN?'s steps, and sessions. scrypt hashing, constant-time comparison, in-memory sessions. An old password in `admin.json` is deleted when first read. |
 | `pin-recovery.js`          | Forgot PIN?'s three requests (`/omnicore-pin/forgot`, `answers`, `reset`), answered on every port before anything else, through Getting Started's gate. |
-| `security-page.js`         | Settings' Security page (`/security`), from the System tab's Security box: Change PIN and Change recovery questions. |
-| `factory-reset.js`         | Factory reset (`/factory-reset`), from the System tab's box: after the PIN, and only if everything can go, tears down every open page, keeps or forgets the Wi-Fi as asked, erases everything in the data, modules and themes folders, then stops OmniCore with code 75 so it starts again as new. |
+| `security-page.js`         | Settings' Security page (`/security`), from the General tab's Security box: Change PIN and Change recovery questions. |
+| `factory-reset.js`         | Factory reset (`/factory-reset`), from the General tab's box: after the PIN, and only if everything can go, tears down every open page, keeps or forgets the Wi-Fi as asked, erases everything in the data, modules and themes folders, then stops OmniCore with code 75 so it starts again as new. |
 | `server-address.js`        | The server's address on the home network, for the setup screen: `OMNICORE_ADDRESS`, the Wi-Fi card's address, or the machine's own outside Docker; and whether it's on no network at all. |
 | `setup-pairing.js`         | The setup screen's OmniSync code (`/omnicore-pair/code`, `/omnicore-pair/claim`): a one-time code in an encrypted QR code, which does what Okay does. See `docs/OmniSync-setup.md`. |
 | `dev-import.js`            | A development build's Import from a folder (Getting Started's Resources step): a resources repo's modules and themes linked into OmniCore, not copied. |
@@ -1452,7 +1452,8 @@ than each module working it out, OmniCore establishes it once.
 
 - **Settings → Location service.** On by default. Automatic (IP-based, via
   `ipwho.is` over HTTPS) or manual with city search.
-- **Settings, General tab → Place search** (since v2) picks where every "Search for a
+- **Settings → Location → Place search** (since v2; on the General tab
+  until 2.0.0's General tab) picks where every "Search for a
   city" box looks places up: the Location Service, a widget's location
   setting and the setup wizard all go through `/geocode` and
   `place-search.js`. A **Primary** is asked first; a **Secondary** (or
@@ -1772,7 +1773,7 @@ the background or the font colour.
 
 ### Factory reset
 
-`factory-reset.js`, from the Factory reset box on the System tab
+`factory-reset.js`, from the Factory reset box on the General tab
 (`/factory-reset`, behind the sign-in). The page asks for the PIN on the
 dial (`POST /factory-reset/check`, which also says what the Wi-Fi question
 can offer: `{ canChange, ssid }`), then shows what's erased beside the
@@ -1877,8 +1878,12 @@ Appearance Profile) in `data/profiles/<id>.ocap` (`profiles.js`).
 
 Since v2 the settings home (`GET /` on the admin face) is four tabs on one
 page, switched by a small script (`settings-home.js`): **General**
-(Location Service wide on top, Saved keys and a box to try a search under
-it, and Place search two rows tall beside them; General and Appearance are
+(setting up this machine, since 2.0.0's General tab: Location, Network and
+Security on the first row, each a box opening its own page, then Saved
+keys wide and Factory reset, glowing red (`.tile-danger`), on the second;
+on a phone in that order. Location Service and Place search, which were
+on it until then, are on the Location page, `/location`. General and
+Appearance are
 `.pane-centred`: only as tall as their boxes, each row as tall as its
 tallest box, in the middle of the screen, lifted by `--lift` to make up
 for the notch and island's room above; on a screen too short for that,
@@ -1887,10 +1892,10 @@ for the notch and island's room above; on a screen too short for that,
 Bottom right switch, the tab's saving box, Typography), **Resources** (what
 goes on the dashboards: Manage Faces wide on top, Installed Resources under
 it, the Marketplace tall on the right; on a phone in that order) and
-**System** (the machine itself: the version and the address, and the
-updates, on the first row; Network, Security and Factory reset, each a box
-opening its own page, on the second; the release notes in what's left. It
-was About until 2.0.0's PIN step, and `/#about` still arrives on it).
+**About** (OmniCore itself: the version and the address, and the updates,
+on the first row; the release notes in what's left. It was System from
+2.0.0's PIN step until its General tab, with Network, Security and Factory
+reset on it, and `/#system` still arrives on About).
 
 Above them, since 2.0.0's test run, a black notch hangs from the top edge
 (the top corners curve outward, drawn by two small quarter circles) with
@@ -1994,16 +1999,17 @@ the page fades.
   heading's lower edge instead of sliding over the heading and the Back
   button. It's a clean edge, not a fade: a fade (a mask) would stop the
   boxes' frosted glass from blurring the picture behind.
-- Everything is on the tabs; there are no settings pages of their own any
-  more. Place search (the choice), Saved keys and a box to try a search
-  are on General; Background and Frosted glass on Appearance; the updates
+- Most of it is on the tabs. Saved keys is on General, with a box for each
+  page of its own: Location (Location Service, and Place search with Try a
+  city search in it, the same layout as Security), Network, Security and
+  Factory reset. Background and Frosted glass are on Appearance; the updates
   on About: what the last check found, Check now, Update now followed
   through OmniCore restarting, and the release notes, which load after the
   page has opened (`GET /updates/notes`) so Settings never waits on
   GitHub. On About (not on a phone held upright) the notes take the room
   left on the screen and scroll inside it, so the tab doesn't. The old
-  addresses open their tab: `/place-search` General, `/background`
-  Appearance, `/updates` About.
+  addresses open their place: `/place-search` the Location page,
+  `/background` Appearance, `/updates` About.
 - About's OmniCore box is a link to System info (the About face, 1303). It
   shows the address other devices use: `OMNICORE_ADDRESS` from the compose
   file when it's set (an IP or a name, checked, without the port);
@@ -2376,7 +2382,7 @@ one thing afterwards**. A wizard is the wrong shape for editing.
 
 Two ways in, one way through. Every six hours `core-update-scheduler.js`
 checks GitHub's release tags for a newer version of the same major and
-installs it. Settings' System tab (admin face, `/#system`) offers **Update
+installs it. Settings' About tab (admin face, `/#about`) offers **Update
 now** for the same install, started on purpose; the button appears only
 once a check has found something, and asks first. Both call
 `coreUpdater.applyUpdate()`, which lets one update run at a time: a second
@@ -2422,7 +2428,7 @@ A major version (2.0.0 on 1.x) is never installed by the scheduler. The
 same check (`checkForUpdate`) also finds the newest release of the **next**
 major (`nextMajor`, kept in `update-checks.json`), and Settings offers it:
 in 1.20, a box at the top of the Settings home and "OmniCore 2 is here!" on
-the version pill; from 2.0, a row at the top of the System tab's Updates box
+the version pill; from 2.0, a row at the top of the About tab's Updates box
 ("OmniCore 3 is here!", not a box of its own, since the tab's six columns
 are full). It opens a pop-up with
 that version's document,

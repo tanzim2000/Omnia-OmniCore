@@ -542,7 +542,7 @@ const sections = [
 				base: "segment-clickable",
 				title: "Link tile",
 				sel: ".home-tile > svg · .tile-text",
-				desc: "A whole box that is a link, with a big icon at the top and its name and a line under it at the foot: the Resources tab's Manage Faces, Installed Resources and Marketplace, and the System tab's Network, Security and Factory reset. It glows on hover like any clickable box, and takes whatever room its place on the grid gives it (on the System tab, no taller than it needs, so the release notes keep their room).",
+				desc: "A whole box that is a link, with a big icon at the top and its name and a line under it at the foot: the Resources tab's Manage Faces, Installed Resources and Marketplace, and the General tab's Location, Network, Security and Factory reset. It glows on hover like any clickable box, and takes whatever room its place on the grid gives it (on the General tab, no taller than its row needs, so the tab stays only as tall as its boxes).",
 				demo: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:1em;max-width:36em"><a class="segment clickable home-tile" href="#link-tile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span class="tile-text"><strong>Manage Faces</strong><span>Create, edit and remove dashboards</span></span></a></div>`,
 				code: '<a class="segment clickable home-tile" href="/faces">\n\t<svg>…</svg>\n\t<span class="tile-text"><strong>Manage Faces</strong><span>Create, edit and remove dashboards</span></span>\n</a>\n\n// or let settings-home.js write it:\ntileHtml("/faces", "faces", "Manage Faces", "Create, edit and remove dashboards", "c4 row1")'
 			},
@@ -553,7 +553,16 @@ const sections = [
 				sel: ".home-tile.home-tile-off",
 				desc: "The same box when there's nowhere to go: a plain box, not a link, with its icon faded so it doesn't look like something to press, and its line saying why (the Network tile when OmniCore can't change the Wi-Fi).",
 				demo: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:1em;max-width:36em"><div class="segment home-tile home-tile-off"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.2a9.5 9.5 0 0 1 13 0"/><path d="M8.7 15.4a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/></svg><span class="tile-text"><strong>Network</strong><span>This OmniCore can't change the server's Wi&#8209;Fi.</span></span></div></div>`,
-				code: '<div class="segment home-tile home-tile-off">…</div>\n\n// or:\nstaticTileHtml("network", "Network", reason, "c2 row2")'
+				code: '<div class="segment home-tile home-tile-off">…</div>\n\n// or:\nstaticTileHtml("network", "Network", reason, "c2 row1")'
+			},
+			{
+				id: "tile-danger",
+				base: "link-tile",
+				title: "Careful tile",
+				sel: ".home-tile.tile-danger",
+				desc: "A link tile for something that can't be taken back (Factory reset, on the General tab): its icon and name in the danger colour and a faint red glow round it all the time, so it reads as careful before anyone reads it. Pointed at, the glow grows, red rather than the usual white (the same red as a red glass button's).",
+				demo: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:1em;max-width:36em"><a class="segment clickable home-tile tile-danger" href="#tile-danger"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg><span class="tile-text"><strong>Factory reset</strong><span>Erase everything and start again as new</span></span></a></div>`,
+				code: '<a class="segment clickable home-tile tile-danger" href="/factory-reset">…</a>\n\n// or:\ntileHtml("/factory-reset", "reset", "Factory reset", "Erase everything and start again as new", "c2 row2 tile-danger")'
 			},
 			{
 				id: "tile-slides",
@@ -590,10 +599,18 @@ const sections = [
 				code: "<button type=\"button\" class=\"inset major-box\">\n\t<span class=\"major-box-text\"><strong>OmniCore 3 is here!</strong><span>…</span></span>\n\t<span class=\"major-box-go\">&rsaquo;</span>\n</button>"
 			},
 			{
+				id: "place-try",
+				title: "A search to try",
+				sel: ".field.place-try",
+				desc: "The last part of the Place search box, on the Location page: a search for a city with the services picked above it, past a thin line, nothing saved. The matches float over the page.",
+				demo: `<div class="segment" style="max-width:26em"><div class="field"><label>Secondary</label><select><option>Nominatim (OpenStreetMap)</option></select></div><div class="field place-try"><label>Try a city search</label><div class="search-row"><input type="text" placeholder="Bekkestua"><button type="button" class="glass medium">Search</button></div><div class="help">With the Primary and Secondary picked above. Nothing is saved.</div></div></div>`,
+				code: '<div class="field place-try" id="place-try">\n\t<label for="try">Try a city search</label>\n\t<div class="search-row">…</div>\n\t<div id="try-results"></div>\n</div>'
+			},
+			{
 				id: "saved-key",
 				title: "Saved key row",
 				sel: ".saved-key (.saved-key-text, .saved-key-buttons)",
-				desc: "One saved key: the service, a quieter line under it, and its buttons at the end, with a line above it. Saved keys, under the Location Service.",
+				desc: "One saved key: the service, a quieter line under it, and its buttons at the end, with a line above it. The Saved keys box, on the General tab.",
 				demo: `<div style="max-width:28em"><div class="saved-key"><div class="saved-key-text"><strong>GeoNames</strong><span>Username saved</span></div><div class="saved-key-buttons"><button class="glass">Change</button><button class="glass">Remove</button></div></div></div>`,
 				code: "<div class=\"saved-key\">\n\t<div class=\"saved-key-text\"><strong>GeoNames</strong><span>Username saved</span></div>\n\t<div class=\"saved-key-buttons\">…</div>\n</div>"
 			},

@@ -1,6 +1,6 @@
 // core/security-page.js
 // Settings' Security page (/security), from the Security box on the
-// System tab: the admin PIN and its recovery questions.
+// General tab: the admin PIN and its recovery questions.
 //
 //   PIN                  Change PIN: the PIN now (with Forgot PIN?), then
 //                        the new one, then the same again

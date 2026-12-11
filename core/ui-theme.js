@@ -867,7 +867,7 @@ function settingsPagesCss() {
 		.dock-button { width: 30em; max-width: 30em; }
 	}
 
-	/* Settings' System tab while an update is being installed: one line
+	/* Settings' About tab while an update is being installed: one line
 	   saying what's happening, one quieter line under it saying what to
 	   expect. The dot pulses while something is still going on. */
 	.update-progress {
@@ -928,7 +928,7 @@ function settingsPagesCss() {
 
 
 
-	/* The System tab: Check now and Update now side by side */
+	/* The About tab: Check now and Update now side by side */
 	.update-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 	.update-buttons { align-items: center; }
 	.update-buttons .glass-block { flex: 1 1 12em; width: auto; margin: 0; }
@@ -2963,8 +2963,8 @@ const SETTINGS_HOME_CSS = `
 		html.home-tabs .home-bento .row2 { grid-row: 2; align-self: stretch; }
 		html.home-tabs .home-bento .r2 { grid-row: 1 / span 2; }
 
-		/* A tab with a third row (System's release notes): the first two as tall as their
-		   boxes need, the third the rest, so every tab ends level (the
+		/* A tab with a third row (About's release notes, until 2.0.0's
+		   General tab): the first two as tall as their boxes need, the third the rest, so every tab ends level (the
 		   script works it out, through --rows; this is how it starts). A
 		   box three rows tall (r3) fills all three. */
 		html.home-tabs .home-bento:has(> .row3) { grid-template-rows: var(--rows, minmax(0, auto) minmax(0, auto) minmax(0, 1fr)); }
@@ -2981,13 +2981,18 @@ const SETTINGS_HOME_CSS = `
 		html.home-tabs .home-bento > [data-tile=marketplace] { grid-column: 5 / span 2; grid-row: 1 / span 2; }
 		html.home-tabs .home-bento > .home-tile { align-self: stretch; }
 
-		/* System: OmniCore and Updates on the first row, then Network,
-		   Security and Factory reset side by side, then the release notes
-		   in what's left */
-		html.home-tabs .home-bento > [data-tile=network] { grid-column: 1 / span 2; grid-row: 2; }
-		html.home-tabs .home-bento > [data-tile=security] { grid-column: 3 / span 2; grid-row: 2; }
+		/* General (since 2.0.0's General tab): Location, Network and
+		   Security side by side, then Saved keys wide under the first two
+		   and Factory reset under Security. Its tiles as tall as their
+		   rows, no taller: the tab is only as tall as its boxes. (On About,
+		   once System, OmniCore and Updates are on the first row and the
+		   release notes in what's left.) */
+		html.home-tabs .home-bento > [data-tile=location] { grid-column: 1 / span 2; grid-row: 1; }
+		html.home-tabs .home-bento > [data-tile=network] { grid-column: 3 / span 2; grid-row: 1; }
+		html.home-tabs .home-bento > [data-tile=security] { grid-column: 5 / span 2; grid-row: 1; }
+		html.home-tabs .home-bento > [data-tile=saved-keys] { grid-column: 1 / span 4; grid-row: 2; }
 		html.home-tabs .home-bento > [data-tile=factory-reset] { grid-column: 5 / span 2; grid-row: 2; }
-		html.home-tabs .home-pane[data-pane=system] .home-tile { min-height: 0; gap: 0.9em; }
+		html.home-tabs .home-pane[data-pane=general] .home-tile { min-height: 0; gap: 0.9em; }
 
 		/* A box never taller than its place; one with more in it scrolls
 		   inside itself (box-scroll, set by the script only when needed) */
@@ -3059,6 +3064,41 @@ const SETTINGS_HOME_CSS = `
 		.tile-slides img { transition: none; }
 	}
 	.tile-text strong { font-size: 1.2em; font-weight: 600; }
+	/* A tile for something that can't be taken back (Factory reset, since
+	   2.0.0's General tab): its icon and name in the danger colour, and a
+	   red glow round it all the time, so it reads as careful before anyone
+	   reads it; pointed at, the glow grows, red rather than the usual
+	   white (the same red as .glass-danger's). html in front so it
+	   outweighs the ordinary hover in either colour set. */
+	html .segment.clickable.tile-danger {
+		box-shadow:
+			var(--lit-face),
+			var(--lit-drop),
+			0 0 0 1px var(--danger-border),
+			0 0 28px color-mix(in srgb, var(--danger) 28%, transparent),
+			0 0 70px transparent;
+	}
+	html .segment.clickable.tile-danger:hover,
+	html .segment.clickable.tile-danger:focus-visible {
+		box-shadow:
+			var(--lit-face),
+			var(--lit-drop),
+			0 0 0 1px var(--danger),
+			0 0 32px color-mix(in srgb, var(--danger) 55%, transparent),
+			0 0 70px color-mix(in srgb, var(--danger) 25%, transparent);
+	}
+	.home-tile.tile-danger > svg,
+	.home-tile.tile-danger .tile-text strong { color: var(--danger); }
+
+	/* Place search's Try a city search (since 2.0.0's General tab, when
+	   it moved in from a box of its own): under Primary and Secondary,
+	   past a thin line */
+	.place-try {
+		margin-top: 1.25em;
+		padding-top: 1.25em;
+		border-top: 1px solid var(--segment-border);
+	}
+
 	/* A box that leads nowhere (staticTileHtml): its icon faded, so it
 	   doesn't look like something to press */
 	.home-tile-off > svg { opacity: 0.4; }
@@ -3120,7 +3160,7 @@ const SETTINGS_HOME_CSS = `
 
 	/* ---------------------------------------------------------------
 	   Fact rows — a label on the left and its value on the right, one
-	   under another with a line between them: the System tab, the Network
+	   under another with a line between them: the About tab, the Network
 	   page's Wi-Fi, a face's page (in a .facts list). A .hint in a row
 	   goes under it, across the whole row. .fact-label and .fact-value
 	   are a face's: its value in bold.

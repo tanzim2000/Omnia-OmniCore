@@ -120,7 +120,7 @@ async function resolveLocations(moduleId, config) {
 // only). Since v2 it's place-search.js, which can ask any of eight
 // services, picked under Settings -> Place search.
 
-// What a page sent to save the location (the General tab's Location
+// What a page sent to save the location (the Location page's Location
 // Service, Getting Started's Location step), as settings. Blank or
 // unparseable coordinates are stored as "none" rather than NaN.
 function locationFromBody(body) {

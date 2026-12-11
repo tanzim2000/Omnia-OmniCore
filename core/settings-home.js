@@ -2,16 +2,19 @@
 // The settings home (since v2): four tabs on one page, under a notch,
 // picked with the island's wheel.
 //
-//   General      Location Service, Place search, Saved keys, a box to try
-//                a search
+//   General      Setting up this machine: Location, Network and Security,
+//                each a box opening a page of its own, Saved keys, and
+//                Factory reset, glowing red (since 2.0.0's General tab;
+//                Location Service and Place search were on it until then,
+//                and are on the Location page now)
 //   Appearance   Frosted glass, Background (with the Back button's
 //                corner), Appearance Mode, Typography
 //   Resources    What goes on the dashboards: Manage Faces, Installed
 //                Resources, the Marketplace
-//   System       The machine itself: OmniCore's version and address, its
-//                updates and release notes, Network, Security and
-//                Factory reset (About until 2.0.0's PIN step; /#about
-//                still arrives here)
+//   About        OmniCore itself: its version and address, its updates
+//                and release notes (System from 2.0.0's PIN step until
+//                its General tab, with Network, Security and Factory reset
+//                on it; /#system still arrives here)
 //
 // THE NOTCH AND THE ISLAND (since 2.0.0's test run)
 //
@@ -103,23 +106,26 @@
 //
 // `centred`: the tab is only as tall as its boxes, in the middle of the
 // screen, rather than filling the height (rows() below; the look is
-// .pane-centred in ui-theme.js). Resources and System fill the screen on
-// purpose: Resources' tiles in two even rows, System's release notes in
+// .pane-centred in ui-theme.js). Resources and About fill the screen on
+// purpose: Resources' tiles in two even rows, About's release notes in
 // what's left.
 const TABS = [
 	{ id: "general", label: "General", centred: true },
 	{ id: "appearance", label: "Appearance", centred: true },
 	{ id: "resources", label: "Resources" },
-	{ id: "system", label: "System" }
+	{ id: "about", label: "About" }
 ];
 
-// What the System tab was called before 2.0.0's PIN step. An old link
-// (/#about) or a browser that remembers it still arrives on System.
-const OLD_TAB_IDS = { about: "system" };
+// What the About tab was called from 2.0.0's PIN step until its General
+// tab. An old link (/#system) or a browser that remembers it still
+// arrives on About.
+const OLD_TAB_IDS = { system: "about" };
 
-// The icons for the boxes that open a page (Resources and System), the
+// The icons for the boxes that open a page (General and Resources), the
 // same way
 const TILE_ICONS = {
+	// A map pin
+	location: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
 	network:
 		'<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.2a9.5 9.5 0 0 1 13 0"/><path d="M8.7 15.4a5 5 0 0 1 6.6 0"/>' +
 		'<circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/>',
@@ -305,6 +311,7 @@ const STARTING_TAB_SCRIPT = `
 const HOME_SCRIPT = `
 (function () {
 	var ids = ${JSON.stringify(TABS.map((tab) => tab.id))};
+	var OLD_TABS = ${JSON.stringify(OLD_TAB_IDS)};
 	var labels = ${JSON.stringify(TABS.map((tab) => tab.label))};
 	var root = document.documentElement;
 	var strip = document.querySelector(".home-panes");
@@ -447,8 +454,8 @@ const HOME_SCRIPT = `
 	// the other row down to nothing. (Resources has its own even rows.)
 	//
 	// A tab with a third row (General had one, kept empty for later, until
-	// 2.0.0's test run; System's release notes are one too, but a tab with
-	// tiles keeps its own rows, above): the first two get what they want
+	// 2.0.0's test run; About's release notes were one until its General
+	// tab): the first two get what they want
 	// and the third the rest, as long as that leaves it at least 4em.
 	// When it doesn't, the third row's boxes step aside (hidden: they're
 	// only room kept for later), a box three rows tall is two
@@ -457,7 +464,10 @@ const HOME_SCRIPT = `
 		var first = bento.querySelectorAll(":scope > .row1");
 		var second = bento.querySelectorAll(":scope > .row2");
 		var third = bento.querySelectorAll(":scope > .row3");
-		if (!wide.matches || !first.length || !second.length || bento.querySelector(".home-tile")) {
+		// A tab of tiles keeps its own rows (Resources), unless it's a
+		// centred one (General): that's measured like any other
+		var tiles = bento.querySelector(".home-tile") && !bento.parentElement.classList.contains("pane-centred");
+		if (!wide.matches || !first.length || !second.length || tiles) {
 			if (bento.style.getPropertyValue("--rows")) bento.style.removeProperty("--rows");
 			bento.style.removeProperty("--tall-rows");
 			third.forEach(function (box) { box.hidden = false; });
@@ -606,11 +616,11 @@ const HOME_SCRIPT = `
 		show(ids[next], true);
 	});
 
-	// A link to /#system from somewhere else on the page, or the browser's
-	// own going back between tabs (an old /#about arrives on System)
+	// A link to /#about from somewhere else on the page, or the browser's
+	// own going back between tabs (an old /#system arrives on About)
 	window.addEventListener("hashchange", function () {
 		var id = location.hash.slice(1);
-		if (id === "about") id = "system";
+		if (OLD_TABS[id]) id = OLD_TABS[id];
 		if (ids.indexOf(id) !== -1 && id !== current) show(id, true);
 	});
 

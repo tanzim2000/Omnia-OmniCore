@@ -380,7 +380,7 @@ test("setup: the admin face is up", async () => {
 	cookie = await signIn(PORT);
 });
 
-test("system tab: an upgrade row in Updates, only while a new major version is out", async () => {
+test("About tab: an upgrade row in Updates, only while a new major version is out", async () => {
 	process.env.OMNICORE_VERSION = "v2.0.0";
 	updateStore.recordCheck({ latestVersion: "2.0.0", updateAvailable: false, nextMajor: null });
 	let html = await (await get("/")).text();
@@ -399,7 +399,7 @@ test("system tab: an upgrade row in Updates, only while a new major version is o
 
 	// Its pop-up, outside every box: Upgrade starts off, says why on hover,
 	// and on a phone under it
-	assert.ok(html.indexOf('id="major-modal" hidden') > html.indexOf('data-pane="system"'));
+	assert.ok(html.indexOf('id="major-modal" hidden') > html.indexOf('data-pane="about"'));
 	assert.match(html, /id="major-upgrade"\s+aria-disabled="true" title="Loading what's changing…"/);
 	assert.ok(html.includes('class="hint major-why" id="major-why"'));
 	assert.match(html, /\.major-actions \.major-why \{ display: none;[^}]*\}\s*@media \(max-width: 42em\) \{\s*\.major-actions \.major-why \{ display: block; \}/);
@@ -407,8 +407,8 @@ test("system tab: an upgrade row in Updates, only while a new major version is o
 	assert.ok(html.includes("doc.scrollHeight - doc.scrollTop - doc.clientHeight <= 4"), "read means reached the end");
 	assert.ok(!/id="major-upgrade"[^>]*\sdisabled[\s>]/.test(html), "not the disabled attribute, which would hide its title");
 
-	// Once started, the System tab follows it, the copy of the data included
-	assert.ok(html.includes('location.hash = "system";\n\t\t\t\t\t\tlocation.reload();'));
+	// Once started, the About tab follows it, the copy of the data included
+	assert.ok(html.includes('location.hash = "about";\n\t\t\t\t\t\tlocation.reload();'));
 	assert.ok(html.includes('if (progress.phase === "saving") {'));
 	assert.ok(html.includes("Saving a copy of your data..."));
 });

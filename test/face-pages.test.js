@@ -223,19 +223,19 @@ test("faces list: heading on the page, the list, and the button where the capsul
 	assert.ok(!html.includes('<div class="segment">'), "no segments on this page");
 });
 
-// --- Updates, on the System tab ---------------------------------------------
+// --- Updates, on the About tab ---------------------------------------------
 
-test("updates: the System tab has the version, the updates, and a box for the notes", async () => {
+test("updates: the About tab has the version, the updates, and a box for the notes", async () => {
 	const { html } = await get(ADMIN, "/");
-	const about = html.slice(html.indexOf('data-pane="system"'));
+	const about = html.slice(html.indexOf('data-pane="about"'));
 	assert.match(about, /<div class="segment c4 row1">\s*<h2>Updates<\/h2>/);
-	assert.match(about, /<div class="segment c6 row3 release-notes" id="release-notes">/);
+	assert.match(about, /<div class="segment c6 row2 release-notes" id="release-notes">/);
 	assert.ok(html.includes('fetch("/updates/notes"'), "the notes come after the page is up");
 });
 
 test("updates: the OmniCore box is the way to System info, with the address, not the port", async () => {
 	const { html } = await get(ADMIN, "/");
-	const about = html.slice(html.indexOf('data-pane="system"'));
+	const about = html.slice(html.indexOf('data-pane="about"'));
 	const box = about.slice(about.indexOf('<a class="segment clickable c2 row1 about-box"'), about.indexOf("</a>"));
 
 	assert.ok(box.includes('id="about-link"'), "the whole box is the link");
@@ -276,7 +276,7 @@ test("updates: the notes scroll inside their box, which fits the screen", async 
 	assert.match(rule[1], /overflow-y: auto/);
 	assert.match(rule[1], /max-height:/);
 
-	// On the System tab (not a phone held upright) the box takes the room
+	// On the About tab (not a phone held upright) the box takes the room
 	// that's left, and each part scrolls in it, so the tab doesn't
 	assert.match(html, /html\.home-tabs \.release-notes \{[^}]*align-self: stretch;/, "the second row of the sideways grid, filled");
 	assert.match(html, /html\.home-tabs \.notes-part \.changelog \{ flex: 1; min-height: 0; max-height: none; \}/);

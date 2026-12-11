@@ -49,8 +49,7 @@ test("admin face: settings home renders every section", async () => {
 
 	// Since v2, four tabs on one page: every box is on it
 	for (const name of [
-		"Location Service",
-		"Place search",
+		'href="/location" data-tile="location"',
 		"Background",
 		"Saved keys",
 		"Frosted glass",
@@ -68,14 +67,22 @@ test("admin face: settings home renders every section", async () => {
 
 	// The font picker ships with the page rather than being fetched
 	// when opened, so its absence would mean a dead button. Setting the
-	// location is right in its box since v2, not a pop-up.
+	// location is on the Location page since 2.0.0's General tab.
 	assert.ok(html.includes('id="font-modal"'), "font picker modal missing");
-	assert.ok(html.includes('id="location-manual"'), "the boxes for setting the location");
+	assert.ok(!html.includes('id="location-manual"'), "not on the settings home any more");
+	const locationPage = await (await fetch(`http://127.0.0.1:${PORT}/location`, { headers: { cookie } })).text();
+	for (const name of ["<h1>Location</h1>", "<h2>Location Service</h2>", "<h2>Place search</h2>", 'id="location-manual"', "Try a city search"]) {
+		assert.ok(locationPage.includes(name), `the Location page is missing ${name}`);
+	}
+	assert.ok(locationPage.indexOf('id="location-service"') < locationPage.indexOf('id="place-search"'), "Location Service, then Place search");
+	assert.ok(locationPage.indexOf('id="place-search"') < locationPage.indexOf('id="place-try"'), "the search to try inside Place search");
+	assert.ok(locationPage.includes("&#8592;") && locationPage.includes("'/#general'"), "Back goes to General");
+	assert.ok(!locationPage.includes('id="saved-keys"'), "Saved keys stays on General");
 	assert.ok(!html.includes('id="location-modal"'));
 
 	// The current location: one line, its coordinates apart in a quieter
 	// colour, never with a long dash between
-	const location = html.slice(html.indexOf('id="location-value"'), html.indexOf('id="location-value"') + 300);
+	const location = locationPage.slice(locationPage.indexOf('id="location-value"'), locationPage.indexOf('id="location-value"') + 300);
 	assert.ok(!location.includes("—"), "no long dash");
 
 	// Frosted glass: the colours on their own row, the sliders two to a row
@@ -189,13 +196,13 @@ async function asRelease(version, run) {
 	}
 }
 
-test("updates: the System tab reports never having checked", async () => {
+test("updates: the About tab reports never having checked", async () => {
 	await asRelease("v1.0.0", async () => {
 		// The Updates page is on the settings home's About tab since v2,
 		// and its old address opens the tab
 		const old = await fetch(`http://127.0.0.1:${PORT}/updates`, { headers: { cookie }, redirect: "manual" });
 		assert.equal(old.status, 302);
-		assert.equal(old.headers.get("location"), "/#system");
+		assert.equal(old.headers.get("location"), "/#about");
 
 		const response = await fetch(`http://127.0.0.1:${PORT}/`, {
 			headers: { cookie }

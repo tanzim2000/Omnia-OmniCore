@@ -1,6 +1,6 @@
 // core/factory-reset.js
 // Factory reset: erases everything on this OmniCore and starts it again
-// as new. From the Factory reset box on Settings' System tab
+// as new. From the Factory reset box on Settings' General tab
 // (/factory-reset), behind the sign-in, and after the admin PIN again.
 //
 // WHAT'S ERASED

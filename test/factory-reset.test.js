@@ -1,8 +1,8 @@
 // test/factory-reset.test.js
-// In short: Factory reset, and the System tab it's on
+// In short: Factory reset, and the General tab it's on
 //
 // Factory reset (core/factory-reset.js) erases everything OmniCore keeps
-// and starts it again as new. It's a box on Settings' System tab, behind
+// and starts it again as new. It's a box on Settings' General tab, behind
 // the sign-in, and asks for the PIN again.
 //
 //   - everything in the data, modules and themes folders goes, the
@@ -236,7 +236,7 @@ test("the routes: the PIN first, then erasing is answered at once", async () => 
 	onlyTheNote();
 });
 
-// --- The page and the System tab ---------------------------------------------------------
+// --- The page and the General tab ---------------------------------------------------------
 
 test("the page: the PIN, then what's erased beside the Wi-Fi and the buttons", () => {
 	const body = factoryReset.PAGE_BODY;
@@ -266,10 +266,12 @@ test("boots the admin face", async () => {
 	await waitForPort(3000);
 });
 
-test("System tab: the Factory reset box opens its page, behind the sign-in", async () => {
+test("General tab: the Factory reset box, glowing red, opens its page, behind the sign-in", async () => {
 	const cookie = await signIn(3000);
 	const home = await (await fetch("http://127.0.0.1:3000/", { headers: { cookie } })).text();
-	assert.ok(home.includes('href="/factory-reset" data-tile="factory-reset"'));
+	assert.ok(home.includes('<a class="segment clickable home-tile c2 row2 tile-danger" href="/factory-reset" data-tile="factory-reset">'));
+	const general = home.slice(home.indexOf('data-pane="general"'), home.indexOf('data-pane="appearance"'));
+	assert.ok(general.includes('data-tile="factory-reset"'), "on General");
 	assert.ok(home.includes("Erase everything and start again as new"));
 
 	const page = await (await fetch("http://127.0.0.1:3000/factory-reset", { headers: { cookie } })).text();
@@ -279,9 +281,9 @@ test("System tab: the Factory reset box opens its page, behind the sign-in", asy
 	const signedOut = await (await fetch("http://127.0.0.1:3000/factory-reset")).text();
 	assert.ok(signedOut.includes("sign-in-dial"), "signed out: the sign-in");
 
-	// An old link to the About tab arrives on System
+	// The old Updates page arrives on About
 	const old = await fetch("http://127.0.0.1:3000/updates", { headers: { cookie }, redirect: "manual" });
-	assert.equal(old.headers.get("location"), "/#system");
+	assert.equal(old.headers.get("location"), "/#about");
 });
 
 test("every page: torn down by a reset, then the setup once OmniCore is back as new", () => {

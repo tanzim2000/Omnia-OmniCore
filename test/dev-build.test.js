@@ -193,14 +193,14 @@ test("dev build: Settings' About tab shows the version with a dev badge", () =>
 		assert.ok(settings.html.includes(`OmniCore ${sourceVersion} <span class="badge">dev</span>`));
 	}));
 
-// The release notes, as the System tab gets them after it opens, put
+// The release notes, as the About tab gets them after it opens, put
 // together as one page of HTML for the checks below
 async function notesHtml() {
 	const { html } = await get("/updates/notes");
 	return JSON.parse(html).sections.map((section) => `<h2>${section.heading}</h2>${section.html}`).join("");
 }
 
-test("dev build: the System tab has nothing about checking, and shows this build's notes", () =>
+test("dev build: the About tab has nothing about checking, and shows this build's notes", () =>
 	withVersion(undefined, async () => {
 		const page = (await get("/")).html;
 		const about = page.slice(page.indexOf('data-pane="system"'));
@@ -233,7 +233,7 @@ test("release: a release never shows work not released yet", () =>
 		assert.ok(!html.includes("Not released yet"));
 	}));
 
-test("release: the System tab checks, says when, and has no badge", () =>
+test("release: the About tab checks, says when, and has no badge", () =>
 	withVersion("v1.19.3", async () => {
 		const { html } = await get("/");
 		assert.ok(html.includes("OmniCore 1.19.3"));

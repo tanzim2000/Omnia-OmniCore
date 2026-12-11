@@ -270,8 +270,14 @@ test("marketplace traits: a card shows what a module does, and the OmniCore it n
 		assert.equal(cardOf(html, "weather").needs, "OmniCore 1.0.0+");
 		assert.deepEqual(cardOf(html, "windows8").chips, [], "a theme never runs in the background");
 
-		// What it does is part of what search matches on
-		assert.match(html, /data-search="world clock [^"]*runs in the background[^"]*"/);
+		// Search matches its name and its author only (since 2.0.0's
+		// General tab): not what it says about itself, not its chips
+		assert.match(html, /data-search="world clock( [^"]*)?"/);
+		for (const [, text] of html.matchAll(/data-search="([^"]*)"/g)) {
+			assert.ok(!text.includes("runs in the background"), "no chips in " + text);
+		}
+		assert.ok(html.includes('placeholder="Search by name or author"'));
+		assert.ok(!html.includes("or description"));
 	}));
 
 test("marketplace traits: a listing's own page says the same, one sentence each", () =>
