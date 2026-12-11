@@ -861,15 +861,14 @@ function backgroundPanel(settings, options) {
 
 	// Where the back button sits: a named switch, Top left or Bottom right
 	// (bottom left is the welcome face's timer, top right the light
-	// switch), at the bottom of the box, and the button drawn in its
-	// corner on the preview. Saved, then the page reloads to move it.
+	// switch), and the button drawn in its corner on the Background
+	// preview. Saved, then the page reloads to move it.
 	const topLeft = settings.backButtonCorner === "top-left";
 
-	// Depth on the Settings home: the same kind of switch as the Back
-	// button's, Off or On, in the Frosted glass box (it moves the glass and
-	// the picture against each other), after its sliders. Shown at once (the
-	// page starts or stops it), kept with Save. Off to start with, as it's
-	// heavy on a slower machine.
+	// Depth on the Settings home: the same kind of switch, Off or On (it
+	// moves the glass and the picture against each other). Shown at once
+	// (the page starts or stops it), kept with Save. Off to start with, as
+	// it's heavy on a slower machine.
 	const depth = settings.uiDepth === true;
 
 	// The preview is the way to change what's behind the pages: it dims on
@@ -897,15 +896,6 @@ function backgroundPanel(settings, options) {
 						<span class="change-label" aria-hidden="true">Change background</span>
 					</button>
 
-					<div class="field back-corner">
-						<label id="corner-label">Back button</label>
-						<div class="tabs" id="corner-tabs" role="group" aria-labelledby="corner-label">
-							<button type="button" class="tab-btn${topLeft ? " active" : ""}" data-value="top-left"
-								aria-pressed="${topLeft}">Top left</button>
-							<button type="button" class="tab-btn${topLeft ? "" : " active"}" data-value="bottom-right"
-								aria-pressed="${!topLeft}">Bottom right</button>
-						</div>
-					</div>
 				</div>
 `;
 
@@ -1067,20 +1057,6 @@ function backgroundPanel(settings, options) {
 								: ""
 						}
 
-						<div class="field depth-switch">
-							<label id="depth-label">Depth ${infoTip(
-								"On the Settings home, the picture is far away and the glass near: move the pointer, or tilt " +
-									"a phone, and they shift against each other. Every box blurs what's behind it again as it " +
-									"moves, so it's heavy on a slower machine. Never with reduced motion.",
-								"About depth"
-							)}</label>
-							<div class="tabs" id="depth-tabs" role="group" aria-labelledby="depth-label">
-								<button type="button" class="tab-btn${depth ? "" : " active"}" data-value="off"
-									aria-pressed="${!depth}">Off</button>
-								<button type="button" class="tab-btn${depth ? " active" : ""}" data-value="on"
-									aria-pressed="${depth}">On</button>
-							</div>
-						</div>
 					</div>
 				</div>
 `;
@@ -1113,7 +1089,7 @@ function backgroundPanel(settings, options) {
 			</div>
 `
 		: `
-			<div class="segment c3 row2 lends-room tab-actions" id="appearance-actions">
+			<div class="segment c2 row2 tab-actions" id="appearance-actions">
 				${
 					inWizard
 						? ""
@@ -1144,6 +1120,38 @@ function backgroundPanel(settings, options) {
 	// page's colour (since 2.0.0, when Light and Dark mode went away):
 	// white text on black, black text on Beige Cream, so each "Aa" sits on
 	// its own.
+	// The two switches, in a small square box of their own with no title,
+	// at the end of the bottom row (since 2.0.0's Appearance tab: the Back
+	// button's was at the foot of Background and Depth's at the foot of
+	// Frosted glass, which made the two boxes too tall for their row).
+	const switchesBox = `
+				<div class="segment c1 row2 page-switches" id="page-switches">
+					<div class="field back-corner">
+						<label id="corner-label">Back button</label>
+						<div class="tabs" id="corner-tabs" role="group" aria-labelledby="corner-label">
+							<button type="button" class="tab-btn${topLeft ? " active" : ""}" data-value="top-left"
+								aria-pressed="${topLeft}">Top left</button>
+							<button type="button" class="tab-btn${topLeft ? "" : " active"}" data-value="bottom-right"
+								aria-pressed="${!topLeft}">Bottom right</button>
+						</div>
+					</div>
+					<div class="field depth-switch">
+						<label id="depth-label">Depth ${infoTip(
+							"On the Settings home, the picture is far away and the glass near: move the pointer, or tilt " +
+								"a phone, and they shift against each other. Every box blurs what's behind it again as it " +
+								"moves, so it's heavy on a slower machine. Never with reduced motion.",
+							"About depth"
+						)}</label>
+						<div class="tabs" id="depth-tabs" role="group" aria-labelledby="depth-label">
+							<button type="button" class="tab-btn${depth ? "" : " active"}" data-value="off"
+								aria-pressed="${!depth}">Off</button>
+							<button type="button" class="tab-btn${depth ? " active" : ""}" data-value="on"
+								aria-pressed="${depth}">On</button>
+						</div>
+					</div>
+				</div>
+`;
+
 	const swatchPicture = (value) =>
 		file
 			? ` style="--swatch-picture:url('/backdrop/${escapeHtml(settings.backgroundStill || settings.backgroundFile)}')"`
@@ -2157,7 +2165,7 @@ function backgroundPanel(settings, options) {
 		})();
 	`;
 
-	return { backgroundBox, glassBox, actionsBox, backgroundModal, fontColourField, script };
+	return { backgroundBox, glassBox, actionsBox, switchesBox, backgroundModal, fontColourField, script };
 }
 
 // The Appearance tab, all of it: its four boxes (Frosted glass,
@@ -2169,7 +2177,7 @@ function appearancePane(settings, installedFont, options) {
 	const glassParts = backgroundPanel(settings, options);
 
 	const textBox = `
-		<div class="segment c3 row2 borrows-room">
+		<div class="segment c3 row2">
 			<div class="type-head">
 				<div class="type-head-text">
 					<h2>Typography</h2>
@@ -2228,10 +2236,18 @@ function appearancePane(settings, installedFont, options) {
 		</div>`;
 
 	return {
-		boxes: glassParts.glassBox + glassParts.backgroundBox + glassParts.actionsBox + textBox,
+		// The bottom row: the profile (two sixths), Typography (three) and
+		// the two switches (one)
+		boxes: glassParts.glassBox + glassParts.backgroundBox + glassParts.actionsBox + textBox + glassParts.switchesBox,
 		// The same boxes one by one, for Getting Started's three pages of
-		// Your look
-		parts: { glass: glassParts.glassBox, background: glassParts.backgroundBox, actions: glassParts.actionsBox, text: textBox },
+		// Your look (the switches go under Background there)
+		parts: {
+			glass: glassParts.glassBox,
+			background: glassParts.backgroundBox,
+			actions: glassParts.actionsBox,
+			text: textBox,
+			switches: glassParts.switchesBox
+		},
 		modals: glassParts.backgroundModal + fontModal,
 		script:
 			glassParts.script +

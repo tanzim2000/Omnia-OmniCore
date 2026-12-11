@@ -552,14 +552,21 @@ const HOME_SCRIPT = `
 	// Rows shared out, then a box with more in it than its place on the
 	// grid has room for scrolls inside itself. A box with a search list
 	// open is left alone: the list floats over the page, outside the box,
-	// and isn't more for the box to hold.
+	// and isn't more for the box to hold. While the boxes are measured the
+	// page is marked html.fitting, which takes the hidden explanation
+	// bubbles (an info tip's, waiting under its icon) out of the page: the
+	// browser counted one as more in the box, so a box with a tip near its
+	// foot scrolled though nothing in it was cut off (until 2.0.0's
+	// Appearance tab).
 	function fit() {
 		document.querySelectorAll(".home-bento").forEach(rows);
+		root.classList.add("fitting");
 		document.querySelectorAll(".home-bento > .segment").forEach(function (box) {
 			if (box.classList.contains("float-open")) return;
 			box.classList.remove("box-scroll");
 			if (wide.matches && box.scrollHeight > box.clientHeight + 1) box.classList.add("box-scroll");
 		});
+		root.classList.remove("fitting");
 	}
 
 	var waiting = false;

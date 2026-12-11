@@ -691,7 +691,7 @@ test("pages: Background and Frosted glass, on Settings' Appearance tab", async (
 	// said there too, so no box changes height for it. Nothing says
 	// "Saved."
 	const actions = page.slice(page.indexOf('id="appearance-actions"'), page.indexOf('class="type-head"'));
-	assert.match(page, /<div class="segment c3 row2 lends-room tab-actions" id="appearance-actions">/);
+	assert.match(page, /<div class="segment c2 row2 tab-actions" id="appearance-actions">/);
 	assert.ok(!actions.includes("<h2"), "no heading");
 	assert.match(actions, /<p class="hint row-note" id="appearance-state">Everything on this tab is saved\.<\/p>/);
 	assert.match(actions, /<p class="help glass-warning" id="glass-warning"/);

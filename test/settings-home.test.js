@@ -381,12 +381,28 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 	// the search box, the Marketplace beside the other two
 	assert.match(pane("appearance"), /class="segment c4 row1" id="glass"/);
 	assert.match(pane("appearance"), /class="segment c2 row1" id="background"/);
-	// The saving box and Typography share the second row; the saving box
-	// lends the Typography box its empty room (see the CSS test below),
-	// and the Typography box has the note on the left, the stepper on the
-	// right, and Font colour and the font underneath, in a row
-	assert.match(pane("appearance"), /class="segment c3 row2 lends-room tab-actions"/);
-	assert.match(pane("appearance"), /class="segment c3 row2 borrows-room"/);
+	// The second row (since 2.0.0's Appearance tab): the saving box (two
+	// sixths), Typography (three) and the switches (one, no title: the
+	// Back button's and Depth's, which made Background and Frosted glass
+	// too tall for their row). The Typography box has the note on the
+	// left, the stepper on the right, and Font colour and the font
+	// underneath, in a row
+	assert.match(pane("appearance"), /class="segment c2 row2 tab-actions"/);
+	assert.match(pane("appearance"), /class="segment c3 row2">\s*<div class="type-head">/);
+	const switches = pane("appearance").slice(pane("appearance").indexOf('id="page-switches"'));
+	assert.match(pane("appearance"), /<div class="segment c1 row2 page-switches" id="page-switches">/);
+	assert.ok(!switches.slice(0, switches.indexOf("depth-tabs")).includes("<h2"), "no title");
+	assert.ok(switches.indexOf('id="corner-tabs"') < switches.indexOf('id="depth-tabs"'), "the Back button, then Depth");
+	const rowTwo = ['id="appearance-actions"', 'class="type-head"', 'id="page-switches"'].map((bit) => pane("appearance").indexOf(bit));
+	assert.ok(rowTwo[0] < rowTwo[1] && rowTwo[1] < rowTwo[2], "on a phone in that order, the switches last");
+	// Background and Frosted glass keep neither switch: each box runs to
+	// where the next box starts
+	for (const id of ["glass", "background"]) {
+		const box = pane("appearance").slice(pane("appearance").indexOf(`id="${id}"`));
+		const own = box.slice(0, box.indexOf('<div class="segment', 1));
+		assert.ok(!own.includes("corner-tabs") && !own.includes("depth-tabs"), `no switch left in ${id}`);
+	}
+	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento \.c1 \{ grid-column: span 1; \}/);
 	const typeHead = pane("appearance").slice(pane("appearance").indexOf('class="type-head"'));
 	assert.ok(typeHead.indexOf("type-head-text") < typeHead.indexOf('class="stepper"'), "the note, then the stepper");
 	assert.ok(typeHead.indexOf('class="stepper"') < typeHead.indexOf('class="type-row"'), "the row under both");

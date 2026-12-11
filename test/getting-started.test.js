@@ -437,7 +437,10 @@ test("steps: Updates, then Done opens OmniCore again", async () => {
 	const pages = ["look", "look-glass", "look-type"].map((id) => look.html.indexOf(`<section class="gs-sheet gs-stack" data-step="${id}"`));
 	assert.ok(pages.every((at, i) => at !== -1 && (i === 0 || at > pages[i - 1])), "in that order");
 	const between = (from, to) => look.html.slice(pages[from], to === undefined ? look.html.indexOf("</main>") : pages[to]);
-	assert.ok(between(0, 1).includes('id="background"') && !between(0, 1).includes('id="glass"'), "the Background alone");
+	assert.ok(between(0, 1).includes('id="background"') && !between(0, 1).includes('id="glass"'), "the Background, without the glass");
+	// The two switches (the Back button's and Depth's) under it, in their
+	// own box, as on Settings' Appearance tab
+	assert.ok(between(0, 1).indexOf('id="background"') < between(0, 1).indexOf('id="page-switches"'), "the switches under Background");
 	assert.ok(between(1, 2).includes('id="glass"') && between(1, 2).includes('id="glass-warning"'), "the Frosted glass, with its warning");
 	assert.ok(!between(1, 2).includes("Everything on this tab is saved"), "Next saves: no saving box");
 	assert.ok(between(2).includes('id="size"'), "the Typography");

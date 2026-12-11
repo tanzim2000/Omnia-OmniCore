@@ -1379,6 +1379,26 @@ function settingsPagesCss() {
 	.back-corner, .depth-switch { margin-top: 10px; }
 	.back-corner .tabs, .depth-switch .tabs { display: flex; }
 	.back-corner .tab-btn, .depth-switch .tab-btn { flex: 1; }
+
+	/* The switches box (since 2.0.0's Appearance tab): a small square at
+	   the end of the bottom row, with no title, holding the Back button's
+	   switch and Depth's, one above the other, spread over its height.
+	   Narrow, so the switches' words are a little smaller and their
+	   buttons tighter, and a word may wrap rather than spill. */
+	.page-switches {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-around;
+		gap: 0.75em;
+	}
+	.page-switches .field { margin: 0; }
+	.page-switches .tab-btn {
+		padding-left: 0.4em;
+		padding-right: 0.4em;
+		font-size: 0.85em;
+		line-height: 1.2;
+		white-space: normal;
+	}
 	.backdrop-preview.plain { background: var(--bg); color: var(--fg-muted); font-size: 0.9em; }
 
 	/* Its tint choices: None, Match the picture, a few colours, a picker */
@@ -2886,6 +2906,7 @@ const SETTINGS_HOME_CSS = `
 	}
 
 	.home-bento > .segment { margin: 0; min-width: 0; }
+	.home-bento .c1 { grid-column: span 1; }
 	.home-bento .c2 { grid-column: span 2; }
 	.home-bento .c3 { grid-column: span 3; }
 	.home-bento .c4 { grid-column: span 4; }
@@ -2896,8 +2917,9 @@ const SETTINGS_HOME_CSS = `
 	/* Lending room: a box with empty room at its end (.lends-room) gives
 	   a little of it to the box after it (.borrows-room), which starts
 	   that far to the left, so the gap between them stays the same. On
-	   the Appearance tab, the mode box gives the Typography box room for
-	   its note on one line, and for Font colour beside the font. The
+	   the Appearance tab, the profile box gave the Typography box room
+	   until 2.0.0's switches box made the row three boxes; nothing uses
+	   it right now, and it stays for the next pair that needs it. The
 	   amount is a share of the box, never more than 5em, so a smaller
 	   screen doesn't squeeze what's in it. Only
 	   where the boxes sit side by side; on a phone they stack and keep
@@ -3142,7 +3164,7 @@ const SETTINGS_HOME_CSS = `
 		}
 		html:not(.home-tabs) .home-pane { padding: 0 1em 2em; }
 		.home-bento { grid-template-columns: minmax(0, 1fr); }
-		.home-bento .c2, .home-bento .c3, .home-bento .c4 { grid-column: 1 / -1; }
+		.home-bento .c1, .home-bento .c2, .home-bento .c3, .home-bento .c4 { grid-column: 1 / -1; }
 		.home-bento .r2, .home-bento .r3 { grid-row: auto; }
 		/* An empty box kept for later (General's) isn't drawn on a phone */
 		.home-bento > .segment:empty { display: none; }
@@ -5281,6 +5303,12 @@ ${FLOATING_CSS}
 
 	.segment:has(.info-tip:hover),
 	.segment:has(.info-tip:focus) { position: relative; z-index: 20; }
+
+	/* While the Settings home measures whether a box needs to scroll
+	   (html.fitting, for a moment, by its script), the bubbles are out
+	   of the page: a hidden one under its icon still counts as more in
+	   the box, so a box with a tip near its foot scrolled for nothing */
+	html.fitting .info-bubble { display: none; }
 
 	@media (prefers-reduced-motion: reduce) {
 		.info-bubble { transform: none; }
