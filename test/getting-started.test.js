@@ -438,9 +438,15 @@ test("steps: Updates, then Done opens OmniCore again", async () => {
 	assert.ok(pages.every((at, i) => at !== -1 && (i === 0 || at > pages[i - 1])), "in that order");
 	const between = (from, to) => look.html.slice(pages[from], to === undefined ? look.html.indexOf("</main>") : pages[to]);
 	assert.ok(between(0, 1).includes('id="background"') && !between(0, 1).includes('id="glass"'), "the Background, without the glass");
-	// The two switches (the Back button's and Depth's) under it, in their
-	// own box, as on Settings' Appearance tab
-	assert.ok(between(0, 1).indexOf('id="background"') < between(0, 1).indexOf('id="page-switches"'), "the switches under Background");
+	// The switches apart, each in a box like the Appearance tab's: the
+	// Back button's under Background (its preview shows the corner),
+	// Depth's under Frosted glass (the glass is what it moves)
+	const switchBox = '<div class="segment page-switches">';
+	assert.ok(between(0, 1).indexOf('id="background"') < between(0, 1).indexOf(switchBox), "a switches box under Background");
+	assert.ok(between(0, 1).includes('id="corner-tabs"') && !between(0, 1).includes('id="depth-tabs"'), "with the Back button alone");
+	assert.ok(between(1, 2).indexOf('id="glass"') < between(1, 2).indexOf(switchBox), "a switches box under Frosted glass");
+	assert.ok(between(1, 2).includes('id="depth-tabs"') && !between(1, 2).includes('id="corner-tabs"'), "with Depth alone");
+	assert.ok(!look.html.includes('id="page-switches"'), "not the Appearance tab's box with both");
 	assert.ok(between(1, 2).includes('id="glass"') && between(1, 2).includes('id="glass-warning"'), "the Frosted glass, with its warning");
 	assert.ok(!between(1, 2).includes("Everything on this tab is saved"), "Next saves: no saving box");
 	assert.ok(between(2).includes('id="size"'), "the Typography");

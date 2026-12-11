@@ -388,9 +388,9 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 	// left, the stepper on the right, and Font colour and the font
 	// underneath, in a row
 	assert.match(pane("appearance"), /class="segment c2 row2 tab-actions"/);
-	assert.match(pane("appearance"), /class="segment c3 row2">\s*<div class="type-head">/);
+	assert.match(pane("appearance"), /class="segment c3 row2 lends-room">\s*<div class="type-head">/, "Typography lends the switches a little room");
 	const switches = pane("appearance").slice(pane("appearance").indexOf('id="page-switches"'));
-	assert.match(pane("appearance"), /<div class="segment c1 row2 page-switches" id="page-switches">/);
+	assert.match(pane("appearance"), /<div class="segment c1 row2 borrows-room page-switches" id="page-switches">/);
 	assert.ok(!switches.slice(0, switches.indexOf("depth-tabs")).includes("<h2"), "no title");
 	assert.ok(switches.indexOf('id="corner-tabs"') < switches.indexOf('id="depth-tabs"'), "the Back button, then Depth");
 	const rowTwo = ['id="appearance-actions"', 'class="type-head"', 'id="page-switches"'].map((bit) => pane("appearance").indexOf(bit));
@@ -414,8 +414,10 @@ test("pages: the settings home has four tabs, and no version pill", async () => 
 	for (const id of ["size-down", "size", "size-up", "change-font"]) {
 		assert.equal(pane("appearance").split(`id="${id}"`).length - 1, 1, `${id} once`);
 	}
-	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento > \.lends-room \{ width: calc\(100% - min\(15%, 5em\)\); \}/);
-	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento > \.borrows-room \{ margin-left: calc\(-1 \* min\(15%, 5em\)\); \}/);
+	// The same amount on both sides, so the gap between them stays the
+	// same whatever their widths
+	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento > \.lends-room \{ width: calc\(100% - 5em\); \}/);
+	assert.match(theme.SETTINGS_HOME_CSS, /\.home-bento > \.borrows-room \{ margin-left: -5em; \}/);
 	// General (since 2.0.0's General tab): setting up this machine.
 	// Location, Network and Security on the first row; Saved keys wide and
 	// Factory reset, glowing red, on the second; on a phone in that order.

@@ -1124,8 +1124,7 @@ function backgroundPanel(settings, options) {
 	// at the end of the bottom row (since 2.0.0's Appearance tab: the Back
 	// button's was at the foot of Background and Depth's at the foot of
 	// Frosted glass, which made the two boxes too tall for their row).
-	const switchesBox = `
-				<div class="segment c1 row2 page-switches" id="page-switches">
+	const backField = `
 					<div class="field back-corner">
 						<label id="corner-label">Back button</label>
 						<div class="tabs" id="corner-tabs" role="group" aria-labelledby="corner-label">
@@ -1134,7 +1133,8 @@ function backgroundPanel(settings, options) {
 							<button type="button" class="tab-btn${topLeft ? "" : " active"}" data-value="bottom-right"
 								aria-pressed="${!topLeft}">Bottom right</button>
 						</div>
-					</div>
+					</div>`;
+	const depthField = `
 					<div class="field depth-switch">
 						<label id="depth-label">Depth ${infoTip(
 							"On the Settings home, the picture is far away and the glass near: move the pointer, or tilt " +
@@ -1148,7 +1148,20 @@ function backgroundPanel(settings, options) {
 							<button type="button" class="tab-btn${depth ? " active" : ""}" data-value="on"
 								aria-pressed="${depth}">On</button>
 						</div>
-					</div>
+					</div>`;
+	const switchesBox = `
+				<div class="segment c1 row2 borrows-room page-switches" id="page-switches">${backField}${depthField}
+				</div>
+`;
+	// In Getting Started the two go their own ways, each in a box like it:
+	// the Back button's under Background (whose preview shows its
+	// corner), Depth's under Frosted glass (the glass is what it moves)
+	const backBox = `
+				<div class="segment page-switches">${backField}
+				</div>
+`;
+	const depthBox = `
+				<div class="segment page-switches">${depthField}
 				</div>
 `;
 
@@ -2165,7 +2178,7 @@ function backgroundPanel(settings, options) {
 		})();
 	`;
 
-	return { backgroundBox, glassBox, actionsBox, switchesBox, backgroundModal, fontColourField, script };
+	return { backgroundBox, glassBox, actionsBox, switchesBox, backBox, depthBox, backgroundModal, fontColourField, script };
 }
 
 // The Appearance tab, all of it: its four boxes (Frosted glass,
@@ -2177,7 +2190,7 @@ function appearancePane(settings, installedFont, options) {
 	const glassParts = backgroundPanel(settings, options);
 
 	const textBox = `
-		<div class="segment c3 row2">
+		<div class="segment c3 row2 lends-room">
 			<div class="type-head">
 				<div class="type-head-text">
 					<h2>Typography</h2>
@@ -2237,16 +2250,19 @@ function appearancePane(settings, installedFont, options) {
 
 	return {
 		// The bottom row: the profile (two sixths), Typography (three) and
-		// the two switches (one)
+		// the two switches (one), with Typography lending the switches a
+		// little of its width, so their words fit side by side
 		boxes: glassParts.glassBox + glassParts.backgroundBox + glassParts.actionsBox + textBox + glassParts.switchesBox,
 		// The same boxes one by one, for Getting Started's three pages of
-		// Your look (the switches go under Background there)
+		// Your look (the switches apart there: the Back button's under
+		// Background, Depth's under Frosted glass)
 		parts: {
 			glass: glassParts.glassBox,
 			background: glassParts.backgroundBox,
 			actions: glassParts.actionsBox,
 			text: textBox,
-			switches: glassParts.switchesBox
+			backSwitch: glassParts.backBox,
+			depthSwitch: glassParts.depthBox
 		},
 		modals: glassParts.backgroundModal + fontModal,
 		script:

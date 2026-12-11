@@ -233,12 +233,12 @@ function lookSheet(pane) {
 		page(
 			"look",
 			"First, what goes behind OmniCore's own pages: a picture, an animated picture, a video or one colour. The page shows it at once. It becomes your first appearance profile, and it can be changed later in Settings, Appearance.",
-			pane.parts.background + pane.parts.switches
+			pane.parts.background + pane.parts.backSwitch
 		) +
 		page(
 			"look-glass",
 			"Then the glass: every box on OmniCore's pages blurs what's behind it. Auto keeps the words readable over your background on its own, or set it yourself.",
-			pane.parts.glass + pane.parts.actions
+			pane.parts.glass + pane.parts.depthSwitch + pane.parts.actions
 		) +
 		page("look-type", "Last, the words on OmniCore's own pages: their size, their colour and their font.", pane.parts.text)
 	);

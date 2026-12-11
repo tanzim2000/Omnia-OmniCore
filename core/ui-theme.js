@@ -2917,16 +2917,15 @@ const SETTINGS_HOME_CSS = `
 	/* Lending room: a box with empty room at its end (.lends-room) gives
 	   a little of it to the box after it (.borrows-room), which starts
 	   that far to the left, so the gap between them stays the same. On
-	   the Appearance tab, the profile box gave the Typography box room
-	   until 2.0.0's switches box made the row three boxes; nothing uses
-	   it right now, and it stays for the next pair that needs it. The
-	   amount is a share of the box, never more than 5em, so a smaller
-	   screen doesn't squeeze what's in it. Only
-	   where the boxes sit side by side; on a phone they stack and keep
-	   their full width. */
+	   the Appearance tab, the Typography box gives the switches box room
+	   (the profile box gave Typography room, until the switches box made
+	   the row three boxes). The amount is 5em, the same for both (it
+	   was a share of each box, which only matched while the two were the
+	   same width). Only where the boxes sit side by side; on a phone they
+	   stack and keep their full width. */
 	@media (min-width: 42.01em) {
-		.home-bento > .lends-room { width: calc(100% - min(15%, 5em)); }
-		.home-bento > .borrows-room { margin-left: calc(-1 * min(15%, 5em)); }
+		.home-bento > .lends-room { width: calc(100% - 5em); }
+		.home-bento > .borrows-room { margin-left: -5em; }
 	}
 
 	/* Anything but a phone held upright: the grid goes sideways. Two rows
