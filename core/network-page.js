@@ -713,11 +713,14 @@ const LOCK_SVG =
 	'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
 
+// The title in a box over the rest, like every page of Settings (since
+// 2.0.0: it stood on the page without one)
 const PAGE_BODY = `
-	<div class="settings-head">
-		<h1>Network</h1>
-	</div>
 	<div class="bento">
+		<div class="segment">
+			<h1>Network</h1>
+			<p class="lede">The server's Wi&#8209;Fi, the networks it knows, and the ones around it.</p>
+		</div>
 		<div class="bento-row two top wide-second" id="net-top">
 			<div class="segment">
 				<h2>Wi&#8209;Fi</h2>

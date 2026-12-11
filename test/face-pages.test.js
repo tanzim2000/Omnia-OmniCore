@@ -212,15 +212,22 @@ test("showing on: the no-theme screen connects too, so it's counted", async () =
 
 // --- The faces list ---------------------------------------------------------
 
-test("faces list: heading on the page, the list, and the button where the capsule goes", async () => {
+test("faces list: the title in a box, the list in a box, and the button where the capsule goes", async () => {
 	const { html } = await get(ADMIN, "/faces");
 
-	assert.match(html, /<div class="settings-head">\s*<h1>Faces<\/h1>/);
-	assert.match(html, /<div class="bento">\s*<div class="list">/);
+	// Since 2.0.0 every part is in a box, like the rest of Settings
+	assert.match(html, /<div class="bento">\s*<div class="segment">\s*<h1>Faces<\/h1>\s*<p class="lede">/);
+	assert.match(html, /<\/div>\s*<div class="segment">\s*<div class="list">/);
 	assert.match(html, /<div class="page-dock">\s*<button class="glass dock-button" onclick="goToWizard\(\)">\s*Create a new face/);
+	assert.ok(!html.includes('<div class="settings-head">'), "no heading standing on the page");
 
-	// No segment around either of them any more
-	assert.ok(!html.includes('<div class="segment">'), "no segments on this page");
+	// The same on the other pages that had one: Installed Resources and
+	// Network (and the class is gone from the theme)
+	for (const [path, title] of [["/installed", "Installed Resources"], ["/network", "Network"]]) {
+		const other = (await get(ADMIN, path)).html;
+		assert.match(other, new RegExp(`<div class="bento">\\s*<div class="segment">\\s*<h1>${title}</h1>\\s*<p class="lede">`), title);
+		assert.ok(!other.includes("settings-head"), title);
+	}
 });
 
 // --- Updates, on the About tab ---------------------------------------------

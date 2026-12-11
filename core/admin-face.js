@@ -5671,11 +5671,14 @@ function startAdminFace() {
 			checkSummary = `<p class="lede">${parts.length ? parts.join(" ") : "Everything was up to date."}</p>`;
 		}
 
+		// The title in a box over the rest, like every page of Settings
+		// (since 2.0.0: it stood on the page without one)
 		const body = `
-			<div class="settings-head">
-				<h1>Installed Resources</h1>
-			</div>
 			<div class="bento">
+				<div class="segment">
+					<h1>Installed Resources</h1>
+					<p class="lede">The modules and themes on this OmniCore, and whether each is up to date.</p>
+				</div>
 				<div class="segment">
 					<div class="list">
 						${list || '<div class="empty">Nothing installed yet.</div>'}
@@ -5792,14 +5795,19 @@ function startAdminFace() {
 		// foot, the width of the capsule (.dock) on other pages. No segment
 		// wraps any of them -- a box around a single heading, or around a
 		// single button, is a box with nothing to group.
+		// The title in a box, then the faces in a box of their own (since
+		// 2.0.0: the heading and the list stood on the page without one),
+		// and Create a new face in the capsule under them
 		const body = `
-			<div class="settings-head">
-				<h1>Faces</h1>
-			</div>
-
 			<div class="bento">
-				<div class="list">
-					${faces || '<div class="empty">No faces yet.</div>'}
+				<div class="segment">
+					<h1>Faces</h1>
+					<p class="lede">Each face is a dashboard, on a port of its own. Open one to change its widgets, its theme and its name.</p>
+				</div>
+				<div class="segment">
+					<div class="list">
+						${faces || '<div class="empty">No faces yet.</div>'}
+					</div>
 				</div>
 			</div>
 
@@ -5821,7 +5829,7 @@ function startAdminFace() {
 			}
 		`;
 
-		res.send(page("Faces", body, script, "", "/"));
+		res.send(page("Faces", body, script, "centered", "/"));
 	});
 
 	// One face: its name, its theme, and a way into its modules

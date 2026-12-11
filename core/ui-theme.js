@@ -498,15 +498,6 @@ function settingsPagesCss() {
 	   by a list, rows or a form rather than a line of text */
 	.segment .spaced { margin-bottom: 14px; }
 
-	.settings-head {
-		width: 100%;
-		max-width: clamp(62em, 70vw, 90em);
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1em;
-	}
-
 	/* Mode picker: miniature screens rather than a switch, so the
 	   choice shows what it actually looks like instead of naming it (a
 	   face's notifications, Dark or Light) */
@@ -2023,8 +2014,19 @@ function otherPagesCss() {
 		user-select: none;
 	}
 
-	.wizard-head { text-align: center; flex-shrink: 0; }
+	/* The step's heading: a box of its own at the top (since 2.0.0; it
+	   stood on the page without one), the title with its line under it,
+	   as wide as the boxes of the step under it: the two boxes' width,
+	   a theme's wide form's, or a single box's */
+	.wizard-head {
+		flex-shrink: 0;
+		width: 100%;
+		max-width: clamp(40em, 85vw, 72em);
+		box-sizing: border-box;
+	}
+	body:has(.wizard-content > .wizard-single:not(.wide)) .wizard-head { max-width: clamp(28em, 50vw, 40em); }
 	.wizard-head h1 { margin: 0; }
+	.wizard-head .lede { margin: 0.35em 0 0; }
 
 	/* The step's content takes whatever height is left between the
 	   heading and the dock, and never more. Everything inside it that
@@ -4444,11 +4446,12 @@ function uiStyles(options) {
 	   goes. Written with [hidden] and !important to win over the rule that
 	   takes anything hidden out of the page. A line in the row that says
 	   how things stand (.row-note, the Appearance tab's "Everything on
-	   this tab is saved") stays: it's on the row's left, beside where the
-	   buttons come, so the box needs no extra room under it for them. */
+	   this tab is saved") stays: a line of its own over the buttons, so
+	   the two buttons are always side by side under it, whatever the
+	   box's width (beside them, a narrow box wrapped Save under Cancel). */
 	.buttons.keeps-room[hidden] { display: flex !important; }
 	.buttons.keeps-room[hidden] > :not(.row-note) { visibility: hidden; }
-	.buttons.to-end > .row-note { flex: 1 1 12em; min-width: 0; margin: 0 auto 0 0; }
+	.buttons.to-end > .row-note { flex: 1 1 100%; min-width: 0; margin: 0; }
 	.buttons.to-end > .row-note ~ .status { margin: 0; }
 
 	/* A tab's saving box (Appearance), with no heading: what's saved, a
@@ -4965,6 +4968,12 @@ ${FLOATING_CSS}
 	.status.good { color: var(--success); }
 	.status.bad { color: var(--danger); }
 	.status:empty { display: none; }
+
+	/* A status line that keeps its room while it has nothing to say
+	   (the Create Dashboard wizard's, over its dock): one line, there
+	   from the start, so nothing above or below it moves when it speaks */
+	.status.keeps-room { min-height: 1.45em; line-height: 1.45; margin: 0; text-align: center; }
+	.status.keeps-room:empty { display: block; }
 
 	/* ---------------------------------------------------------------
 	   Step dock — the wizard's navigation, floating at the bottom.

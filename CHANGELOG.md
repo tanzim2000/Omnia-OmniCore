@@ -2,7 +2,7 @@
 
 ## v2.0.0
 
-OmniCore 2: a settings home of four tabs under a notch, with nothing on a page of its own any more; a picture, a GIF or a video behind OmniCore's pages under frosted glass; pages that fade from one to the next; a city search that finds small places, from the service you pick; Info order lists you drag into place; and Network Management, with OmniCore looking after the server's Wi-Fi, a Network page, and a Guest Wi-Fi widget
+OmniCore 2: a settings home of four tabs under a notch, turned with a wheel, in frosted glass lit by one light; a picture, a GIF or a video behind OmniCore's pages under frosted glass; pages that fade from one to the next; a city search that finds small places, from the service you pick; Info order lists you drag into place; and Network Management, with OmniCore looking after the server's Wi-Fi, a Network page, and a Guest Wi-Fi widget
 
 ### Added
 

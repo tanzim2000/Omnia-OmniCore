@@ -2122,7 +2122,7 @@ WEP and username-and-password (802.1X) networks are listed but can't be
 joined yet; hidden networks can't be typed in yet.
 
 **The Network page** (`core/network-page.js`), from the Network box on the
-Resources tab, after sign-in like the rest of Settings: the Wi-Fi now (its
+General tab (on Resources, then System, until 2.0.0's General tab), after sign-in like the rest of Settings: the Wi-Fi now (its
 name, signal, band, link speed, address, card, and who looks after it),
 **Known networks**, and **Networks around** to join another.
 Joining is Manual Setup's `connect()`, so it's just as safe: a network that
@@ -2164,7 +2164,7 @@ connections for that name. The network the server is on can't be forgotten
 the takeover's setup has the card then.
 
 When OmniCore can't change the Wi-Fi (no Docker access, no Wi-Fi tools in
-the image, or a Wi-Fi it can't drive), the Network box on the Resources tab
+the image, or a Wi-Fi it can't drive), the Network box on the General tab
 isn't a button: it's a plain box whose line says why. What's plain at once
 (the tools, Docker's socket) or was found out before (`ability()`) decides
 how it's drawn; otherwise it's drawn as a button and asks
@@ -2350,7 +2350,7 @@ light.
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Themes**                  | Untrusted. Static files, no server side, no write endpoints. Structurally sandboxed.                                                                                                                                                                                                                                |
 | **Modules**                 | Reviewed before listing (§5b), then trusted like any dependency you'd install -- full Node access, narrowed only by what `omni` actually hands over (§5a).                                                                                                                                                          |
-| **Admin face (3xxx)**       | Behind login. Where essentially everything is written; a POST must be JSON (or, on the two background upload routes only, `application/octet-stream`), so a page on another port (a theme's script) can't send one. Open reads: `GET /version` (version, a per-start id, Docker's health verdict), so the System tab can follow an update through the restart that signs everyone out; the UI font; and the background picture, which the sign-in page shows. |
+| **Admin face (3xxx)**       | Behind login. Where essentially everything is written; a POST must be JSON (or, on the two background upload routes only, `application/octet-stream`), so a page on another port (a theme's script) can't send one. Open reads: `GET /version` (version, a per-start id, Docker's health verdict), so the About tab can follow an update through the restart that signs everyone out; the UI font; and the background picture, which the sign-in page shows. |
 | **Control face (4000)**     | Unauthenticated. Face creation and city lookup live here. Worth revisiting.                                                                                                                                                                                                                                         |
 | **Dashboard faces (4001+)** | Unauthenticated. Serves data, `GET /time`, and static files, plus one write: `POST /select-theme`, used by the no-theme fallback screen.                                                                                                                                                                            |
 | **Inports (2001+)**         | Unauthenticated. One write: `POST /<instance-id>/input`, reaching a module's `onInput`. Not yet solved -- see §5c; planned to be covered by the same future auth work as the control face. Because an Inport belongs to a face rather than an instance, that auth will cover every module behind it at once.        |

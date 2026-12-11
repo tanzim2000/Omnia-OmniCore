@@ -276,10 +276,14 @@ function startWizardFace() {
 }
 
 function renderWizard(data) {
+	// The step's heading in a box of its own, as wide as the boxes under
+	// it (since 2.0.0: it stood on the page without one). The line under
+	// the boxes ("Pick a theme to continue.") keeps its room while it's
+	// empty, so nothing moves when it's said.
 	const body = `
-		<div class="wizard-head" id="header"></div>
+		<div class="segment wizard-head" id="header"></div>
 		<div class="wizard-content" id="content"></div>
-		<p class="status" id="status"></p>
+		<p class="status keeps-room" id="status"></p>
 
 		<!-- Back is rendered but hidden on the first step rather than
 		     shown disabled: a dead segment taking up room in a capsule
