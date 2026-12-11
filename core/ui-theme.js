@@ -2523,7 +2523,7 @@ const SETTINGS_HOME_CSS = `
 	   The page (body.settings-home) and its notch are drawn by
 	   settings-home.js; what they look like is here, like everything
 	   else. Its script only switches classes and sets CSS variables:
-	   --tab and --pan on the page, --rows on a tab's grid. The island's
+	   --tab on the page, --pan on the picture, --rows on a tab's grid. The island's
 	   wheel is drawn by WHEEL_SCRIPT, below, also here.
 	   --------------------------------------------------------------- */
 
@@ -2833,9 +2833,13 @@ const SETTINGS_HOME_CSS = `
 		height: 100%;
 	}
 
-	/* The picture pans along with the strip (--pan, 0 to 1, set by the
-	   script as it scrolls): wide enough to pan three quarters of a
-	   screen */
+	/* The picture pans along with the strip (--pan, 0 to 1, set on the
+	   picture by the script as it scrolls): wide enough to pan three
+	   quarters of a screen. Registered as not passed down, so changing it
+	   on every frame touches the picture alone, never the rest of the
+	   page (which made moving between tabs heavy, until it was fixed
+	   during 2.0.0). */
+	@property --pan { syntax: "<number>"; inherits: false; initial-value: 0; }
 	html.home-tabs body.settings-home .omni-backdrop {
 		right: auto;
 		width: 175vw;

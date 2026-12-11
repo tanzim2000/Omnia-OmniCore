@@ -1953,7 +1953,10 @@ the page fades.
   modifier key (the wheel, a slider, has its own keys). The script marks
   the tab under the middle of the screen on the wheel, the address and
   `localStorage`, and pans the picture (`--pan`, 0 to 1 along the strip,
-  three quarters of a screen in all). Picking a tab on the wheel glides
+  three quarters of a screen in all). `--pan` is set on the picture, not
+  the page, and registered as not passed down (`@property`): it changes on
+  every frame while the strip moves, and on the page it made the browser
+  work out every box's styles again each time. Picking a tab on the wheel glides
   there (`scrollTo`), or jumps with reduced motion.
 - Snapping, on a wide screen (`settle`): once the strip has been still for
   140ms between two tabs, and no finger is on the screen, it glides on to

@@ -223,6 +223,12 @@ test("the movement: one strip scrolling sideways, a grid that grows to the right
 	assert.match(css, /grid-template-rows: var\(--rows, minmax\(0, auto\) minmax\(min\(10em, 45%\), 1fr\)\);/, "two rows that fit the screen, until the script shares them out");
 	assert.match(css, /\.home-bento > \.segment\.box-scroll \{[^}]*overflow-y: auto;/, "a box with more in it scrolls inside itself");
 	assert.ok(css.includes("width: 175vw;") && css.includes("transform: translateX(calc(var(--pan, 0) * -75vw));"), "the picture pans along");
+	// Set on the picture, never the page, and not passed down: on every
+	// frame while the strip moves, a variable on the page has the browser
+	// work out every box's styles again
+	assert.ok(css.includes('@property --pan { syntax: "<number>"; inherits: false; initial-value: 0; }'));
+	assert.ok(settingsHome.HOME_SCRIPT.includes('if (picture) picture.style.setProperty("--pan",'));
+	assert.ok(!settingsHome.HOME_SCRIPT.includes('root.style.setProperty("--pan"'));
 	assert.match(css, /@media \(max-width: 42em\) \{[\s\S]*?scroll-snap-type: x mandatory;/, "a phone: a swipe moves a whole tab");
 	assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition: none;/);
 	assert.match(css, /html:not\(\.home-tabs\) body\.settings-home \{ height: auto; overflow: visible; \}/, "one long page without the script");

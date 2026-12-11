@@ -440,10 +440,18 @@ const HOME_SCRIPT = `
 		return found;
 	}
 
-	// The picture pans along: 0 at the start of the strip, 1 at its end
+	// The picture pans along: 0 at the start of the strip, 1 at its end.
+	// Set on the picture itself, the only thing that uses it, and never on
+	// the page: this runs on every frame while the strip moves, and a
+	// variable set on the page makes the browser work out the styles of
+	// everything on it again each time (until 2.0.0's lit glass made that
+	// heavy enough to feel, it was set on the page). The stylesheet
+	// registers --pan as not passed down, for the same reason. Looked up
+	// each time, as a new background replaces the picture.
 	function pan() {
 		var most = strip.scrollWidth - strip.clientWidth;
-		root.style.setProperty("--pan", most > 0 ? strip.scrollLeft / most : 0);
+		var picture = document.querySelector(".omni-backdrop");
+		if (picture) picture.style.setProperty("--pan", most > 0 ? (strip.scrollLeft / most).toFixed(4) : "0");
 	}
 
 	// The two rows of a tab share its height fairly. Each row is measured
