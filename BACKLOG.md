@@ -466,10 +466,63 @@ data steps; `docker-compose.yml` on `:2`).
 the way it was built to fail safely. 2.0.0 came up, but Getting Started's
 gate answered Docker's health check with 423, so the helper called it
 unhealthy and put 1.20.1 back with its data. **2.0.1** lets `/health`
-through the gate and has a test for it with the setup going on. Next:
-tag `v2.0.1`, upgrade the server from its Settings home, and check the
-compose file then says `:2` (`/opt/stacks/omnicore/compose.yaml`, with
-`compose.yaml.before-2.0.1` beside it).
+through the gate and has a test for it with the setup going on. 2.0.1
+is tagged and out. Next: upgrade the server from its Settings home, and
+check the compose file then says `:2` (`/opt/stacks/omnicore/compose.yaml`,
+with `compose.yaml.before-2.0.1` beside it). Then the release workflow
+below.
+
+- **Releases that prove they can be upgraded to, before anyone hears of
+  them** (decided Dec 2026, after 2.0.0; waiting for 2.0.1's upgrade on
+  the server first). Nothing ever ran a real upgrade before a release:
+  the tests run OmniCore's code in pieces, with Getting Started off.
+
+  **Why the tag can't start it any more.** 1.x learns of a new version
+  from the repo's tags on GitHub (`fetchReleaseTags()`), not from the
+  images, and 1.20.1 can't be changed. A tag pushed first announces the
+  version even if the images are never published, and Upgrade then
+  downloads whatever `:2` still is. So: test, publish, and create the
+  tag last.
+
+  **What starts it: the version in `package.json`.** Every push to
+  `main` checks for a version with no tag yet. None: nothing happens
+  (ordinary commits, docs). One (2.0.2 arriving with its fix): it
+  releases by itself, with no `git tag` and no button:
+  1. the full test suite;
+  2. the new version built, not published;
+  3. the real upgrade, both ways people do it: from the newest 1.x
+     (a major upgrade) and from the newest 2.x (an ordinary update).
+     Each starts the old *released* image with a real compose file and
+     some data (a PIN or password, a face with a widget), and has the old
+     version install the new one through its own Settings API, as
+     pressing the button does. A private registry on the runner stands
+     in for GHCR (the old version runs from
+     `localhost:5000/omnia-omnicore:<old major>`, so its updater asks
+     there for `:2`), so the old updater's own code downloads the
+     candidate untouched. Checked after the helper exits: the candidate
+     running and healthy, `/health` answering, the version right, the
+     compose file on `:2` with its `.before-` copy, the face still
+     there. A failure prints the helper's log and the new version's
+     last lines;
+  4. only if all of that passes: the images published, the tag
+     created (`contents: write`; a tag made with `GITHUB_TOKEN` starts
+     no other workflow, which is what's wanted), and the GitHub release.
+  The habit it asks for: change the version only in the commit that is
+  the release. The release commands lose their tag lines.
+
+  **Run by hand too** (Run workflow): everything but publishing and
+  tagging, to get the workflow right (no running Docker in Claude's
+  workspace, so dry runs on GitHub) and to check what's already out (its
+  first run: 1.20.1 to the published 2.0.1).
+
+  **What it won't catch:** it's GitHub's Ubuntu with Docker, not Alpine,
+  a Pi or real Wi-Fi; Network Management's hardware side still needs the
+  server. About 5 to 10 minutes a release, mostly the helper's 150
+  seconds of waiting for healthy.
+
+  To change with it: the publish workflow (`Publish Container Image.yml`
+  stops listening for tags), the release steps above, and the release
+  part of `docs/Architecture.md`.
 
 - **For 3.0.0, from 2.x's own `upgrade-notes.js`:** it reads
   `docs/upgrades/<version>.md` for the exact version offered, so every
