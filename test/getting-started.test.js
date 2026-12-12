@@ -221,6 +221,49 @@ test("gate: Docker's health check is answered while the setup is going on", asyn
 	assert.equal((await fetch("http://127.0.0.1:4000/health/more")).status, 423);
 });
 
+// 2.0.1's upgrade worked, but what 1.x had open then waited forever: its
+// Updates page asks /version to see the new version come up, and its
+// dashboards reload when /events reconnects. The gate refused both, so
+// the wall display stayed on 1.x's page with nothing saying OmniCore 2
+// wanted setting up.
+test("gate: what 1.x's open pages wait on after an upgrade gets through", async () => {
+	process.env.OMNICORE_GETTING_STARTED = "on";
+	fs.rmSync(path.join(paths.dataDir(), "admin.json"), { force: true });
+	fs.rmSync(sheetFile(), { force: true });
+
+	// Settings' update page, asked as 1.x's page asks: signed out by the
+	// restart, no cookie
+	const version = await fetch("http://127.0.0.1:3000/version");
+	assert.equal(version.status, 200, "1.x's Updates page would wait five minutes and give up");
+	const said = await version.json();
+	assert.ok("version" in said && "bootId" in said && "health" in said);
+
+	// A dashboard's live updates. The test starts no dashboard, so the
+	// gate is asked directly, as a dashboard's port runs it: what matters
+	// is that it hands the request on to the face rather than answering
+	const { gate } = require("../core/getting-started");
+	const asks = (address) => {
+		let handedOn = false;
+		let refusedWith = null;
+		const res = {
+			status(code) { refusedWith = code; return res; },
+			json() { return res; },
+			send() { return res; },
+			setHeader() {}
+		};
+		gate({ path: address, method: "GET", headers: { accept: "text/event-stream" }, socket: { localPort: 4001 } }, res, () => { handedOn = true; });
+		return { handedOn, refusedWith };
+	};
+
+	assert.deepEqual(asks("/events"), { handedOn: true, refusedWith: null }, "a browser never reconnects after a refusal");
+
+	// Only those addresses
+	assert.equal(asks("/events-more").refusedWith, 423);
+	assert.equal(asks("/eventsource").refusedWith, 423);
+	assert.equal((await fetch("http://127.0.0.1:3000/versions")).status, 423);
+	assert.equal((await fetch("http://127.0.0.1:3000/version/old")).status, 423);
+});
+
 test("setup screen: the server's address, and a code only OmniSync reads", async () => {
 	const omnisync = require("../core/omnisync");
 	const serverAddress = require("../core/server-address");

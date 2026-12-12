@@ -467,9 +467,14 @@ the way it was built to fail safely. 2.0.0 came up, but Getting Started's
 gate answered Docker's health check with 423, so the helper called it
 unhealthy and put 1.20.1 back with its data. **2.0.1** lets `/health`
 through the gate and has a test for it with the setup going on. 2.0.1
-is tagged and out. Next: upgrade the server from its Settings home, and
-check the compose file then says `:2` (`/opt/stacks/omnicore/compose.yaml`,
-with `compose.yaml.before-2.0.1` beside it). Then the release workflow
+is tagged and out, and **the server upgraded to it from its Settings
+home**: the helper exited 0, `:2` running and healthy, the compose file on
+`:2`. But what 1.20.1 had open waited forever: the Updates page polls
+`/version` and the dashboards reconnect to `/events`, and the gate
+answered both with 423 (a browser never retries an EventSource after a
+refusal). **2.0.2** lets both through, with a test. 1.20.1's welcome page
+on 4000 has no reload of its own at all, so a screen on it needs a reload
+by hand; nothing 2.x can do about that one. Then the release workflow
 below.
 
 - **Releases that prove they can be upgraded to, before anyone hears of
@@ -502,7 +507,10 @@ below.
      candidate untouched. Checked after the helper exits: the candidate
      running and healthy, `/health` answering, the version right, the
      compose file on `:2` with its `.before-` copy, the face still
-     there. A failure prints the helper's log and the new version's
+     there. And what the old version had open moves on by itself (what
+     2.0.1 missed): the old Updates page's `/version` polling sees the
+     new version, and a dashboard drawn by the old version, held open in
+     a headless browser through the upgrade, reloads into the new one. A failure prints the helper's log and the new version's
      last lines;
   4. only if all of that passes: the images published, the tag
      created (`contents: write`; a tag made with `GITHUB_TOKEN` starts

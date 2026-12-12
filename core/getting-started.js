@@ -246,14 +246,33 @@ function claim(pin) {
 // PIN?'s requests are answered even before this: see gate.)
 const ALWAYS_OPEN = ["/omnicore-network/", "/backdrop/", "/ui-font.woff2"];
 
-// Docker's health check (the Dockerfile's HEALTHCHECK asks port 4000 for
-// it). Never held back by the setup: an update watches it to decide
-// whether the new version came up, and a new version starts Getting
-// Started for its own new steps, so in 2.0.0 every upgrade from 1.x was
-// turned away here and rolled back. It says only "ok" and how many faces
-// there are. The exact address, not a start: nothing else gets through
-// by beginning with these letters.
-const HEALTH_PATH = "/health";
+// Never held back by the setup, on any port, whoever asks. Each is an
+// exact address, not a start: nothing else gets through by beginning with
+// the same letters. All three are things an UPDATE leans on, and an
+// update is exactly when Getting Started comes up: a new version starts
+// it for its own new steps.
+//
+//   /health   Docker's health check (the Dockerfile's HEALTHCHECK asks
+//             port 4000). The update decides by it whether the new
+//             version came up. In 2.0.0 it was turned away, the new
+//             version was called unhealthy, and every upgrade from 1.x
+//             was rolled back (fixed in 2.0.1). Says "ok" and a count of
+//             faces.
+//   /version  Settings' update page (on 3000) asks it every few seconds
+//             while OmniCore restarts, to see the new version come up.
+//             1.x's page is still open in someone's browser when 2.x
+//             answers, and took a 423 for "still down" until it gave up.
+//             Says the version, a name for this start, and the health.
+//   /events   A face's live updates (on a dashboard's port). A screen
+//             reloads itself when this reconnects after a restart: that's
+//             how a wall display comes back by itself. A browser never
+//             tries again after a refused connection, so a 423 here left
+//             1.x's dashboards on the old page for good, with nothing to
+//             say OmniCore 2 wanted setting up. Reconnected, the page
+//             reloads into the screen before Getting Started.
+// (Since 2.0.2 for the last two.) Nothing private in any of them, and
+// each is only there on the port that has it: anywhere else it's a 404.
+const OPEN_EXACT = ["/health", "/version", "/events"];
 
 const CLAIM_PATH = "/getting-started/claim";
 
@@ -277,9 +296,9 @@ const CLAIM_PATH = "/getting-started/claim";
 // reset ask for to know OmniCore is back as new, and the setup screen's
 // address and OmniSync code (setup-pairing.js).
 //
-// And Docker's health check, before anything else (see HEALTH_PATH).
+// And what an update leans on, before anything else (see OPEN_EXACT).
 function gate(req, res, next) {
-	if (req.path === HEALTH_PATH) return next();
+	if (OPEN_EXACT.includes(req.path)) return next();
 	if (req.path === resetNote.BOOT_PATH) return resetNote.bootRoute(req, res, next);
 	if (req.path.startsWith(pinRecovery.PATH)) return pinRecovery.handle(req, res, next);
 	if (req.path.startsWith(setupPairing.PATH)) return setupPairing.handle(req, res, next);

@@ -1,6 +1,6 @@
 {
   "name": "omnia-omnicore",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Modular, config-driven backend for the Omnia home dashboard ecosystem.",
   "main": "start.OmniCore",
   "scripts": {

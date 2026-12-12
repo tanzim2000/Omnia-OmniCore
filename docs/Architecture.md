@@ -1278,6 +1278,12 @@ OmniCore injects a small script into every theme HTML page on the way out.
 It listens on `/events` and reloads the page on `face-changed`, and reloads
 after a reconnection in case a change was missed while disconnected.
 
+**`/events` must always answer.** EventSource tries again after a dropped
+connection, but never after a refused one (any answer that isn't a 200
+event stream). So nothing may stand in front of it: Getting Started's gate
+lets it through (since 2.0.2), or a display left open across an upgrade
+would never reload into the new version.
+
 **Injection is deliberate, not a convention** -- a theme physically cannot
 ship without it, so an unattended display can always be changed remotely and
 will always recover after OmniCore restarts.
@@ -1682,11 +1688,16 @@ by every port) and `getting-started-page.js` (the page and its routes).
   in to Settings too. The device doing the setup may open Settings'
   Marketplace (`3000/marketplace...`), which the wizard shows inside
   itself; nothing else of Settings.
-  The Wi-Fi takeover's routes, the picture and the font stay open. So
-  does Docker's health check (`/health`, the exact address), first of
-  all: an update decides by it whether the new version came up, and a
-  new version starts Getting Started for its own steps. In 2.0.0 it
-  wasn't open, and every upgrade from 1.x was rolled back. A
+  The Wi-Fi takeover's routes, the picture and the font stay open. So,
+  first of all, do three exact addresses an update leans on
+  (`OPEN_EXACT`), because a new version starts Getting Started for its
+  own steps, so the setup is going on right when they're needed:
+  `/health` (Docker's health check: the update decides by it whether the
+  new version came up; refused in 2.0.0, so every upgrade from 1.x was
+  rolled back, fixed in 2.0.1), `/version` (the update page follows the
+  restart with it) and `/events` (a screen reloads itself when it
+  reconnects; a browser never tries again after a refusal, so in 2.0.1 a
+  wall display stayed on 1.x's page). Since 2.0.2 for the last two. A
   device quiet for `IDLE_MS` (15 minutes) is let go. Done lets go too.
   `OMNICORE_GETTING_STARTED=off` turns the gate off, for the test suite.
 - **The page:** every sheet the plan needs, one shown at a time; Next
@@ -2427,7 +2438,10 @@ What happens:
 The page follows along: `/updates/progress` while this OmniCore is still
 answering, then the open `GET /version` until a different start of
 OmniCore (`bootId`) answers -- the new version once Docker calls it
-healthy, or the old one back after a rollback.
+healthy, or the old one back after a rollback. The page asking is the
+OLD version's, and the new one answers it, so `/version` has to stay
+open and keep its shape (`version`, `bootId`, `health`) for good: 1.x's
+page is what follows an upgrade to 2, through Getting Started's gate.
 
 ### A new major version (since 1.20.0)
 
