@@ -1,0 +1,358 @@
+# Releases OmniCore: tests it, proves it can be upgraded to, publishes its
+# images, and only then creates its version tag.
+#
+# HOW TO RELEASE
+#
+# Push the commit that changes "version" in package.json (with its
+# CHANGELOG entry) to main. The tests and the upgrade test run by
+# themselves; then GitHub asks you to APPROVE before anything is published
+# (Actions tab, or GitHub's phone app: "Review deployments", Approve). A
+# version changed by accident is never published without that click.
+# Every push to main runs this; when package.json's version already has a
+# tag, it stops at the first step and does nothing.
+#
+# The approval is GitHub's "release" environment (repo Settings ->
+# Environments -> release, with you as a Required reviewer). GitHub would
+# make that environment itself, with NO approval, if it didn't exist; so
+# a release first checks that it exists and needs a reviewer, and stops
+# if not.
+#
+# WHY THE TAG COMES LAST
+#
+# OmniCore learns about new versions from this repo's tags on GitHub, not
+# from the images (core-updater.js, fetchReleaseTags). Before this
+# workflow, the tag came first and started the publishing: a release that
+# failed after that was still announced to every install, and Upgrade then
+# downloaded whatever ":2" still was. That's how 2.0.0 reached 1.x
+# installs that couldn't upgrade to it. So: test, prove the upgrade,
+# publish, and tag last. A run that fails anywhere publishes nothing and
+# announces nothing; fix it and push again (the version still has no tag,
+# so the next push tries again).
+#
+# RUN BY HAND (Actions tab, "Run workflow")
+#
+# A dry run: everything but publishing and tagging, for trying a release
+# before it's real, or checking the upgrade to a version that's already
+# out (its candidate is built from the source here). Tick "Publish" to
+# release by hand instead, which works only for a version with no tag yet,
+# and still waits for your approval.
+#
+# Main only. A fix for an older major (1.20.2, say) needs its own way out:
+# this would move ":latest" to it.
+
+name: Release OmniCore
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish it (only a version with no tag yet). Leave off for a dry run."
+        type: boolean
+        default: false
+
+# One release at a time, never cancelled halfway. A second push while one
+# runs waits; when its turn comes, the version is tagged and it does nothing.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  # "tanzim2000/Omnia-OmniCore". GHCR wants it in lowercase, which the
+  # metadata step does by itself.
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # What this run is: the version, whether it's released already, whether
+  # to publish it, and which versions to prove the upgrade from.
+  decide:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.decide.outputs.version }}
+      run: ${{ steps.decide.outputs.run }}
+      release: ${{ steps.decide.outputs.release }}
+      froms: ${{ steps.decide.outputs.froms }}
+
+    steps:
+      - name: Check out the repository, with its tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Decide
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          PUBLISH: ${{ inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          version="$(node -p "require('./package.json').version")"
+
+          # Real releases only: a test release (2.1.0-rc.1) isn't offered
+          # to anyone, and doesn't belong here
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json's version ($version) isn't a plain X.Y.Z"
+            exit 1
+          fi
+
+          tagged=false
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            tagged=true
+          fi
+
+          # A push releases a version with no tag; anything else is
+          # ordinary work on main. By hand: a dry run, unless Publish.
+          if [ "$EVENT" = "push" ]; then
+            run="$([ "$tagged" = false ] && echo true || echo false)"
+            release="$run"
+          else
+            run=true
+            release=false
+            if [ "$PUBLISH" = "true" ]; then
+              if [ "$tagged" = true ]; then
+                echo "::error::v$version is already released. Change the version in package.json to release again."
+                exit 1
+              fi
+              release=true
+            fi
+          fi
+
+          # A release says what's in it
+          if [ "$run" = true ] && ! grep -q "^## v$version\$" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## v$version' entry"
+            exit 1
+          fi
+
+          # A release waits for your approval in the "release" environment.
+          # Missing, or without a required reviewer, GitHub would publish
+          # without asking: so no release until it's set up.
+          if [ "$release" = true ]; then
+            reviewers="$(gh api "repos/$GITHUB_REPOSITORY/environments/release" \
+              --jq '[.protection_rules[]?.type] | index("required_reviewers")' 2>/dev/null || echo missing)"
+            if [ "$reviewers" = "missing" ] || [ "$reviewers" = "null" ] || [ -z "$reviewers" ]; then
+              echo "::error::The 'release' environment needs a Required reviewer before anything is released (repo Settings, Environments). Nothing was published."
+              exit 1
+            fi
+          fi
+
+          # Which versions to prove the upgrade from: the newest release of
+          # the major before (a major upgrade) and the newest earlier
+          # release of this one (an ordinary update). Either may not exist
+          # (the first release of a major has no earlier one).
+          major="${version%%.*}"
+          # (|| true: no match isn't an error, and set -e would stop on it)
+          newest() {
+            git tag -l "v$1.*" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | grep -vx "v$version" | sed 's/^v//' | sort -V | tail -1 || true
+          }
+          froms=()
+          [ "$major" -gt 1 ] && before="$(newest $((major - 1)))" && [ -n "$before" ] && froms+=("$before")
+          same="$(newest "$major")"
+          [ -n "$same" ] && froms+=("$same")
+
+          # As a JSON list for the matrix, and never empty (a matrix can't
+          # be): "none" means nothing to upgrade from, and is skipped
+          if [ "${#froms[@]}" -eq 0 ]; then
+            list='["none"]'
+          else
+            list="$(printf '"%s",' "${froms[@]}")"
+            list="[${list%,}]"
+          fi
+
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "run=$run" >>"$GITHUB_OUTPUT"
+          echo "release=$release" >>"$GITHUB_OUTPUT"
+          echo "froms=$list" >>"$GITHUB_OUTPUT"
+
+          {
+            echo "### OmniCore $version"
+            if [ "$run" = false ]; then
+              echo "Already released (v$version is tagged): nothing to do."
+            elif [ "$release" = true ]; then
+              echo "Releasing it, once you approve. Upgrades proven from: $list"
+            else
+              echo "A dry run: nothing is published or tagged. Upgrades proven from: $list"
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # The whole test suite
+  test:
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the tests
+        run: npm test
+
+  # The real upgrade, once for each version people upgrade from: the old
+  # RELEASED image installs this one with its own updater. See
+  # scripts/release/upgrade-test.sh for what it checks.
+  upgrade:
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      # Every way of upgrading reports, even when one fails
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.decide.outputs.froms) }}
+
+    steps:
+      - name: Check out the repository
+        if: matrix.from != 'none'
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        if: matrix.from != 'none'
+        uses: docker/setup-buildx-action@v4
+
+      # This machine's kind of image only, kept here rather than published.
+      # The same version inside as the real one will say.
+      - name: Build the candidate
+        if: matrix.from != 'none'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: omnicore-candidate:${{ needs.decide.outputs.version }}
+          build-args: |
+            OMNICORE_VERSION=v${{ needs.decide.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Upgrade ${{ matrix.from }} to ${{ needs.decide.outputs.version }}
+        if: matrix.from != 'none'
+        run: |
+          bash scripts/release/upgrade-test.sh \
+            "${{ matrix.from }}" \
+            "omnicore-candidate:${{ needs.decide.outputs.version }}" \
+            "${{ needs.decide.outputs.version }}"
+
+      - name: Nothing to upgrade from
+        if: matrix.from == 'none'
+        run: echo "The first release of its major, with no earlier one to upgrade from."
+
+  # Only once all of the above passed, and you approved: the images, then
+  # the tag, then the GitHub release. A job's `if` waits for its needs to
+  # succeed; the environment waits for your Approve.
+  publish:
+    needs: [decide, test, upgrade]
+    if: needs.decide.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: release
+      url: https://github.com/${{ github.repository }}/releases/tag/v${{ needs.decide.outputs.version }}
+
+    permissions:
+      # Create the tag and the release
+      contents: write
+      # Push to GHCR with the automatic GITHUB_TOKEN
+      packages: write
+
+    env:
+      VERSION: ${{ needs.decide.outputs.version }}
+
+    steps:
+      - name: Check out the repository, with its tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Somebody may have tagged it by hand while this ran
+      - name: Make sure it isn't released yet
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::v$VERSION was tagged while this ran. Nothing published."
+            exit 1
+          fi
+
+      # No QEMU step. QEMU emulates another CPU, and used to be how the ARM
+      # image got built on these x86 runners -- until Node crashed under it
+      # ("Illegal instruction") and failed the v1.19.1 build. The
+      # Dockerfile now does all its RUN steps on the runner's own CPU and
+      # only copies files into the ARM image, which needs no emulation.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          # Provided by GitHub automatically: no secret to create by hand
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # v2.0.2 gives all of these, so an install chooses how far it moves:
+      #   :2.0.2  exactly this, never moves
+      #   :2.0    the newest fix of 2.0
+      #   :2      the newest 2.x (what docker-compose.yml uses)
+      #   :latest the newest release
+      - name: Work out the image tags
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=semver,pattern={{version}},value=v${{ env.VERSION }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ env.VERSION }}
+            type=semver,pattern={{major}},value=v${{ env.VERSION }}
+            type=raw,value=latest
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          # amd64 covers normal PCs and mini PCs; arm64 covers Raspberry Pi
+          # 4/5 and similar boards, which is a realistic dashboard host.
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            # Baked into the image so a running OmniCore can report which
+            # version it is: the basis for "am I out of date?"
+            OMNICORE_VERSION=v${{ env.VERSION }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # The announcement, last: from here on every install can see it, and
+      # its images are already there to download. On the commit that was
+      # tested, even if main has moved on since.
+      - name: Tag v${{ env.VERSION }}
+        run: |
+          git tag "v$VERSION" "$GITHUB_SHA"
+          git push origin "v$VERSION"
+
+      # A page on GitHub's Releases with the CHANGELOG entry. Nice to have:
+      # OmniCore reads its notes from CHANGELOG.md at the tag, not from here,
+      # so this failing doesn't fail the release.
+      - name: GitHub release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          awk -v want="## v$VERSION" '
+            $0 == want { inside = 1; next }
+            inside && /^## / { exit }
+            inside { print }
+          ' CHANGELOG.md >notes.md
+          gh release create "v$VERSION" --verify-tag --title "OmniCore $VERSION" --notes-file notes.md

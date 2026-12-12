@@ -246,6 +246,7 @@ button falls back to the README's first section.
 | `scripts/docs/layout.js`    | The frame every page shares: the top bar, Dark / Light / Device (as icons), search (`/` or Ctrl K / ⌘K), the side nav, the breadcrumb, "On this page" on wide screens with the section being read marked, and a Copy button on every code block. Drawn with `ui-theme.js` itself. |
 | `scripts/docs/catalogue.js` | The Default UI page.                                                                                                                                                                                                                                    |
 | `scripts/docs/changelog.js` | The changelog timeline. A release is dated by its git tag, or by the day it was added to `CHANGELOG.md` before it's tagged. A `## Unreleased` section goes on top, under "In progress", undated and not counted.                                                                                                                             |
+| `scripts/release/upgrade-test.sh` | The real upgrade from one released version to a candidate image, as an install makes it, checked end to end. Run by the release workflow; see "Releasing" in §10. |
 | `docs/ui-elements.js`       | The words behind the Default UI page: a name, a description, a sample and the markup for every element, and what every colour is for. **Add an entry here whenever an element is added to `ui-theme.js`:** `test/docs-site.test.js` fails until you do. |
 
 ### `data/` -- never committed
@@ -2395,6 +2396,70 @@ node start.OmniCore
 
 The wizard is for **setting a face up**; the admin face is for **changing
 one thing afterwards**. A wizard is the wrong shape for editing.
+
+### Releasing (since 2.0.2)
+
+**A release is a push to `main` that changes `version` in `package.json`**
+(with its `## vX.Y.Z` entry in `CHANGELOG.md`), **approved by a person**.
+Nobody types `git tag`. "Release OmniCore" (`.github/workflows/Release
+OmniCore.yml`) runs on every push to `main`, and stops at its first step
+when the version already has a tag, so ordinary commits release nothing.
+For a version with no tag it:
+
+1. runs the whole test suite;
+2. builds the candidate image (this machine's kind only, kept on the
+   runner, with its real version inside);
+3. **proves the upgrade**, once for each way people make it: from the
+   newest release of the major before (a major upgrade, 1.20.1 to 2.0.2)
+   and from the newest earlier release of this one (an update, 2.0.1 to
+   2.0.2). `scripts/release/upgrade-test.sh` starts the old released
+   image from a private registry on the runner, with a real compose file,
+   gives it a face with a widget, and has the old version's own updater
+   install the candidate. It passes when the helper ends without putting
+   the old version back, the candidate is healthy, `/health`, `/version`
+   and `/events` answer, the face came across, the compose file is on the
+   new major (major upgrades), and `docker compose up -d` again stays on
+   the candidate;
+4. **waits for approval**: the publishing job is in GitHub's `release`
+   environment, which has a Required reviewer, so GitHub holds it until
+   that person presses Approve ("Review deployments", in the Actions tab
+   or GitHub's phone app). A version changed by accident is never
+   published without that click. GitHub would make a missing environment
+   itself, with no approval, so the first step checks that it exists and
+   requires a reviewer, and stops otherwise. (Set up once: repo Settings,
+   Environments, New environment `release`, Required reviewers, with
+   "Prevent self-review" off so the maintainer can approve their own
+   release, and Deployment branches limited to `main`);
+5. publishes the images (`:2.0.2`, `:2.0`, `:2`, `:latest`, both kinds of
+   machine);
+6. **creates the tag `v2.0.2`, last**, on the commit that was tested;
+7. makes the GitHub release page from the CHANGELOG entry (not needed by
+   OmniCore, which reads its notes from `CHANGELOG.md` at the tag).
+
+**Why the tag is last.** Installs learn about versions from this repo's
+tags (`fetchReleaseTags`), not from the images, and an install's updater
+can't be changed once it's out. When a pushed tag started the publishing,
+a release that then failed was announced anyway, and Upgrade downloaded
+whatever the major's tag still was: 2.0.0 went out like that, and every
+1.x install that pressed Upgrade was rolled back (fixed in 2.0.1; 2.0.1's
+own miss, pages left open, in 2.0.2). Now a run that fails anywhere
+publishes nothing and announces nothing. The fix is another push; the
+version still has no tag, so it tries again.
+
+Run by hand (Actions, Run workflow), it's a dry run: everything but
+publishing and tagging, to try a release first or to check the upgrade to
+one already out. Ticking Publish releases a version with no tag by hand,
+still with the approval.
+`Publish Container Image.yml` makes development images only (`:dev`, by
+hand). Main only: a fix for an older major would need its own way out,
+since this moves `:latest`.
+
+The upgrade test runs anywhere with Docker:
+`scripts/release/upgrade-test.sh 1.20.1 omnicore-candidate:2.0.2 2.0.2`,
+after building the candidate with
+`docker buildx build --platform linux/amd64 --build-arg OMNICORE_VERSION=v2.0.2 -t omnicore-candidate:2.0.2 --load .`.
+Run against the published 2.0.0, it fails with the same helper log a real
+server gave.
 
 ### Updating OmniCore itself
 

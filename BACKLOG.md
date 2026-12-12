@@ -474,13 +474,34 @@ home**: the helper exited 0, `:2` running and healthy, the compose file on
 answered both with 423 (a browser never retries an EventSource after a
 refusal). **2.0.2** lets both through, with a test. 1.20.1's welcome page
 on 4000 has no reload of its own at all, so a screen on it needs a reload
-by hand; nothing 2.x can do about that one. Then the release workflow
-below.
+by hand; nothing 2.x can do about that one. 2.0.2 is released by the
+new workflow below, not by a tag. (The server's black screen after the
+upgrade was its own kiosk script, `/home/kiosk/.xinitrc`, waiting for
+port 4000 to answer 200: during Getting Started it answers 423. It waits
+on `/health` now.)
 
 - **Releases that prove they can be upgraded to, before anyone hears of
-  them** (decided Dec 2026, after 2.0.0; waiting for 2.0.1's upgrade on
-  the server first). Nothing ever ran a real upgrade before a release:
-  the tests run OmniCore's code in pieces, with Getting Started off.
+  them: built for 2.0.2** (Dec 2026). `.github/workflows/Release
+  OmniCore.yml` and `scripts/release/upgrade-test.sh`; how it works is
+  "Releasing" in `docs/Architecture.md` §10, and `test/release.test.js`
+  holds the order. The upgrade test was run for real before it was
+  pushed (Docker in Claude's workspace): 1.20.1 to 2.0.2 passed, 2.0.1 to
+  2.0.2 passed, and 1.20.1 to the published 2.0.0 failed with the same
+  helper log the server gave. Publishing waits for an Approve in GitHub's
+  `release` environment (decided after the plan below: a version changed
+  by accident mustn't release itself), and a release refuses to start
+  while that environment is missing or has no reviewer. Left to see: its
+  first run on GitHub (2.0.2 is on `main` with no tag, so the push that
+  adds the workflow starts it, and it waits for the Approve), and Docker
+  Hub's limit on anonymous downloads (`registry:2`,
+  `docker:cli`, the base images), which would fail a run, publishing
+  nothing, if GitHub's runners ever hit it. What it doesn't cover: a
+  1.x fix release (main only; it would move `:latest`), and a browser
+  actually reloading (it checks that `/events` answers, which is what
+  the reload needs). The plan as it was decided:
+
+  Nothing ever ran a real upgrade before a release: the tests run
+  OmniCore's code in pieces, with Getting Started off.
 
   **Why the tag can't start it any more.** 1.x learns of a new version
   from the repo's tags on GitHub (`fetchReleaseTags()`), not from the

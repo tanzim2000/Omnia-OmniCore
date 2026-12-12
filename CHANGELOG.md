@@ -9,6 +9,14 @@ After upgrading from 1.x, dashboards and the Updates page left open move on to O
 - **A wall display comes back by itself after upgrading from 1.x.** A dashboard reloads itself when its live connection to OmniCore comes back after a restart. After an upgrade from 1.x, OmniCore 2 starts Getting Started, and its gate turned that connection away too, so the browser gave up on it for good: the screen stayed on 1.x's page, and nothing on it said OmniCore 2 was waiting to be set up. The connection is now let through, and the dashboard reloads into "Please connect to your OmniCore with a browser to get started". 1.x's welcome page (the face picker on port 4000) has no way to reload itself, so a screen showing it still needs reloading by hand (or the server restarted) after the upgrade.
 - **The Updates page sees the upgrade finish.** 1.x's Updates page watches OmniCore restart by asking it which version is running. Getting Started's gate answered "being set up", which the page took for "still down", so it said "Restarting..." for five minutes and then that it was taking too long, though the upgrade had worked. It's now answered, and the page says the upgrade is done.
 
+### Changed
+
+- **A release proves it can be upgraded to before anyone hears of it.** 2.0.2 is the first release made this way. Before it's published, the newest release of the major before (1.20.1) and the newest of this one (2.0.1) each install it with their own updater, on a real Docker, with a dashboard to keep; it's published only if the dashboard comes across, the new version is healthy, and pages left open move on, and once the maintainer has approved it. Only then is the version announced to installs. Run against 2.0.0, the same check fails the way upgrading to it did.
+
+### Notes
+
+- **A script that waits for OmniCore before opening a browser should wait on `/health`.** A kiosk set up to start its browser once `http://localhost:4000` answers (with `wget` or `curl -f`, say) waits forever while Getting Started is on, because every page answers 423 ("being set up") until it's done, and the screen stays black. `http://localhost:4000/health` answers 200 whenever OmniCore is up, setup or not.
+
 ## v2.0.1
 
 Upgrading from 1.x to 2 works: in 2.0.0 every upgrade was put back

@@ -37,6 +37,12 @@ them first (section 6 of the CLA).
 - **No long dash** (the em dash) in anything a person reads: page text,
   module text, the CHANGELOG. Use a comma, a colon or a new sentence.
 - **One change per pull request**, small enough to read in one sitting.
+- **Leave the version alone, and never push a tag.** A push to `main` that
+  changes `version` in `package.json` starts a release: it's tested, the
+  upgrade to it is proven, the maintainer approves it, and only then is it
+  published and tagged ("Releasing" in `docs/Architecture.md`). A tag
+  pushed by hand would announce a version to every install before any of
+  that.
 
 ## Modules, faces and themes
 

@@ -516,11 +516,10 @@ test("pages: all three that search share the same drawing, with the credit line"
 // --- A hand-run image -------------------------------------------------------------------
 
 test("a hand-run image is a development build, and has the CHANGELOG", () => {
+	// Since 2.0.2 the hand-run workflow only ever makes development
+	// images; releases are test/release.test.js's
 	const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "Publish Container Image.yml"), "utf8");
-	assert.ok(
-		workflow.includes("OMNICORE_VERSION=${{ github.event_name == 'workflow_dispatch' && 'dev' || github.ref_name }}"),
-		"dev when run by hand, the tag otherwise"
-	);
+	assert.match(workflow, /^\s*OMNICORE_VERSION=dev$/m, "always dev");
 
 	const ignored = fs.readFileSync(path.join(ROOT, ".dockerignore"), "utf8").split("\n").map((l) => l.trim());
 	assert.ok(ignored.includes("!CHANGELOG.md"), "the CHANGELOG isn't left out");
