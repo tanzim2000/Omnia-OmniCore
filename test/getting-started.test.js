@@ -203,6 +203,24 @@ test("gate: on a fresh install, every page asks to connect, and nothing else get
 	assert.equal((await fetch("http://127.0.0.1:3000/ui-font.woff2")).status, 404, "what a page draws with stays open");
 });
 
+// 2.0.0's upgrade bug: an upgrade from 1.x starts Getting Started for the
+// new steps, the gate turned Docker's health check away, the new version
+// was called unhealthy and the update put the old one back. Every time.
+test("gate: Docker's health check is answered while the setup is going on", async () => {
+	process.env.OMNICORE_GETTING_STARTED = "on";
+	fs.rmSync(path.join(paths.dataDir(), "admin.json"), { force: true });
+	fs.rmSync(sheetFile(), { force: true });
+
+	// Asked the way the Dockerfile's HEALTHCHECK asks: no cookie, no browser
+	const health = await fetch("http://127.0.0.1:4000/health");
+	assert.equal(health.status, 200, "an update rolls back without this");
+	assert.equal((await health.json()).status, "ok");
+
+	// Only that address: nothing else gets through by starting the same way
+	assert.equal((await fetch("http://127.0.0.1:4000/healthz")).status, 423);
+	assert.equal((await fetch("http://127.0.0.1:4000/health/more")).status, 423);
+});
+
 test("setup screen: the server's address, and a code only OmniSync reads", async () => {
 	const omnisync = require("../core/omnisync");
 	const serverAddress = require("../core/server-address");

@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.0.1
+
+Upgrading from 1.x to 2 works: in 2.0.0 every upgrade was put back
+
+### Fixed
+
+- **Upgrading to OmniCore 2 no longer puts 1.x back.** After an upgrade, OmniCore 2 starts Getting Started for its new steps (the admin PIN, mostly), and while that's waiting it turned away everything that wasn't the device doing the setup, Docker's health check included. Docker then called the new version unhealthy, and the update did what it's built to do: put the old version back, with your data as it was. So in 2.0.0 every upgrade from 1.x ended back on 1.x, after a few minutes of trying. The health check is now always answered, setup or not. Nothing needs doing on 1.x: it offers 2.0.1 now, and pressing Upgrade there installs it. A fresh 2.0.0 install was also shown as unhealthy by Docker until Getting Started was finished; that's gone too.
+
+### Notes
+
+- **Every 2.x release brings the "Welcome to OmniCore 2" page.** 1.x offers the newest 2.x and reads that version's own `docs/upgrades/<version>.md`, so 2.0.1 has one (the same page as 2.0.0's), and a test holds every later 2.x release to it.
+
 ## v2.0.0
 
 OmniCore 2: a settings home of four tabs under a notch, turned with a wheel, in frosted glass lit by one light; a picture, a GIF or a video behind OmniCore's pages under frosted glass; pages that fade from one to the next; a city search that finds small places, from the service you pick; Info order lists you drag into place; and Network Management, with OmniCore looking after the server's Wi-Fi, a Network page, and a Guest Wi-Fi widget

@@ -462,6 +462,22 @@ data steps; `docker-compose.yml` on `:2`).
 5. **After that, a fix for 1.x** goes on a branch from `v1.20.1` and is
    released as 1.20.2: `main` is 2.x from then on.
 
+**What happened (Dec 2026):** 2.0.0 was tagged, and step 4 failed exactly
+the way it was built to fail safely. 2.0.0 came up, but Getting Started's
+gate answered Docker's health check with 423, so the helper called it
+unhealthy and put 1.20.1 back with its data. **2.0.1** lets `/health`
+through the gate and has a test for it with the setup going on. Next:
+tag `v2.0.1`, upgrade the server from its Settings home, and check the
+compose file then says `:2` (`/opt/stacks/omnicore/compose.yaml`, with
+`compose.yaml.before-2.0.1` beside it).
+
+- **For 3.0.0, from 2.x's own `upgrade-notes.js`:** it reads
+  `docs/upgrades/<version>.md` for the exact version offered, so every
+  release of a major needs its own copy (1.20.1 can't be changed, hence
+  the copies for 2.x and the test holding them). 2.x could fall back to
+  `<major>.0.0.md` before the CHANGELOG entry, so 3.0.1 wouldn't need
+  one.
+
 ## Now: making the Essentials modules work properly
 
 One module at a time, each with a user-friendly description, a "what it

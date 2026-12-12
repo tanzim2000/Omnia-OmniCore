@@ -246,6 +246,15 @@ function claim(pin) {
 // PIN?'s requests are answered even before this: see gate.)
 const ALWAYS_OPEN = ["/omnicore-network/", "/backdrop/", "/ui-font.woff2"];
 
+// Docker's health check (the Dockerfile's HEALTHCHECK asks port 4000 for
+// it). Never held back by the setup: an update watches it to decide
+// whether the new version came up, and a new version starts Getting
+// Started for its own new steps, so in 2.0.0 every upgrade from 1.x was
+// turned away here and rolled back. It says only "ok" and how many faces
+// there are. The exact address, not a start: nothing else gets through
+// by beginning with these letters.
+const HEALTH_PATH = "/health";
+
 const CLAIM_PATH = "/getting-started/claim";
 
 // OMNICORE_GETTING_STARTED=off turns it off: for the test suite, whose
@@ -267,7 +276,10 @@ const CLAIM_PATH = "/getting-started/claim";
 // So is the boot id (reset-note.js), which screens torn down by a factory
 // reset ask for to know OmniCore is back as new, and the setup screen's
 // address and OmniSync code (setup-pairing.js).
+//
+// And Docker's health check, before anything else (see HEALTH_PATH).
 function gate(req, res, next) {
+	if (req.path === HEALTH_PATH) return next();
 	if (req.path === resetNote.BOOT_PATH) return resetNote.bootRoute(req, res, next);
 	if (req.path.startsWith(pinRecovery.PATH)) return pinRecovery.handle(req, res, next);
 	if (req.path.startsWith(setupPairing.PATH)) return setupPairing.handle(req, res, next);

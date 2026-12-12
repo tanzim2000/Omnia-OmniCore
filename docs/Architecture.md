@@ -1682,7 +1682,11 @@ by every port) and `getting-started-page.js` (the page and its routes).
   in to Settings too. The device doing the setup may open Settings'
   Marketplace (`3000/marketplace...`), which the wizard shows inside
   itself; nothing else of Settings.
-  The Wi-Fi takeover's routes, the picture and the font stay open. A
+  The Wi-Fi takeover's routes, the picture and the font stay open. So
+  does Docker's health check (`/health`, the exact address), first of
+  all: an update decides by it whether the new version came up, and a
+  new version starts Getting Started for its own steps. In 2.0.0 it
+  wasn't open, and every upgrade from 1.x was rolled back. A
   device quiet for `IDLE_MS` (15 minutes) is let go. Done lets go too.
   `OMNICORE_GETTING_STARTED=off` turns the gate off, for the test suite.
 - **The page:** every sheet the plan needs, one shown at a time; Next
@@ -2557,7 +2561,7 @@ over one shared stream per server, notifies only on messages that arrive
 while it's running, and keeps a tile of three facts: how many came in the
 window, when the latest came, and its priority.
 
-**v2** (on the `v2` branch, not released yet): the settings home in four
+**v2** (2.0.0, December 2026; 2.0.1 made upgrading from 1.x work): the settings home in four
 tabs under a notch, with Updates, Place search and Background and glass on
 the tabs rather than pages of their own; a picture, an animation or a
 video behind OmniCore's pages under frosted glass; page fades, with a
@@ -2571,8 +2575,8 @@ fades", "Background and glass", "Location" and "Network Management" in §8,
 **Widget types** (v1.18.0): a module can offer more than one shape for
 its data, picked per instance from a row of buttons at the top of its
 settings. Themes never learn which shape a tile shows; each shape copes
-with whatever richness it's given. See "Widget types" in §7. No
-published module uses them yet.
+with whatever richness it's given. See "Widget types" in §7. World
+Clock (in Omnia-Essentials) is the first module to use them.
 
 All eight of those modules honour richness. Those with distinct fields
 (`weather`, `disk-space`, `system-stats`) let the user order them with a
@@ -2591,7 +2595,8 @@ their own fixed steps.
 - The calendar module skips repeating events (RRULE). Expanding them
   correctly is genuinely hard, and a subtly wrong recurring event on a wall
   display is worse than an absent one.
-- No password reset. Delete `data/admin.json` to start over.
+- Forgot PIN? needs the recovery questions. Without them, delete
+  `data/admin.json` on the host to start over.
 - `data/faces.json` has changed format several times with no migration
   path. Expect to delete it after an upgrade during development.
 

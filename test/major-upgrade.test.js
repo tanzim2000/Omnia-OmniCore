@@ -511,3 +511,26 @@ test("applyMajorUpgrade: only ever the next major after the one running", async 
 	}
 	assert.equal(coreUpdater.currentProgress().busy, false, "nothing was started");
 });
+
+// 1.x offers the NEWEST 2.x, and reads docs/upgrades/<that version>.md at
+// its tag (core/upgrade-notes.js in 1.20.1, which can't be changed now).
+// A 2.x release without its own copy would show only its short CHANGELOG
+// entry where "Welcome to OmniCore 2" should be. 2.0.1 was the first.
+test("upgrade notes: every release of this major has its own welcome page", () => {
+	const root = path.join(__dirname, "..");
+	const major = Number(require("../package.json").version.split(".")[0]);
+	const changelog = fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8");
+	const releases = [...changelog.matchAll(/^## v(\d+\.\d+\.\d+)\s*$/gm)]
+		.map((match) => match[1])
+		.filter((version) => Number(version.split(".")[0]) === major);
+
+	assert.ok(releases.length > 0, "the CHANGELOG has this major's releases");
+
+	for (const version of releases) {
+		const file = path.join(root, "docs", "upgrades", `${version}.md`);
+		assert.ok(fs.existsSync(file), `docs/upgrades/${version}.md is missing`);
+		// The welcome to this major, not the notes of one release (a later
+		// one may say more about what's new, so only the heading is held)
+		assert.match(fs.readFileSync(file, "utf8"), new RegExp(`^# Welcome to OmniCore ${major}\\n`), `${version}.md`);
+	}
+});
