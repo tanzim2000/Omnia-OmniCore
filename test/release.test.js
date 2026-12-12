@@ -67,7 +67,9 @@ test("no release unless the release environment needs a reviewer", () => {
 	const check = decide.indexOf('environments/release"');
 	assert.ok(check > -1, "asks GitHub about the environment");
 	assert.ok(decide.includes('index("required_reviewers")'), "for a required reviewer");
-	assert.ok(decide.includes('[ "$reviewers" = "missing" ]') && decide.includes('[ "$reviewers" = "null" ]'), "missing or unprotected stops it");
+	assert.ok(decide.includes('if ! answer="$(gh api'), "an environment GitHub won't show stops it");
+	assert.ok(decide.includes('[ "$reviewers" = "null" ]'), "and so does one with no reviewer");
+	assert.match(decide, /permissions:\n\s+contents: read\n\s+actions: read\n/, "allowed to read the environment's settings");
 	assert.ok(check < decide.indexOf('echo "release=$release"'), "before anything says to release");
 });
 

@@ -70,6 +70,11 @@ jobs:
   # to publish it, and which versions to prove the upgrade from.
   decide:
     runs-on: ubuntu-latest
+    # Reading the "release" environment's settings (below) needs "actions:
+    # read"; a token that can't read them would make it look missing
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.decide.outputs.version }}
       run: ${{ steps.decide.outputs.run }}
@@ -131,11 +136,22 @@ jobs:
           # A release waits for your approval in the "release" environment.
           # Missing, or without a required reviewer, GitHub would publish
           # without asking: so no release until it's set up.
+          # Three different problems, each said as itself: no environment,
+          # one GitHub wouldn't show (GitHub's own words then), or one with
+          # no required reviewer.
           if [ "$release" = true ]; then
-            reviewers="$(gh api "repos/$GITHUB_REPOSITORY/environments/release" \
-              --jq '[.protection_rules[]?.type] | index("required_reviewers")' 2>/dev/null || echo missing)"
-            if [ "$reviewers" = "missing" ] || [ "$reviewers" = "null" ] || [ -z "$reviewers" ]; then
-              echo "::error::The 'release' environment needs a Required reviewer before anything is released (repo Settings, Environments). Nothing was published."
+            if ! answer="$(gh api "repos/$GITHUB_REPOSITORY/environments/release" 2>&1)"; then
+              case "$answer" in
+                *"Not Found"*)
+                  echo "::error::There's no 'release' environment yet. Make it in the repo's Settings, Environments, with yourself as a Required reviewer, then push again. Nothing was published." ;;
+                *)
+                  echo "::error::Couldn't read the 'release' environment's settings, so nothing was published. GitHub said: $answer" ;;
+              esac
+              exit 1
+            fi
+            reviewers="$(printf '%s' "$answer" | jq '[.protection_rules[]?.type] | index("required_reviewers")')"
+            if [ -z "$reviewers" ] || [ "$reviewers" = "null" ]; then
+              echo "::error::The 'release' environment has no Required reviewer, so GitHub would publish without asking. Add yourself under Required reviewers (repo Settings, Environments, release), then push again. Nothing was published."
               exit 1
             fi
           fi
