@@ -470,7 +470,22 @@ wrote it.
 
 Available `type`s: `text`, `url`, `number`, `password`, `boolean`,
 `select` (needs `options`), `color`, `location`, `instance`, `priority`
-(a reorderable list -- stores an array, in the user's order).
+(a reorderable list -- stores an array, in the user's order), `slider`
+(unreleased, after 2.0.2: words under a track and no numbers, stores a
+whole number from 0 to 100).
+
+**A `slider`** is for a choice that's a feel rather than a figure, like how
+fast something moves:
+
+```json
+{ "key": "speed", "label": "Auto Scroll Speed", "type": "slider",
+  "labels": ["Slower", "Slow", "Fast"], "default": 50 }
+```
+
+The words go under the track, evenly (the first under the left end, the
+last under the right), and the user never sees a number. Your theme gets
+`themeConfig.speed` as a whole number from 0 to 100, 50 when nothing was
+picked and there's no `default`, and turns it into whatever it means.
 
 **`showWhen: { key, equals }`** hides a field unless another field on the
 same form currently has a matching value (`equals` can be a string or an

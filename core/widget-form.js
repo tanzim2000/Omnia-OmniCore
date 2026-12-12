@@ -47,6 +47,7 @@
 
 const widgetTypes = require("./widget-types");
 const priorityUi = require("./priority-ui");
+const sliderField = require("./slider-field");
 const { PLACE_SEARCH_SCRIPT } = require("./place-search-ui");
 const { listModules } = require("./module-loader");
 const { readManifest, readSchema, applyDefaults, REFRESH_KEY, REFRESH_FLOOR } = require("./module-config");
@@ -117,6 +118,10 @@ const WIDGET_FORM_SCRIPT = `
 	// core/priority-ui.js.
 	${priorityUi.PRIORITY_SCRIPT}
 	${priorityUi.priorityFieldHtml.toString()}
+
+	// A slider setting, drawn exactly as the admin face draws it: see
+	// core/slider-field.js.
+	${sliderField.sliderFieldHtml.toString()}
 
 	// Place search: drawing the matches of a "Search for a city" box.
 	// See core/place-search-ui.js.
@@ -321,6 +326,9 @@ const WIDGET_FORM_SCRIPT = `
 				// pop-up. The order lives in a hidden input either way, so
 				// capture() reads it like any other field, off .value.
 				input = priorityFieldHtml(field, order, owner, escapeHtml);
+			} else if (field.type === "slider") {
+				// Words under the track, no numbers
+				input = sliderFieldHtml(field, value, owner, escapeHtml);
 			} else if (field.type === "boolean") {
 				input = '<input type="checkbox" role="switch" data-key="' +
 					escapeHtml(field.key) + '" data-scope="' + owner +

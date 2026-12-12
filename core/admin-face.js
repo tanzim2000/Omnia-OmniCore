@@ -48,6 +48,7 @@ const {
 const themeLoader = require("./theme-loader");
 const priority = require("./priority");
 const priorityUi = require("./priority-ui");
+const { sliderFieldHtml } = require("./slider-field");
 const widgetTypes = require("./widget-types");
 const marketplace = require("./marketplace");
 const imageProxy = require("./image-proxy");
@@ -597,6 +598,9 @@ function renderFields(schema, config, context, scope) {
 				// the order in short form, which opens the whole list in a
 				// pop-up. See priority-ui.js.
 				input = priorityUi.priorityFieldHtml(field, order, owner, escapeHtml);
+			} else if (field.type === "slider") {
+				// Words under the track, no numbers (slider-field.js)
+				input = sliderFieldHtml(field, value, owner, escapeHtml);
 			} else if (field.type === "boolean") {
 				input =
 					`<input type="checkbox" role="switch" data-key="${escapeHtml(field.key)}" ` +

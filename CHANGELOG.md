@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Work since 2.0.2, not released yet
+
+### Added
+
+- **A slider setting for modules and themes.** A setting declared as `"type": "slider"` is a slider with words under it (its `labels`, spread evenly from the left end to the right end) and no numbers anywhere the user can see. The module or theme gets a whole number from 0 to 100 and decides what it means: how fast, how much, how long. It looks like the sliders on the Appearance tab, in a widget's settings, a face's theme settings and the setup wizards alike, and a screen reader says the word nearest the knob. Anything stored outside 0 to 100 is held to it, and anything that isn't a number counts as not set, so the default applies (the middle, when there's none). Documented in `docs/Building modules.md` and `docs/Building theme.md`.
+
 ## v2.0.2
 
 After upgrading from 1.x, dashboards and the Updates page left open move on to OmniCore 2 by themselves

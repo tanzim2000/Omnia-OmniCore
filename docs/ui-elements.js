@@ -869,6 +869,14 @@ const sections = [
 				code: '<input type="range" min="0" max="40" value="20">\n<input type="color" value="#4a90e2">'
 			},
 			{
+				id: "slider-words",
+				title: "Slider setting, with words",
+				sel: ".slider-field · .slider-words",
+				desc: "What a module's or theme's <code>\"type\": \"slider\"</code> setting draws (core/slider-field.js), in the admin face and the setup wizards alike: the slider, with its <code>labels</code> written under the track (<b>.slider-words</b>) and no number anywhere. The words are spread evenly: the first under the left end, the last under the right end, any others between, each at its place (<code>--at</code>, 0% to 100%) and pulled back by the same share of its own width, so a middle word is centred. The setting keeps a whole number from 0 to 100 that the user never sees. A screen reader is told the word nearest the knob (<code>aria-valuetext</code>, which CONTROLS_SCRIPT keeps up to date from <code>data-words</code>).",
+				demo: '<div class="field" style="max-width:24em;margin:0"><label>Auto Scroll Speed</label><div class="slider-field"><input type="range" min="0" max="100" step="1" value="50" style="--fill:50%" data-words=\'["Slower","Slow","Fast"]\' aria-valuetext="Slow" aria-label="Auto Scroll Speed"><div class="slider-words" aria-hidden="true"><span style="--at:0%">Slower</span><span style="--at:50%">Slow</span><span style="--at:100%">Fast</span></div></div></div>',
+				code: '// in a settings.json\n{ "key": "speed", "label": "Auto Scroll Speed", "type": "slider",\n  "labels": ["Slower", "Slow", "Fast"], "default": 50 }\n\n// what it draws\n<div class="slider-field">\n\t<input type="range" min="0" max="100" step="1" value="50" data-type="slider" data-words=\'["Slower","Slow","Fast"]\'>\n\t<div class="slider-words" aria-hidden="true">\n\t\t<span style="--at:0%">Slower</span><span style="--at:50%">Slow</span><span style="--at:100%">Fast</span>\n\t</div>\n</div>'
+			},
+			{
 				id: "search",
 				title: "Search row and results",
 				sel: ".search-row · .result",

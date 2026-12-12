@@ -28,6 +28,7 @@
 const warned = new Set();
 
 const { cleanAsk } = require("./ask-first");
+const { sliderNumber } = require("./slider-field");
 
 function warnOnce(message) {
 	if (warned.has(message)) {
@@ -64,6 +65,10 @@ function isChoice(value) {
 //              ask-first.js): only entries for real options, each with a
 //              question, and `into` only when it names another setting
 //              in this same list
+//   labels     a slider's words under its track (see slider-field.js):
+//              only non-empty text is kept
+//   default    a slider's starting point: a number from 0 to 100, or it's
+//              taken off and the slider starts in the middle
 function usableFields(owner, fields) {
 	if (!Array.isArray(fields)) {
 		return [];
@@ -120,6 +125,25 @@ function usableFields(owner, fields) {
 
 				const { showWhen, ...rest } = clean;
 				clean = rest;
+			}
+		}
+
+		if (field.type === "slider") {
+			const labels = Array.isArray(field.labels) ? field.labels : [];
+			const words = labels.filter((word) => typeof word === "string" && word.trim());
+
+			if ("labels" in field && (!Array.isArray(field.labels) || words.length !== labels.length)) {
+				warnOnce(`${owner}: setting "${field.key}" had slider labels that aren't words; those were skipped.`);
+			}
+
+			clean = { ...clean, labels: words.map((word) => word.trim()) };
+
+			if ("default" in field && sliderNumber(field.default) === null) {
+				warnOnce(`${owner}: setting "${field.key}" has a slider default that isn't a number from 0 to 100, so it starts in the middle.`);
+				const { default: dropped, ...rest } = clean;
+				clean = rest;
+			} else if ("default" in field) {
+				clean = { ...clean, default: sliderNumber(field.default) };
 			}
 		}
 

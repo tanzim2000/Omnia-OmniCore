@@ -10,6 +10,7 @@ const path = require("path");
 const priority = require("./priority");
 const widgetTypes = require("./widget-types");
 const { usableFields } = require("./schema-fields");
+const { sliderNumber, sliderValue } = require("./slider-field");
 const builtIn = require("./built-in");
 
 // THE REFRESH SETTING
@@ -253,6 +254,9 @@ function applyDefaults(moduleId, stored) {
 		// whose own default is 0) can't hammer a service.
 		if (field.type === "priority") {
 			config[field.key] = priority.normalize(value, field.options);
+		} else if (field.type === "slider") {
+			// Always a number from 0 to 100 (slider-field.js)
+			config[field.key] = sliderValue(field, value);
 		} else if (isRefreshField(field) && (value !== undefined || field.default !== undefined)) {
 			config[field.key] = refreshValue(field, value);
 		} else {
@@ -304,6 +308,13 @@ function cleanConfig(moduleId, values) {
 
 		if (field.type === "boolean") {
 			value = value === true || value === "true" || value === "on";
+		}
+
+		if (field.type === "slider") {
+			// Arrives as text ("73"); kept as a whole number from 0 to 100.
+			// Nothing usable isn't kept, so the default applies.
+			value = sliderNumber(value);
+			if (value === null) continue;
 		}
 
 		if (field.type === "priority") {

@@ -364,7 +364,21 @@ looking the same.
 ```
 
 Available `type`s: `text`, `url`, `number`, `password`, `boolean`, `select`
-(needs `options`), `color`, `location`, `instance`, `priority`.
+(needs `options`), `color`, `location`, `instance`, `priority`, `slider`
+(unreleased, after 2.0.2: words under a track and no numbers; you get a
+whole number from 0 to 100).
+
+A `slider` is for a choice that's a feel rather than a figure:
+
+```json
+{ "key": "speed", "label": "Scroll speed", "type": "slider",
+  "labels": ["Slower", "Slow", "Fast"], "default": 50 }
+```
+
+The user sees only the words, spread evenly under the track. Your module
+gets `config.speed` as a whole number from 0 (the left end) to 100 (the
+right end), 50 when nothing was picked and there's no `default`. What it
+means is yours to decide, and to change later without asking anyone.
 
 Every field can carry `default`, `help` (a one-line explanation shown under
 the field), and `showWhen: { key, equals }` to hide it unless another field

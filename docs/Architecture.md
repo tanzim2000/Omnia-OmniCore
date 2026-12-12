@@ -185,6 +185,7 @@ until the Marketplace puts something in them.
 | `marketplace.js`           | Fetches the registry, downloads a pinned commit, verifies it, places it. Never executes anything it downloads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `priority.js`              | The `priority` field type's reconciliation and reveal math (`normalize`, `visible`, `share`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `priority-ui.js`           | How a `priority` setting is drawn and moved, on a widget's page and in the wizard: rows to drag, or a button and a pop-up for more than four.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `slider-field.js`          | The `slider` field type: holds its value to 0..100 (`sliderValue`) and draws it, with its words under the track, for the admin face and the wizards (`sliderFieldHtml`). |
 | `widget-form.js`           | A widget's settings and a theme's, as a form in the browser (`WIDGET_FORM_SCRIPT`, `widgetForm(context)`), with the modules and themes it's drawn from (`formModules`, `formThemes`): one copy for Create Dashboard and Getting Started's first dashboard. Everything it does stays inside the element it's drawn in, so a page can hold several (`data-widget-form`). |
 | `widget-types.js`          | Widget types: a module offering more than one shape for its data. Reads and checks the declarations, the `widgets` tags, and draws the picker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `theme-loader.js`          | Finds themes, reads their manifest and both settings schemas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -1340,6 +1341,7 @@ settings page consistent no matter who wrote the thing.
 | `location` | "use OmniCore's location" / manual, with city search | Resolved to coordinates before the module runs.                                             |
 | `instance` | dropdown of instances on this face                   | Filter with `provides: "background"` to only offer modules that can supply that block type. |
 | `priority` | reorderable list                                     | Needs `options: []`. Stores an **array**, in the user's order. See below.                   |
+| `slider`   | slider with words under it, no numbers               | Optional `labels: []` (spread evenly under the track). Stores a whole number **0 to 100**, which the user never sees; `default` is 0 to 100, or the middle (50). See below. |
 
 ### Conditional fields
 
@@ -1351,6 +1353,24 @@ The field is shown only when another field has one of those values, updating
 live as the controlling field changes. When the controlling field is a
 checkbox, `equals` is `true` or `false` and the page compares whether it's
 ticked (a checkbox's `.value` is always `"on"`).
+
+### Slider fields (unreleased, after 2.0.2)
+
+```json
+{ "key": "speed", "label": "Auto Scroll Speed", "type": "slider",
+  "labels": ["Slower", "Slow", "Fast"], "default": 50 }
+```
+
+For a choice that's a feel rather than a figure: how fast, how much, how
+long. The user drags along a track with words under it (the first under the
+left end, the last under the right, the others spread evenly between) and
+never sees a number. The module or theme gets a whole number from 0 to 100
+and decides what that means; changing that meaning later never asks the
+user anything. Whatever is stored is held to 0..100 on the way in and on
+the way out, and anything that isn't a number is treated as not set, so
+the default applies. A screen reader says the word nearest the knob.
+`core/slider-field.js` cleans, holds and draws it, for the admin face and
+the wizards alike; the look is the central theme's (`.slider-words`).
 
 ### Priority fields
 

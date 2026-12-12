@@ -4839,6 +4839,32 @@ ${FLOATING_CSS}
 	input[type="range"]:focus-visible { outline: none; }
 	input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
 
+	/* ---------------------------------------------------------------
+	   A slider setting (a module's or theme's "type": "slider", see
+	   slider-field.js): the slider above, with words under its track
+	   and never a number. Each word sits at its place along the track
+	   (--at: 0% for the first, 100% for the last), pulled back by the
+	   same share of its own width, so the first starts at the left end,
+	   the last ends at the right end, and a middle one is centred under
+	   the middle.
+	   --------------------------------------------------------------- */
+	.slider-field { display: flex; flex-direction: column; gap: 0.25em; }
+
+	.slider-words {
+		position: relative;
+		height: 1.35em;
+		font-size: 0.85em;
+		color: var(--fg-muted);
+	}
+
+	.slider-words span {
+		position: absolute;
+		top: 0;
+		left: var(--at, 0%);
+		transform: translateX(calc(-1 * var(--at, 0%)));
+		white-space: nowrap;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		input[type="checkbox"]::before { transition: none; }
 	}
@@ -5483,7 +5509,19 @@ const CONTROLS_SCRIPT = `
 			var min = Number(range.min) || 0;
 			var max = range.max === "" ? 100 : Number(range.max);
 			var share = max > min ? (Number(range.value) - min) / (max - min) : 0;
-			range.style.setProperty("--fill", Math.max(0, Math.min(1, share)) * 100 + "%");
+			share = Math.max(0, Math.min(1, share));
+			range.style.setProperty("--fill", share * 100 + "%");
+
+			// A slider setting with words under it (slider-field.js): a
+			// screen reader says the word nearest the knob, not a number
+			if (range.dataset && range.dataset.words) {
+				try {
+					var words = JSON.parse(range.dataset.words);
+					if (words.length) range.setAttribute("aria-valuetext", words[Math.round(share * (words.length - 1))]);
+				} catch (error) {
+					// Words that aren't a list: the number is said instead
+				}
+			}
 		}
 
 		function fillAll() {
