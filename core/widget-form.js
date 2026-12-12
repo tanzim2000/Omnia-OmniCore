@@ -48,6 +48,7 @@
 const widgetTypes = require("./widget-types");
 const priorityUi = require("./priority-ui");
 const sliderField = require("./slider-field");
+const brightnessField = require("./brightness-field");
 const { PLACE_SEARCH_SCRIPT } = require("./place-search-ui");
 const { listModules } = require("./module-loader");
 const { readManifest, readSchema, applyDefaults, REFRESH_KEY, REFRESH_FLOOR } = require("./module-config");
@@ -122,6 +123,10 @@ const WIDGET_FORM_SCRIPT = `
 	// A slider setting, drawn exactly as the admin face draws it: see
 	// core/slider-field.js.
 	${sliderField.sliderFieldHtml.toString()}
+
+	// A brightness setting, drawn exactly as the admin face draws it (and
+	// as Appearance draws Picture brightness): see core/brightness-field.js.
+	${brightnessField.brightnessFieldHtml.toString()}
 
 	// Place search: drawing the matches of a "Search for a city" box.
 	// See core/place-search-ui.js.
@@ -329,6 +334,9 @@ const WIDGET_FORM_SCRIPT = `
 			} else if (field.type === "slider") {
 				// Words under the track, no numbers
 				input = sliderFieldHtml(field, value, owner, escapeHtml);
+			} else if (field.type === "brightness") {
+				// The name with its reading, then the slider
+				input = brightnessFieldHtml(field, value, owner, escapeHtml);
 			} else if (field.type === "boolean") {
 				input = '<input type="checkbox" role="switch" data-key="' +
 					escapeHtml(field.key) + '" data-scope="' + owner +
@@ -383,8 +391,14 @@ const WIDGET_FORM_SCRIPT = `
 				  ) + '"'
 				: "";
 
+			// A brightness setting draws its own name, with its reading
+			// beside it, so it doesn't get a second one above
+			var heading = field.type === "brightness"
+				? ""
+				: "<label>" + escapeHtml(field.label || field.key) + "</label>";
+
 			return '<div class="field"' + condition + widgetsAttribute(field) + ">" +
-				"<label>" + escapeHtml(field.label || field.key) + "</label>" +
+				heading +
 				inner +
 			"</div>";
 		}

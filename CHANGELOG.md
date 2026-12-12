@@ -7,6 +7,8 @@ Work since 2.0.2, not released yet
 ### Added
 
 - **A slider setting for modules and themes.** A setting declared as `"type": "slider"` is a slider with words under it (its `labels`, spread evenly from the left end to the right end) and no numbers anywhere the user can see. The module or theme gets a whole number from 0 to 100 and decides what it means: how fast, how much, how long. It looks like the sliders on the Appearance tab, in a widget's settings, a face's theme settings and the setup wizards alike, and a screen reader says the word nearest the knob. Anything stored outside 0 to 100 is held to it, and anything that isn't a number counts as not set, so the default applies (the middle, when there's none). Documented in `docs/Building modules.md` and `docs/Building theme.md`.
+- **A brightness setting for modules and themes.** A setting declared as `"type": "brightness"` is the same control as Picture brightness on the Appearance tab: its name with the reading beside it (Original, or how much darker or brighter) and the slider under them, from 50% darker to 50% brighter. The module or theme gets a whole number from -50 to 50 (Original is 0) and can hand it to the browser's brightness filter the way OmniCore does for its own backdrop. The reading follows the knob, and a screen reader says the same words. Anything stored outside the range is held to it.
+- **A theme can have the curtain wait for it.** A theme that says `"curtainWaits": true` in its theme.json keeps OmniCore's curtain down until it calls `window.omniReady()`, so a face opens on its wallpaper and its first data instead of having them pop in after. It never waits more than 3 seconds. Themes that don't ask are unchanged. Documented in `docs/Building theme.md`.
 
 ## v2.0.2
 

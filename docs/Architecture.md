@@ -186,6 +186,7 @@ until the Marketplace puts something in them.
 | `priority.js`              | The `priority` field type's reconciliation and reveal math (`normalize`, `visible`, `share`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `priority-ui.js`           | How a `priority` setting is drawn and moved, on a widget's page and in the wizard: rows to drag, or a button and a pop-up for more than four.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `slider-field.js`          | The `slider` field type: holds its value to 0..100 (`sliderValue`) and draws it, with its words under the track, for the admin face and the wizards (`sliderFieldHtml`). |
+| `brightness-field.js`      | The `brightness` field type: holds its value to -50..50 (`brightnessValue`), says it in words (`brightnessWords`: Original, or how much darker or brighter) and draws it like Picture brightness on the Appearance tab, for the admin face and the wizards (`brightnessFieldHtml`). The backdrop's Picture brightness takes its range from here. |
 | `widget-form.js`           | A widget's settings and a theme's, as a form in the browser (`WIDGET_FORM_SCRIPT`, `widgetForm(context)`), with the modules and themes it's drawn from (`formModules`, `formThemes`): one copy for Create Dashboard and Getting Started's first dashboard. Everything it does stays inside the element it's drawn in, so a page can hold several (`data-widget-form`). |
 | `widget-types.js`          | Widget types: a module offering more than one shape for its data. Reads and checks the declarations, the `widgets` tags, and draws the picker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `theme-loader.js`          | Finds themes, reads their manifest and both settings schemas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -1169,7 +1170,7 @@ can reach is what a face hands it.
 | File                     | Required | Purpose                                                       |
 | ------------------------ | -------- | ------------------------------------------------------------- |
 | `index.html`             | yes      | The page itself.                                              |
-| `theme.json`             | no       | `{ name, description, coreFade }`. Falls back to folder name; `coreFade: false` turns off Core's fade in (§6 of Building theme.md). |
+| `theme.json`             | no       | `{ name, description, coreFade, curtainWaits }`. Falls back to folder name; `coreFade: false` turns off Core's fade in, `curtainWaits: true` holds the curtain until the theme calls `omniReady()` (3 s at most) (§6 of Building theme.md). |
 | `settings.json`          | no       | Settings for the whole face.                                  |
 | `instance-settings.json` | no       | Settings the theme needs **per instance** -- sizing, usually. |
 
@@ -1342,6 +1343,7 @@ settings page consistent no matter who wrote the thing.
 | `instance` | dropdown of instances on this face                   | Filter with `provides: "background"` to only offer modules that can supply that block type. |
 | `priority` | reorderable list                                     | Needs `options: []`. Stores an **array**, in the user's order. See below.                   |
 | `slider`   | slider with words under it, no numbers               | Optional `labels: []` (spread evenly under the track). Stores a whole number **0 to 100**, which the user never sees; `default` is 0 to 100, or the middle (50). See below. |
+| `brightness` | Picture brightness's own slider, with its reading  | Stores a whole number **-50 to 50**: 50% darker to 50% brighter, 0 being Original; `default` is -50 to 50, or Original. See below. |
 
 ### Conditional fields
 
@@ -1371,6 +1373,24 @@ the way out, and anything that isn't a number is treated as not set, so
 the default applies. A screen reader says the word nearest the knob.
 `core/slider-field.js` cleans, holds and draws it, for the admin face and
 the wizards alike; the look is the central theme's (`.slider-words`).
+
+### Brightness fields (unreleased, after 2.0.2)
+
+```json
+{ "key": "wallpaperBrightness", "label": "Wallpaper brightness", "type": "brightness" }
+```
+
+The same control as Picture brightness on the Appearance tab, for a theme's
+or module's own picture: the setting's name with its reading beside it
+(**Original**, "20% darker", "15% brighter"), and the slider under them,
+from 50% darker to 50% brighter. The value is a whole number from -50 to
+50, Original (0) when nothing was picked and there's no `default`, held to
+that range on the way in and out. It's meant for the browser's
+`brightness()` filter, the way OmniCore uses it on its own backdrop:
+`brightness(calc((100 + value) / 100))`. The reading and what a screen
+reader says follow the knob (`CONTROLS_SCRIPT`). `core/brightness-field.js`
+cleans, holds and draws it; because its name sits in the control, with the
+reading, the form leaves out the usual label above it.
 
 ### Priority fields
 
@@ -2068,7 +2088,11 @@ ordinary link, or `omniGo(address)` from a script, never for a new tab, a
 download or a `#` on the same page; if the next page doesn't come within
 five seconds the old one comes back. Leaving the settings home slides the
 notch up first. A theme hears `omnicore:revealed` when the curtain has
-lifted, and can turn Core's fade in off with `"coreFade": false`.
+lifted, and can turn Core's fade in off with `"coreFade": false`. A
+theme that says `"curtainWaits": true` (unreleased, after 2.0.2) holds the
+curtain down (`html.omni-holding`) until it calls `window.omniReady()`,
+for `READY_MAX_MS` (3 seconds) at most, and it lifts from there; on every
+other page `omniReady()` exists and does nothing.
 
 ### Network Management (since 2.0.0)
 

@@ -24,7 +24,7 @@ wall, not to make your life harder.
 
 ```
 themes/my-theme/
-├── theme.json               name, description, coreFade   (optional)
+├── theme.json               name, description, coreFade, curtainWaits   (optional)
 ├── settings.json            face-wide settings            (optional)
 ├── instance-settings.json   per-tile settings              (optional)
 └── index.html                the page itself                (required)
@@ -472,7 +472,8 @@ Available `type`s: `text`, `url`, `number`, `password`, `boolean`,
 `select` (needs `options`), `color`, `location`, `instance`, `priority`
 (a reorderable list -- stores an array, in the user's order), `slider`
 (unreleased, after 2.0.2: words under a track and no numbers, stores a
-whole number from 0 to 100).
+whole number from 0 to 100), `brightness` (unreleased, after 2.0.2: the
+Appearance tab's Picture brightness control, stores -50 to 50).
 
 **A `slider`** is for a choice that's a feel rather than a figure, like how
 fast something moves:
@@ -486,6 +487,23 @@ The words go under the track, evenly (the first under the left end, the
 last under the right), and the user never sees a number. Your theme gets
 `themeConfig.speed` as a whole number from 0 to 100, 50 when nothing was
 picked and there's no `default`, and turns it into whatever it means.
+
+**A `brightness`** is OmniCore's own Picture brightness control, for a picture
+of yours:
+
+```json
+{ "key": "wallpaperBrightness", "label": "Wallpaper brightness", "type": "brightness" }
+```
+
+The user sees the setting's name with a reading beside it (**Original**, "20%
+darker", "15% brighter") and the slider under them, exactly as on the
+Appearance tab. You get `themeConfig.wallpaperBrightness` as a whole number from -50
+(50% darker) to 50 (50% brighter), 0 when nothing was picked and there's no
+`default`. Use it the way OmniCore does on its own backdrop:
+
+```css
+filter: brightness(calc((100 + var(--brightness)) / 100));
+```
 
 **`showWhen: { key, equals }`** hides a field unless another field on the
 same form currently has a matching value (`equals` can be a string or an
@@ -610,6 +628,28 @@ OmniCore then doesn't fade your face in, and the signal comes straight
 away. Leaving a face still fades out. Leave `coreFade` out (or `true`) to
 keep OmniCore's fade: a theme that says nothing gets it, so existing themes
 keep working.
+
+**Have something to fetch before you're worth looking at** (a wallpaper,
+your first data)? Ask the curtain to wait (unreleased, after 2.0.2):
+
+```json
+{ "name": "My theme", "curtainWaits": true }
+```
+
+and tell OmniCore when you're ready:
+
+```js
+// The wallpaper has loaded and the tiles have their first content
+window.omniReady();
+```
+
+The curtain stays down until then and lifts from there, so the first thing
+anyone sees is your face as it's meant to look, not a wallpaper popping in
+after it. It never waits more than 3 seconds: if your fetch is slow or
+fails, or you forget to call it, the face is shown anyway. `omnicore:revealed`
+still comes once the curtain has lifted, so an entrance that starts on it
+plays after the wait. `omniReady()` is always there and harmless when
+nothing is waiting (a reload, reduced motion), so call it every time.
 
 With reduced motion turned on in the device's settings, there's no
 curtain at all, and the signal comes straight away. Consider skipping your

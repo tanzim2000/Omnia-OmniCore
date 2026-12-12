@@ -366,7 +366,8 @@ looking the same.
 Available `type`s: `text`, `url`, `number`, `password`, `boolean`, `select`
 (needs `options`), `color`, `location`, `instance`, `priority`, `slider`
 (unreleased, after 2.0.2: words under a track and no numbers; you get a
-whole number from 0 to 100).
+whole number from 0 to 100), `brightness` (unreleased, after 2.0.2: the
+Appearance tab's Picture brightness control; you get -50 to 50).
 
 A `slider` is for a choice that's a feel rather than a figure:
 
@@ -379,6 +380,23 @@ The user sees only the words, spread evenly under the track. Your module
 gets `config.speed` as a whole number from 0 (the left end) to 100 (the
 right end), 50 when nothing was picked and there's no `default`. What it
 means is yours to decide, and to change later without asking anyone.
+
+**A `brightness`** is OmniCore's own Picture brightness control, for a picture
+of yours:
+
+```json
+{ "key": "wallpaperBrightness", "label": "Wallpaper brightness", "type": "brightness" }
+```
+
+The user sees the setting's name with a reading beside it (**Original**, "20%
+darker", "15% brighter") and the slider under them, exactly as on the
+Appearance tab. You get `config.wallpaperBrightness` as a whole number from -50
+(50% darker) to 50 (50% brighter), 0 when nothing was picked and there's no
+`default`. Use it the way OmniCore does on its own backdrop:
+
+```css
+filter: brightness(calc((100 + var(--brightness)) / 100));
+```
 
 Every field can carry `default`, `help` (a one-line explanation shown under
 the field), and `showWhen: { key, equals }` to hide it unless another field

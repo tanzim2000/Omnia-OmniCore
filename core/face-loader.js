@@ -489,8 +489,13 @@ function startFace(face) {
 				// Its colour follows the font colour (ui-theme.js
 				// curtainColour): Beige Cream with black text on the Default
 				// background, black otherwise.
+				// A theme with things to fetch first says "curtainWaits":
+				// true, and the curtain stays down until it calls
+				// omniReady() (3 seconds at most).
+				const manifest = themeLoader.readManifest(face.theme);
 				const curtain = curtainHtml({
-					fadeIn: themeLoader.readManifest(face.theme).coreFade,
+					fadeIn: manifest.coreFade,
+					waits: manifest.curtainWaits,
 					styles: true
 				});
 				const opening = html.match(/<body[^>]*>/i);

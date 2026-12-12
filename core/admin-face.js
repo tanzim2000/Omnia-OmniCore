@@ -49,6 +49,7 @@ const themeLoader = require("./theme-loader");
 const priority = require("./priority");
 const priorityUi = require("./priority-ui");
 const { sliderFieldHtml } = require("./slider-field");
+const brightnessField = require("./brightness-field");
 const widgetTypes = require("./widget-types");
 const marketplace = require("./marketplace");
 const imageProxy = require("./image-proxy");
@@ -601,6 +602,10 @@ function renderFields(schema, config, context, scope) {
 			} else if (field.type === "slider") {
 				// Words under the track, no numbers (slider-field.js)
 				input = sliderFieldHtml(field, value, owner, escapeHtml);
+			} else if (field.type === "brightness") {
+				// Like Picture brightness on Appearance: the name with its
+				// reading, then the slider (brightness-field.js)
+				input = brightnessField.brightnessFieldHtml(field, value, owner, escapeHtml);
 			} else if (field.type === "boolean") {
 				input =
 					`<input type="checkbox" role="switch" data-key="${escapeHtml(field.key)}" ` +
@@ -673,9 +678,13 @@ function renderFields(schema, config, context, scope) {
 					? "Refresh every"
 					: field.label || field.key;
 
+			// A brightness setting draws its own name, with its reading
+			// beside it, so it doesn't get a second one above
+			const heading = field.type === "brightness" ? "" : `<label>${escapeHtml(label)}</label>`;
+
 			return `
 				<div class="field"${attributes}>
-					<label>${escapeHtml(label)}</label>
+					${heading}
 					${input}
 					${help}
 				</div>`;
@@ -828,8 +837,7 @@ function backgroundPanel(settings, options) {
 		`${backdrop && auto && pinned.includes(name) ? "" : " hidden"} title="Moved by hand, so Auto leaves it alone. Press to let Auto move it again.">Pinned</button>`;
 
 	// Picture brightness in words: Original, or how much darker or brighter
-	const brightnessWords = (value) =>
-		value === 0 ? "Original" : `${Math.abs(value)}% ${value < 0 ? "darker" : "brighter"}`;
+	const brightnessWords = brightnessField.brightnessWords;
 
 	const kindName = {
 		picture: "A picture",

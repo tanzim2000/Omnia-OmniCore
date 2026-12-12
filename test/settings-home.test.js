@@ -7,7 +7,8 @@
 //   - Which clicks fade the page out, and which arrivals fade it in.
 //   - Every page OmniCore draws starts with the curtain; a face too, right
 //     after <body>, unless its theme says "coreFade": false, when only the
-//     signal is sent.
+//     signal is sent. A theme that says "curtainWaits": true holds the
+//     curtain down until it calls omniReady(), 3 seconds at most.
 //   - Page changes from a script go through omniGo, so they fade too.
 //   - The settings home: four tabs on one page, the notch, the island
 //     with its wheel and Wi-Fi circle, the address
@@ -105,12 +106,100 @@ test("the curtain's script parses, with and without the fade in", () => {
 	assert.equal(pageMotion.goScript("'/x'"), "(window.omniGo || function (a) { location.href = a; })('/x')");
 });
 
+// The curtain's script in a pretend browser: its classes, its timers and
+// the signal, with the clock moved by hand
+function runCurtain(options) {
+	const classes = new Set();
+	const timers = [];
+	const heard = [];
+	const page = {
+		performance: { getEntriesByType: () => [{ type: "navigate" }] },
+		matchMedia: () => ({ matches: false }),
+		document: {
+			readyState: "complete",
+			documentElement: {
+				classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) },
+				setAttribute() {}
+			},
+			addEventListener() {},
+			querySelector: () => null
+		},
+		addEventListener() {},
+		dispatchEvent: (event) => heard.push(event.type),
+		setTimeout: (run, ms) => timers.push({ run, at: page.now + (ms || 0) }),
+		clearTimeout() {},
+		Event: function (type) { this.type = type; },
+		URL,
+		now: 0
+	};
+	page.window = page;
+	const script = pageMotion.curtainHtml(options).match(/<script>([\s\S]*?)<\/script>/)[1];
+	vm.createContext(page);
+	vm.runInContext(script, page);
+
+	// Move the clock on, running whatever falls due
+	function wait(ms) {
+		const until = page.now + ms;
+		for (;;) {
+			timers.sort((a, b) => a.at - b.at);
+			if (!timers.length || timers[0].at > until) break;
+			const next = timers.shift();
+			page.now = next.at;
+			next.run();
+		}
+		page.now = until;
+	}
+
+	return { page, classes, heard, wait };
+}
+
+test("a theme that waits: the curtain stays down until omniReady(), then lifts as usual", () => {
+	const { page, classes, heard, wait } = runCurtain({ fadeIn: true, waits: true, styles: true });
+	assert.ok(classes.has("omni-holding") && !classes.has("omni-arriving"), "down, waiting");
+
+	wait(1000);
+	assert.ok(classes.has("omni-holding"), "still waiting");
+	assert.deepEqual(heard, [], "no signal yet");
+
+	page.omniReady();
+	assert.ok(!classes.has("omni-holding") && classes.has("omni-arriving"), "lifting");
+	wait(pageMotion.IN_MS);
+	assert.deepEqual(heard, ["omnicore:revealed"], "the signal once it's up");
+
+	page.omniReady();
+	wait(5000);
+	assert.deepEqual(heard, ["omnicore:revealed"], "a second call, or the time running out, does nothing more");
+});
+
+test("a theme that waits but never says so is shown after 3 seconds", () => {
+	assert.equal(pageMotion.READY_MAX_MS, 3000);
+	const { classes, heard, wait } = runCurtain({ fadeIn: true, waits: true, styles: true });
+	wait(pageMotion.READY_MAX_MS - 1);
+	assert.ok(classes.has("omni-holding"));
+	wait(1);
+	assert.ok(classes.has("omni-arriving"), "lifts by itself");
+	wait(pageMotion.IN_MS);
+	assert.deepEqual(heard, ["omnicore:revealed"]);
+});
+
+test("a theme that doesn't wait: lifts straight away, and omniReady() is there and harmless", () => {
+	for (const options of [{ fadeIn: true, styles: true }, { fadeIn: false, waits: true, styles: true }]) {
+		const { page, classes, heard, wait } = runCurtain(options);
+		assert.ok(!classes.has("omni-holding"), "never held");
+		assert.equal(typeof page.omniReady, "function");
+		page.omniReady();
+		wait(pageMotion.IN_MS);
+		assert.deepEqual(heard, ["omnicore:revealed"]);
+	}
+});
+
 test("the stylesheet has the curtain, in the page's base colour", () => {
 	const { uiStyles } = require("../core/ui-theme");
 	assert.ok(uiStyles({ forceSet: "dark" }).includes("--curtain: #000000;"));
 	assert.ok(uiStyles({ forceSet: "light" }).includes("--curtain: #eedec5;"));
 	assert.ok(uiStyles().includes(".omni-curtain {"));
 	assert.ok(uiStyles().includes("html.omni-leaving .omni-curtain"));
+	assert.ok(uiStyles().includes("html.omni-holding .omni-curtain"), "a curtain can be held down");
 });
 
 test("no page changes by setting location.href any more, only through omniGo", () => {
@@ -279,6 +368,7 @@ test("snapping: let go between two tabs and it goes on to the next, or back afte
 let cookie;
 let face;
 let plainFace;
+let waitingFace;
 
 async function get(port, address) {
 	const response = await fetch(`http://127.0.0.1:${port}${address}`, { headers: { cookie } });
@@ -289,7 +379,7 @@ test("pages: boots signed in, with a face whose theme does its own entrance", as
 	resetState();
 
 	// Two themes: one says nothing, one does its own entrance
-	for (const [id, manifest] of [["sh-quiet", { name: "Quiet" }], ["sh-own", { name: "Own entrance", coreFade: false }]]) {
+	for (const [id, manifest] of [["sh-quiet", { name: "Quiet" }], ["sh-own", { name: "Own entrance", coreFade: false }], ["sh-waits", { name: "Waits", curtainWaits: true }]]) {
 		const dir = path.join(themesDir, id);
 		fs.mkdirSync(dir, { recursive: true });
 		fs.writeFileSync(path.join(dir, "theme.json"), JSON.stringify(manifest));
@@ -298,6 +388,7 @@ test("pages: boots signed in, with a face whose theme does its own entrance", as
 
 	face = faceStore.createFace("", "", "sh-own", []);
 	plainFace = faceStore.createFace("", "", "sh-quiet", []);
+	waitingFace = faceStore.createFace("", "", "sh-waits", []);
 
 	require("../core/admin-face")();
 	require("../core/wizard-face")();
@@ -306,12 +397,13 @@ test("pages: boots signed in, with a face whose theme does its own entrance", as
 	const { startFace } = require("../core/face-loader");
 	await startFace(face);
 	await startFace(plainFace);
-	for (const port of [3000, 3999, 1303, 4000, face.id, plainFace.id]) await waitForPort(port);
+	await startFace(waitingFace);
+	for (const port of [3000, 3999, 1303, 4000, face.id, plainFace.id, waitingFace.id]) await waitForPort(port);
 	cookie = await signIn(3000);
 });
 
 test.after(() => {
-	for (const id of ["sh-quiet", "sh-own"]) fs.rmSync(path.join(themesDir, id), { recursive: true, force: true });
+	for (const id of ["sh-quiet", "sh-own", "sh-waits"]) fs.rmSync(path.join(themesDir, id), { recursive: true, force: true });
 });
 
 test("pages: every page OmniCore draws starts with the curtain", async () => {
@@ -333,6 +425,11 @@ test("pages: a face fades in right after <body>, unless its theme does its own e
 	const own = (await get(face.id, "/")).text;
 	assert.ok(own.includes("if (false && !still && fadesIn(arrival))"), "no fade in: only the signal");
 	assert.ok(own.includes('window.dispatchEvent(new Event("omnicore:revealed"))'));
+
+	// A theme that says "curtainWaits": true gets a curtain that waits;
+	// one that says nothing doesn't
+	assert.ok((await get(waitingFace.id, "/")).text.includes("var WAITS = true;"), "waits for omniReady()");
+	assert.ok(quiet.includes("var WAITS = false;"));
 
 	// The curtain's colour follows the font colour, not an old cookie
 	const { writeSettings } = require("../core/settings-store");

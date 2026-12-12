@@ -98,9 +98,9 @@ const BLUR_DEFAULT = 20;
 const TINT_STRENGTH_DEFAULT = 12;
 
 // Picture brightness: -50 (50% darker) to +50 (50% brighter), 0 being the
-// picture as it is (Original)
-const BRIGHTNESS_LEAST = -50;
-const BRIGHTNESS_MOST = 50;
+// picture as it is (Original). The range lives in brightness-field.js, so
+// a theme's brightness setting and this one can't differ.
+const { BRIGHTNESS_LEAST, BRIGHTNESS_MOST } = require("./brightness-field");
 
 // Colours offered for the tint, besides Dominant, Vibrant and a picker
 const TINT_PRESETS = ["#7aa2ff", "#b48cff", "#ff7aa8", "#ff9d6e", "#ffd36e", "#5fd3a0"];

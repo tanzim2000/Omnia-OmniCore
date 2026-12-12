@@ -46,6 +46,22 @@
 // "coreFade": false in its theme.json: Core then doesn't fade it in, and
 // the signal comes straight away. It still fades out when leaving.
 //
+// WAITING FOR THE THEME (unreleased, after 2.0.2)
+//
+// The curtain normally lifts on a timer, whatever the theme has drawn by
+// then. A theme with something to fetch first (a wallpaper, its first
+// data) can say "curtainWaits": true in its theme.json: the curtain then
+// stays down until the theme calls
+//
+//     window.omniReady();
+//
+// and lifts from there, so the first thing seen is the theme as it's
+// meant to look. It never waits longer than READY_MAX_MS: a theme that's
+// slow, broken or forgets to call it is shown anyway. The signal above
+// still comes once the curtain has lifted. omniReady() is always there,
+// on every face, and does nothing when nothing is waiting (a reload, a
+// theme that doesn't wait, reduced motion), so a theme can always call it.
+//
 // The settings home also listens for "omnicore:leaving", to slide its
 // notch up before the fade.
 
@@ -55,6 +71,9 @@
 const IN_MS = 420;
 const OUT_MS = 250;
 const GIVE_UP_MS = 5000;
+// The longest a curtain waits for a theme that asked it to (see WAITING
+// FOR THE THEME above)
+const READY_MAX_MS = 3000;
 
 // Where a click on this link should go with a fade, or null when it's
 // none of the fade's business. A plain function, so it can be tested
@@ -105,10 +124,14 @@ function fadesIn(type) {
 
 // The browser half. Runs at the very start of <body>, before anything is
 // drawn, so a page that fades in is never seen before its curtain.
-function curtainScript(fadeIn) {
+//
+//   fadeIn  false for a theme that does its own entrance
+//   waits   true for a theme that calls omniReady() when it's ready
+function curtainScript(fadeIn, waits) {
 	return `
 (function () {
-	var IN_MS = ${IN_MS}, OUT_MS = ${OUT_MS}, GIVE_UP_MS = ${GIVE_UP_MS};
+	var IN_MS = ${IN_MS}, OUT_MS = ${OUT_MS}, GIVE_UP_MS = ${GIVE_UP_MS}, READY_MAX_MS = ${READY_MAX_MS};
+	var WAITS = ${waits ? "true" : "false"};
 	var root = document.documentElement;
 	var still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 	${leavingTarget.toString()}
@@ -129,9 +152,31 @@ function curtainScript(fadeIn) {
 		window.dispatchEvent(new Event("omnicore:revealed"));
 	}
 
-	if (${fadeIn ? "true" : "false"} && !still && fadesIn(arrival)) {
+	// Always there, so a theme can call it whatever happens below; it
+	// only does something while a curtain is waiting
+	window.omniReady = function () {};
+
+	function lift() {
+		root.classList.remove("omni-holding");
 		root.classList.add("omni-arriving");
 		setTimeout(reveal, IN_MS);
+	}
+
+	if (${fadeIn ? "true" : "false"} && !still && fadesIn(arrival)) {
+		if (WAITS) {
+			// Down until the theme says it's ready, or READY_MAX_MS at most
+			root.classList.add("omni-holding");
+			var lifted = false;
+			var liftOnce = function () {
+				if (lifted) return;
+				lifted = true;
+				lift();
+			};
+			window.omniReady = liftOnce;
+			setTimeout(liftOnce, READY_MAX_MS);
+		} else {
+			lift();
+		}
 	} else if (document.readyState === "loading") {
 		// No curtain: the signal once the page's own scripts are in, so a
 		// theme listening for it hears it
@@ -177,6 +222,7 @@ function curtainScript(fadeIn) {
 		clearTimeout(giveUp);
 		root.classList.remove("omni-leaving");
 		root.classList.remove("omni-arriving");
+		root.classList.remove("omni-holding");
 		window.dispatchEvent(new Event("omnicore:stayed"));
 	});
 })();
@@ -186,6 +232,8 @@ function curtainScript(fadeIn) {
 // The curtain itself: the first thing inside <body> on every page.
 //
 //   options.fadeIn   false for a theme that does its own entrance
+//   options.waits    true for a theme that says when it's ready, with
+//                    omniReady() (its theme.json's "curtainWaits")
 //   options.styles   true to bring its own CSS, for a face with a theme
 //                    (which doesn't have uiStyles); `light` then picks
 //                    the colour: true, false, or null to follow the device
@@ -198,7 +246,7 @@ function curtainHtml(options) {
 	const theme = require("./ui-theme");
 	const styles = settings.styles ? theme.styleTag(theme.curtainStyles(settings.light)) : "";
 
-	return `${styles}<div class="omni-curtain" aria-hidden="true"></div><script>${curtainScript(fadeIn)}</script>`;
+	return `${styles}<div class="omni-curtain" aria-hidden="true"></div><script>${curtainScript(fadeIn, settings.waits === true)}</script>`;
 }
 
 // What every page OmniCore draws starts its <body> with: the curtain, the
@@ -223,6 +271,7 @@ module.exports = {
 	IN_MS,
 	OUT_MS,
 	GIVE_UP_MS,
+	READY_MAX_MS,
 	leavingTarget,
 	fadesIn,
 	curtainScript,

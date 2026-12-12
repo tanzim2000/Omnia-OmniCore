@@ -4850,6 +4850,17 @@ ${FLOATING_CSS}
 	   --------------------------------------------------------------- */
 	.slider-field { display: flex; flex-direction: column; gap: 0.25em; }
 
+	/* ---------------------------------------------------------------
+	   A brightness setting (a module's or theme's "type": "brightness",
+	   see brightness-field.js): drawn like Picture brightness on the
+	   Appearance tab, the name with its reading beside it in a
+	   .slider-head, and the slider under them. The reading
+	   (.brightness-reading) is muted text that CONTROLS_SCRIPT rewrites
+	   as the knob moves: Original, or how much darker or brighter.
+	   --------------------------------------------------------------- */
+	.brightness-field { display: flex; flex-direction: column; gap: 0.25em; }
+	.brightness-reading { font-weight: 400; }
+
 	.slider-words {
 		position: relative;
 		height: 1.35em;
@@ -5521,6 +5532,17 @@ const CONTROLS_SCRIPT = `
 				} catch (error) {
 					// Words that aren't a list: the number is said instead
 				}
+			}
+
+			// A brightness setting (brightness-field.js): the reading beside
+			// its name, and what a screen reader says, follow the knob
+			if (range.dataset && range.dataset.type === "brightness") {
+				var at = Math.round(Number(range.value)) || 0;
+				var words = at === 0 ? "Original" : Math.abs(at) + "% " + (at < 0 ? "darker" : "brighter");
+				range.setAttribute("aria-valuetext", words);
+				var box = range.closest ? range.closest(".brightness-field") : null;
+				var reading = box ? box.querySelector(".brightness-reading") : null;
+				if (reading) reading.textContent = words;
 			}
 		}
 
@@ -6659,6 +6681,13 @@ const CURTAIN_CSS = `
 	html.omni-arriving .omni-curtain {
 		visibility: visible;
 		animation: omni-curtain-lift ${pageMotion.IN_MS}ms ease-out both;
+	}
+
+	/* Down and waiting, for a theme that says when it's ready
+	   (theme.json "curtainWaits", omniReady()) */
+	html.omni-holding .omni-curtain {
+		visibility: visible;
+		opacity: 1;
 	}
 
 	html.omni-leaving .omni-curtain {

@@ -25,6 +25,7 @@ const paths = require("./paths");
 const priority = require("./priority");
 const { usableFields } = require("./schema-fields");
 const { sliderNumber, sliderValue } = require("./slider-field");
+const { brightnessNumber, brightnessValue } = require("./brightness-field");
 
 function themesDir() {
 	return paths.themesDir();
@@ -49,7 +50,7 @@ function readManifest(themeId) {
 	const manifestPath = path.join(themeDir(themeId), "theme.json");
 
 	if (!fs.existsSync(manifestPath)) {
-		return { id: themeId, name: themeId, description: "", coreFade: true };
+		return { id: themeId, name: themeId, description: "", coreFade: true, curtainWaits: false };
 	}
 
 	try {
@@ -62,10 +63,13 @@ function readManifest(themeId) {
 			// Whether Core fades the face in (page-motion.js). Only an
 			// explicit false turns it off, so a theme that says nothing
 			// keeps working as it did.
-			coreFade: parsed.coreFade !== false
+			coreFade: parsed.coreFade !== false,
+			// Whether the curtain waits for the theme to call omniReady()
+			// (page-motion.js, at most 3 seconds). Only an explicit true.
+			curtainWaits: parsed.curtainWaits === true
 		};
 	} catch (error) {
-		return { id: themeId, name: themeId, description: "", coreFade: true };
+		return { id: themeId, name: themeId, description: "", coreFade: true, curtainWaits: false };
 	}
 }
 
@@ -170,12 +174,15 @@ function fill(schema, stored) {
 
 		// Reconciled against what the theme declares now, the same way a
 		// module's priority field is
-		// A slider is always a number from 0 to 100 (slider-field.js)
+		// A slider is always a number from 0 to 100 (slider-field.js), a
+		// brightness from -50 to 50 (brightness-field.js)
 		config[field.key] =
 			field.type === "priority"
 				? priority.normalize(value, field.options)
 				: field.type === "slider"
 				? sliderValue(field, value)
+				: field.type === "brightness"
+				? brightnessValue(field, value)
 				: value;
 	}
 
@@ -214,6 +221,12 @@ function tidy(schema, values) {
 		// Nothing usable isn't kept, so the default applies.
 		if (field.type === "slider") {
 			value = sliderNumber(value);
+			if (value === null) continue;
+		}
+
+		// Arrives as text ("-20"); kept as a whole number from -50 to 50
+		if (field.type === "brightness") {
+			value = brightnessNumber(value);
 			if (value === null) continue;
 		}
 

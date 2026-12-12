@@ -29,6 +29,7 @@ const warned = new Set();
 
 const { cleanAsk } = require("./ask-first");
 const { sliderNumber } = require("./slider-field");
+const { brightnessNumber } = require("./brightness-field");
 
 function warnOnce(message) {
 	if (warned.has(message)) {
@@ -144,6 +145,18 @@ function usableFields(owner, fields) {
 				clean = rest;
 			} else if ("default" in field) {
 				clean = { ...clean, default: sliderNumber(field.default) };
+			}
+		}
+
+		// A brightness setting (brightness-field.js): a default from -50
+		// to 50, or none, and it starts at Original
+		if (field.type === "brightness" && "default" in field) {
+			if (brightnessNumber(field.default) === null) {
+				warnOnce(`${owner}: setting "${field.key}" has a brightness default that isn't a number from -50 to 50, so it starts at Original.`);
+				const { default: dropped, ...rest } = clean;
+				clean = rest;
+			} else {
+				clean = { ...clean, default: brightnessNumber(field.default) };
 			}
 		}
 
