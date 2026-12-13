@@ -40,8 +40,14 @@ const CLIENT_SCRIPT = `<script>
 		// exists, can be given a kind of notification of its own.
 		const isOmniView = Boolean(window.OmniView);
 
+		// The small copy of the face on its theme page in Settings
+		// (unreleased, after 2.0.2) opens it with ?omnicore-preview. It
+		// isn't a screen: it isn't counted as one, and gets no
+		// notifications, but it reloads with the face like any screen.
+		const isPreview = /[?&]omnicore-preview([=&]|$)/.test(location.search);
+
 		const events = new EventSource(
-			isOmniView ? "/events?client=omniview" : "/events"
+			isPreview ? "/events?client=preview" : isOmniView ? "/events?client=omniview" : "/events"
 		);
 		let everConnected = false;
 
@@ -109,17 +115,25 @@ function attachEvents(app, face) {
 		// `?client=omniview`; an ordinary browser tab sends nothing,
 		// because nothing tells it to. Kept for when OmniView gets
 		// notifications of its own; today every display is treated alike.
+		//
+		// The preview of the face on its theme page in Settings says
+		// `?client=preview`. It isn't a screen: it isn't counted, and
+		// notifications don't go to it (see pushToFace).
 		const listener = {
 			res: res,
-			isOmniView: req.query.client === "omniview"
+			isOmniView: req.query.client === "omniview",
+			isPreview: req.query.client === "preview"
 		};
 
 		connections.get(face.id).add(listener);
 
 		// A display arriving is the moment "nobody was watching" stops
-		// being true, so anything held for this face goes out now.
+		// being true, so anything held for this face goes out now. A
+		// preview isn't anyone watching.
 		// Required lazily to avoid a circular import.
-		setImmediate(() => require("./notifications").releaseHeld(face.id));
+		if (!listener.isPreview) {
+			setImmediate(() => require("./notifications").releaseHeld(face.id));
+		}
 
 		// Clean up when the browser closes the tab or navigates away
 		// (The face's list is gone already when the face was deleted: see
@@ -178,6 +192,12 @@ function pushToFace(faceId, eventName, data, options) {
 			continue;
 		}
 
+		// A preview in Settings isn't a screen: a notification is for the
+		// people in front of real ones
+		if (listener.isPreview && eventName === "notification") {
+			continue;
+		}
+
 		listener.res.write(payload);
 		sent += 1;
 	}
@@ -191,9 +211,16 @@ function pushToFace(faceId, eventName, data, options) {
 // connections is counting the screens -- nothing has to report in
 // separately. A screen that's switched off or has lost its network drops
 // out of the count once its connection closes.
+// The preview on the face's theme page in Settings isn't one.
 function displayCount(faceId) {
 	const listeners = connections.get(faceId);
-	return listeners ? listeners.size : 0;
+	let count = 0;
+
+	for (const listener of listeners || []) {
+		if (!listener.isPreview) count += 1;
+	}
+
+	return count;
 }
 
 // Everything Core injects into a page, in one block: the reload

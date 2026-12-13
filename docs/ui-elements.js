@@ -885,6 +885,22 @@ const sections = [
 				code: '// in a settings.json\n{ "key": "wallpaperBrightness", "label": "Wallpaper brightness", "type": "brightness" }\n\n// what it draws\n<div class="brightness-field">\n\t<div class="slider-head"><label>Wallpaper brightness <span class="muted brightness-reading">Original</span></label></div>\n\t<input type="range" min="-50" max="50" step="1" value="0" data-type="brightness">\n</div>'
 			},
 			{
+				id: "compact-settings",
+				title: "Compact settings",
+				sel: ".setting-head · .setting-line · .setting-choices · .setting-swatches",
+				desc: "How a face's theme page draws a theme's settings (renderFields in admin-face.js, its \"compact\" look): denser than a widget's page, so more fits side by side. A setting's help sits behind an ⓘ by its name (<b>.setting-head</b>). An on/off switch sits at the end of its name's line (<b>.setting-line</b>). A select with two to six short choices is a row of buttons across the box (<b>.setting-choices</b>, the .tabs look), and one whose settings file gives its choices <code>swatches</code> is a row of colour chips (<b>.setting-swatches</b>, the .tint-chips look); either keeps what's picked in a hidden input, so saving and <code>showWhen</code> read it like a dropdown. A setting named the same as its box leaves its name to the box's heading.",
+				demo: '<div style="max-width:24em"><div class="field setting-line"><label for="demo-gentle">Gentle motion</label><span class="info-tip" tabindex="0" role="button" aria-label="About Gentle motion"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span class="info-bubble" role="tooltip">Tiles take their time turning.</span></span><input id="demo-gentle" type="checkbox" role="switch" checked></div><div class="field"><label>Rows</label><div class="tabs setting-choices" role="group" aria-label="Rows"><button type="button" class="tab-btn">4</button><button type="button" class="tab-btn active" aria-pressed="true">5</button><button type="button" class="tab-btn">6</button></div></div><div class="field"><label>Accent colour</label><div class="tint-chips setting-swatches" role="group" aria-label="Accent colour"><button type="button" class="tint-chip active" aria-label="Blue"><span class="tint-swatch" style="--colour:#0078d7"></span></button><button type="button" class="tint-chip" aria-label="Teal"><span class="tint-swatch" style="--colour:#00b294"></span></button></div></div></div>',
+				code: '// in a settings.json\n{ "key": "accent", "type": "select", "group": "Tiles",\n  "options": ["Blue", "Teal"],\n  "swatches": { "Blue": "#0078d7", "Teal": "#00b294" } }\n\n// what it draws on the theme page\n<input type="hidden" data-key="accent" data-type="select" value="Blue">\n<div class="tint-chips setting-swatches" role="group">\n\t<button type="button" class="tint-chip active" data-choice="Blue" aria-pressed="true">…</button>\n</div>'
+			},
+			{
+				id: "theme-layout",
+				title: "A face's theme page",
+				sel: ".theme-layout > .theme-side · .theme-main · .face-preview",
+				desc: "A face's theme page, laid out for a wide screen. <b>.theme-side</b> on the left stays in view: <b>.face-preview</b>, the face itself in a frame (opened with <code>?omnicore-preview</code>, so it isn't counted as a screen and gets no notifications), drawn at 1920 x 1080 and scaled to the box by <code>--preview-scale</code>, then the theme's name and Change theme. <b>.theme-main</b> on the right: a box for each <code>group</code> in the theme's settings.json, in .masonry columns, drawn as Compact settings, then Save. Narrower than 70em it's one column, the preview first.",
+				demo: '<div class="theme-layout" style="max-width:40em"><div class="theme-side"><div class="segment" style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center">The face</div></div><div class="theme-main"><div class="segment"><h2>Tiles</h2>…</div></div></div>',
+				code: '<div class="theme-layout">\n\t<div class="theme-side">\n\t\t<div class="segment face-preview"><iframe aria-hidden="true" tabindex="-1"></iframe></div>\n\t\t<div class="segment">…name, Change theme…</div>\n\t</div>\n\t<div class="theme-main">\n\t\t<div class="masonry" data-masonry="44:2">…a .segment per group…</div>\n\t\t<button class="glass glass-block">Save</button>\n\t</div>\n</div>'
+			},
+			{
 				id: "search",
 				title: "Search row and results",
 				sel: ".search-row · .result",

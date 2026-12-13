@@ -489,6 +489,52 @@ function settingsPagesCss() {
 
 	.bento-row { display: grid; gap: 14px; grid-template-columns: 1fr; }
 
+	/* A face's theme page (unreleased, after 2.0.2), laid out for a wide
+	   screen: .theme-side on the left (the copy of the face and the
+	   theme's name), .theme-main on the right (the settings in boxes, in
+	   .masonry columns, then Save). The left side stays in view while the
+	   right one scrolls. Narrower than 70em, one column, the left side
+	   first. Wider than a .bento, since there's more side by side. */
+	.theme-layout {
+		width: 100%;
+		max-width: clamp(62em, 92vw, 120em);
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+		align-items: start;
+	}
+
+	.theme-side, .theme-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+	.theme-main .masonry, .theme-main .masonry-column { gap: 14px; }
+	.theme-main .segment .field:last-child { margin-bottom: 0; }
+
+	/* The copy of the face: the face's own page in a frame, drawn at
+	   1920 x 1080 and scaled to the box's width (--preview-scale, which
+	   the page keeps up to date). Only to look at: a click goes nowhere. */
+	.face-preview {
+		position: relative;
+		aspect-ratio: 16 / 9;
+		padding: 0;
+		overflow: hidden;
+	}
+
+	@media (min-width: 70em) {
+		.theme-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+		.theme-side { position: sticky; top: 3em; }
+	}
+
+	.face-preview iframe {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 1920px;
+		height: 1080px;
+		border: 0;
+		transform-origin: 0 0;
+		transform: scale(var(--preview-scale, 0.3));
+		pointer-events: none;
+	}
+
 	/* The boxes and their headings are .segment, from ui-theme.js. Only
 	   how a description sits inside one is particular to the settings
 	   pages. */
@@ -4638,6 +4684,21 @@ ${FLOATING_CSS}
 	}
 
 	.field { margin-bottom: 20px; }
+
+	/* A compact settings form (a face's theme page, see renderFields in
+	   admin-face.js): help sits behind an ⓘ by the setting's name
+	   (.setting-head), an on/off switch at the end of its name's line
+	   (.setting-line), and a few short choices as a row of buttons
+	   across the box (.setting-choices, the .tabs look) or colour chips
+	   (.setting-swatches, the .tint-chips look). */
+	.setting-head { display: flex; align-items: center; gap: 0.35em; margin-bottom: 8px; }
+	.setting-head label { margin-bottom: 0; }
+	.setting-line { display: flex; align-items: center; gap: 0.35em; }
+	.setting-line label { margin-bottom: 0; }
+	.setting-line input[role="switch"] { margin-left: auto; flex: none; }
+	.setting-choices { display: flex; width: 100%; }
+	.setting-choices .tab-btn { flex: 1; min-width: 0; }
+	.setting-swatches { gap: 6px; }
 	.help { font-size: 0.75em; color: var(--fg-muted); margin-top: 6px; }
 	/* Quieter words under or beside something, saying why or what to
 	   expect. One for every page since 2.0.0's central theme (the

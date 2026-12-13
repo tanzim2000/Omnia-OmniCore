@@ -93,7 +93,10 @@ test("every page under a face is segments, with a way back up", async () => {
 		const page = await html(url);
 
 		assert.equal(page.status, 200, `${url} answered ${page.status}`);
-		assert.ok(page.text.includes('class="bento'), `${url} isn't a bento`);
+		// A face's theme page has a wide layout of its own (unreleased,
+		// after 2.0.2): the face beside its settings
+		const layout = url === `${base}/theme` ? 'class="theme-layout' : 'class="bento';
+		assert.ok(page.text.includes(layout), `${url} isn't a ${layout.slice(7)}`);
 		assert.ok(page.text.includes('class="segment'), `${url} isn't segments`);
 		assert.ok(!page.text.includes('class="tile'), `${url} still has the old box name`);
 		assert.ok(!page.text.includes('class="panel'), `${url} still has old plain blocks`);

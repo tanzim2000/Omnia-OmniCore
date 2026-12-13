@@ -479,15 +479,137 @@ function fieldAttributes(field) {
 	return condition + widgetTypes.widgetsAttribute(field);
 }
 
-function renderFields(schema, config, context, scope) {
+// A theme's settings in the boxes its settings.json names with "group",
+// in the order each group first appears: [{ name, fields }]. Settings
+// without one share a box with no name (null).
+function settingGroups(schema) {
+	const groups = [];
+
+	for (const field of schema) {
+		const name = field.group || null;
+		let group = groups.find((each) => each.name === name);
+
+		if (!group) {
+			group = { name, fields: [] };
+			groups.push(group);
+		}
+
+		group.fields.push(field);
+	}
+
+	return groups;
+}
+
+// A select whose choices are few and short enough to sit side by side as
+// buttons, on a compact form: two to six of them, none over 14 letters,
+// 32 in all, and none that asks something first (ask-first.js needs the
+// dropdown)
+function isShortChoice(field) {
+	const options = (field.options || []).map(String);
+	const letters = options.reduce((sum, option) => sum + option.length, 0);
+
+	return (
+		options.length >= 2 &&
+		options.length <= 6 &&
+		options.every((option) => option.length <= 14) &&
+		letters <= 32 &&
+		!field.ask
+	);
+}
+
+// A select drawn as buttons or colour chips, on a compact form (since
+// unreleased, after 2.0.2): what was picked is kept in a hidden input,
+// which is what saving and showWhen read, like a dropdown's value.
+// CHOICES_SCRIPT moves it when a button is pressed.
+//
+//   swatches  colour chips (.tint-chip, as Appearance draws its tints),
+//             each named for a screen reader and on hover; an option
+//             without a colour shows its name
+//   otherwise a row of buttons, as Appearance's Back button switch
+function choicesHtml(field, value, owner, label) {
+	const options = (field.options || []).map(String);
+	const picked = options.includes(String(value)) ? String(value) : options[0] || "";
+	const store =
+		`<input type="hidden" data-key="${escapeHtml(field.key)}" data-scope="${owner}" ` +
+		`data-type="select" value="${escapeHtml(picked)}">`;
+
+	const buttons = options
+		.map((option) => {
+			const on = option === picked;
+			const colour = field.swatches && field.swatches[option];
+
+			if (field.swatches) {
+				return (
+					`<button type="button" class="tint-chip${on ? " active" : ""}" data-choice="${escapeHtml(option)}" ` +
+					`aria-pressed="${on}" title="${escapeHtml(option)}" aria-label="${escapeHtml(option)}">` +
+					(colour
+						? `<span class="tint-swatch" style="--colour:${escapeHtml(colour)}"></span>`
+						: `<span>${escapeHtml(option)}</span>`) +
+					"</button>"
+				);
+			}
+
+			return (
+				`<button type="button" class="tab-btn${on ? " active" : ""}" data-choice="${escapeHtml(option)}" ` +
+				`aria-pressed="${on}">${escapeHtml(option)}</button>`
+			);
+		})
+		.join("");
+
+	const holder = field.swatches ? "tint-chips setting-swatches" : "tabs setting-choices";
+
+	return `${store}<div class="${holder}" role="group" aria-label="${escapeHtml(label)}">${buttons}</div>`;
+}
+
+// What the buttons and chips of choicesHtml do: the one pressed is picked,
+// its value goes into the field's hidden input, and a "change" tells
+// whatever listens (showWhen, see conditionalScript)
+const CHOICES_SCRIPT = `
+	document.addEventListener("click", function (event) {
+		const button = event.target.closest("[data-choice]");
+		if (!button) return;
+
+		const field = button.closest(".field");
+		const store = field && field.querySelector('input[type="hidden"][data-key]');
+		if (!store) return;
+
+		store.value = button.dataset.choice;
+
+		for (const other of button.parentElement.querySelectorAll("[data-choice]")) {
+			const on = other === button;
+			other.classList.toggle("active", on);
+			other.setAttribute("aria-pressed", on ? "true" : "false");
+		}
+
+		store.dispatchEvent(new Event("change"));
+	});
+`;
+
+// `look` is "compact" for a face's theme page (unreleased, after 2.0.2):
+// every help line behind an ⓘ by its setting's name, an on/off switch at
+// the end of its name's line, and a select with a few short choices as a
+// row of buttons (or colour chips, when the settings file gives its
+// choices `swatches`). Otherwise every setting has its name above it and
+// its help under it, as on a widget's page.
+function renderFields(schema, config, context, scope, look) {
 	const owner = scope || "module";
+	const compact = look === "compact";
 
 	return schema
 		.map((field) => {
 			const value = config[field.key];
-			const help = field.help
+
+			// The refresh setting is worded by Core, the same for every
+			// module: "Refresh every [ 10 ] minutes"
+			const label =
+				owner === "module" && isRefreshField(field)
+					? "Refresh every"
+					: field.label || field.key;
+
+			const help = field.help && !compact
 				? `<div class="help">${escapeHtml(field.help)}</div>`
 				: "";
+			const tip = field.help && compact ? infoTip(field.help, "About " + label) : "";
 
 			let input;
 
@@ -605,7 +727,7 @@ function renderFields(schema, config, context, scope) {
 			} else if (field.type === "brightness") {
 				// Like Picture brightness on Appearance: the name with its
 				// reading, then the slider (brightness-field.js)
-				input = brightnessField.brightnessFieldHtml(field, value, owner, escapeHtml);
+				input = brightnessField.brightnessFieldHtml(field, value, owner, escapeHtml, tip);
 			} else if (field.type === "boolean") {
 				input =
 					`<input type="checkbox" role="switch" data-key="${escapeHtml(field.key)}" ` +
@@ -615,6 +737,8 @@ function renderFields(schema, config, context, scope) {
 				// The Guest Wi-Fi widget's "Add a network around you" (only a
 				// built-in widget gets this far with it: module-config.js)
 				input = networkPage.addNetworkButtonHtml(field, escapeHtml);
+			} else if (field.type === "select" && compact && (field.swatches || isShortChoice(field))) {
+				input = choicesHtml(field, value, owner, label);
 			} else if (field.type === "select") {
 				const options = (field.options || [])
 					.map(
@@ -671,16 +795,30 @@ function renderFields(schema, config, context, scope) {
 			// When it's shown: see fieldAttributes below
 			const attributes = fieldAttributes(field);
 
-			// The refresh setting is worded by Core, the same for every
-			// module: "Refresh every [ 10 ] minutes"
-			const label =
-				owner === "module" && isRefreshField(field)
-					? "Refresh every"
-					: field.label || field.key;
+			// Compact, an on/off switch sits at the end of its name's line
+			if (compact && field.type === "boolean") {
+				const id = `setting-${escapeHtml(field.key)}`;
+
+				return `
+				<div class="field setting-line"${attributes}>
+					<label for="${id}">${escapeHtml(label)}</label>${tip}
+					${input.replace("<input ", `<input id="${id}" `)}
+				</div>`;
+			}
 
 			// A brightness setting draws its own name, with its reading
-			// beside it, so it doesn't get a second one above
-			const heading = field.type === "brightness" ? "" : `<label>${escapeHtml(label)}</label>`;
+			// beside it (and its ⓘ), so it doesn't get a second one above.
+			// Compact, the ⓘ sits by the name, and a setting named the same
+			// as its box (Background in a box called Background) leaves its
+			// name to the box's heading.
+			const namedByBox =
+				compact && !tip && field.group && String(label).toLowerCase() === field.group.toLowerCase();
+			const heading =
+				field.type === "brightness" || namedByBox
+					? ""
+					: tip
+					? `<div class="setting-head"><label>${escapeHtml(label)}</label>${tip}</div>`
+					: `<label>${escapeHtml(label)}</label>`;
 
 			return `
 				<div class="field"${attributes}>
@@ -6164,6 +6302,13 @@ function startAdminFace() {
 	// Changing the theme is a separate page. It replaces the entire
 	// dashboard, so it shouldn't sit one stray click away from a settings
 	// form you haven't saved yet.
+	//
+	// Laid out for a wide screen (unreleased, after 2.0.2): on the left, a
+	// small copy of the face as its screens show it, live, with the
+	// theme's name and Change theme under it; on the right, the theme's
+	// settings in boxes, one for each "group" its settings.json names,
+	// in columns (.masonry), drawn compact (see renderFields), and Save.
+	// On a narrow screen it's one column, the copy of the face first.
 	app.get("/faces/:id/theme", async (req, res) => {
 		const face = faceStore.findFace(Number(req.params.id));
 
@@ -6179,8 +6324,38 @@ function startAdminFace() {
 			(face.themeConfigs || {})[face.theme]
 		);
 
+		const context = {
+			instances: face.instances,
+			labels: await labelsFor(face.instances)
+		};
+
+		// The settings in their boxes, in the order each group first
+		// appears. Settings without a group share a box, which has no
+		// heading when it's the only one, and is called Settings when
+		// there are others.
+		const groups = settingGroups(schema);
+		const boxes = groups
+			.map((group) => {
+				const heading = group.name
+					? `<h2>${escapeHtml(group.name)}</h2>`
+					: groups.length > 1
+					? "<h2>Settings</h2>"
+					: "";
+
+				return `<div class="segment" data-setting-group>${heading}${renderFields(group.fields, config, context, undefined, "compact")}</div>`;
+			})
+			.join("");
+
 		const body = `
-			<div class="bento">
+			<div class="theme-layout">
+				<div class="theme-side">
+				${
+					face.theme
+						? `<div class="segment face-preview" id="preview" data-port="${face.id}">
+					<iframe aria-hidden="true" tabindex="-1"></iframe>
+				</div>`
+						: ""
+				}
 				<div class="segment">
 					<h1>${escapeHtml(manifest.name)}</h1>
 					<p class="lede">${escapeHtml(
@@ -6193,25 +6368,82 @@ function startAdminFace() {
 						<span>${face.theme ? "Use a different theme on this face" : "Pick the theme this face shows"}</span>
 					</a>
 				</div>
-				<div class="segment">
-					${
-						schema.length
-							? renderFields(schema, config, {
-									instances: face.instances,
-									labels: await labelsFor(face.instances)
-							  }) +
-							  '<button class="glass glass-block" id="save">Save</button>' +
-							  '<p class="status" id="status"></p>'
-							: '<div class="empty">This theme has nothing to configure.</div>'
-					}
+				</div>
+				<div class="theme-main">
+				${
+					schema.length
+						? `<div class="masonry" data-masonry="44:2">${boxes}</div>` +
+						  '<button class="glass glass-block" id="save">Save</button>' +
+						  '<p class="status" id="status"></p>'
+						: '<div class="segment"><div class="empty">This theme has nothing to configure.</div></div>'
+				}
 				</div>
 			</div>`;
 
+		// The copy of the face: the face's own page, at its own address,
+		// drawn at 1920 x 1080 and scaled down to fit (--preview-scale).
+		// It says it's a preview (?omnicore-preview), so it isn't counted
+		// as a screen and gets no notifications (face-events.js). It
+		// reloads by itself when the face changes, as every screen does,
+		// so after Save it shows what was saved.
+		const previewScript = `
+			(function () {
+				const preview = document.getElementById("preview");
+				if (!preview) return;
+
+				const frame = preview.querySelector("iframe");
+				frame.src = location.protocol + "//" + location.hostname + ":" + preview.dataset.port + "/?omnicore-preview";
+
+				function fit() {
+					preview.style.setProperty("--preview-scale", String(preview.clientWidth / 1920));
+				}
+
+				fit();
+				if (window.ResizeObserver) new ResizeObserver(fit).observe(preview);
+				else window.addEventListener("resize", fit);
+			})();
+		`;
+
 		const script = schema.length
 			? `
+			${previewScript}
 			${conditionalScript}
 			${priorityScript}
 			${locationScript}
+			${CHOICES_SCRIPT}
+			${MASONRY_SCRIPT}
+
+			// A box whose settings are all hidden for now (showWhen) is
+			// hidden too, and the columns are laid out again when a box
+			// comes or goes. Laid out first with the boxes as they start.
+			const boxes = Array.prototype.slice.call(document.querySelectorAll("[data-setting-group]"));
+
+			function hideEmptyBoxes() {
+				let changed = false;
+
+				for (const box of boxes) {
+					const empty = !box.querySelector(".field:not([hidden])");
+					if (box.hidden !== empty) {
+						box.hidden = empty;
+						changed = true;
+					}
+				}
+
+				return changed;
+			}
+
+			hideEmptyBoxes();
+			const columns = OmniMasonry.mount(document.querySelector(".theme-main .masonry"));
+
+			// Once everything on the page is in, the boxes are at their
+			// real heights: lay them out again from those
+			window.addEventListener("load", columns.layout);
+
+			for (const control of document.querySelectorAll("[data-key]")) {
+				control.addEventListener("change", function () {
+					if (hideEmptyBoxes()) columns.layout();
+				});
+			}
 
 			document.getElementById("save").addEventListener("click", async function () {
 				const button = this;
@@ -6248,7 +6480,7 @@ function startAdminFace() {
 				button.disabled = false;
 			});
 		`
-			: "";
+			: previewScript;
 
 		res.send(page(manifest.name, body, script, "", `/faces/${face.id}`));
 	});

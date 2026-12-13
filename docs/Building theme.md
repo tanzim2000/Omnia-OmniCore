@@ -505,6 +505,39 @@ Appearance tab. You get `themeConfig.wallpaperBrightness` as a whole number from
 filter: brightness(calc((100 + var(--brightness)) / 100));
 ```
 
+**On the face's theme page** (unreleased, after 2.0.2) your settings sit
+beside a live copy of the face, in boxes. Two things in settings.json shape
+that page, and nothing else:
+
+- **`group`** puts a setting in a box with that name. Boxes come in the
+  order each group first appears; settings without one share a box. Keep
+  them few and plain: "Tiles", "Background", "Motion".
+- **`swatches`** on a `select` draws its choices as colour chips rather
+  than words, each named on hover and for a screen reader:
+
+```json
+{ "key": "accent", "label": "Accent colour", "type": "select", "group": "Tiles",
+  "options": ["Blue", "Teal"], "swatches": { "Blue": "#0078d7", "Teal": "#00b294" } }
+```
+
+The page is compact on its own: `help` goes behind an ⓘ by the setting's
+name, a `boolean` is a switch at the end of its name's line, and a `select`
+with two to six short choices (up to 14 letters each) is a row of buttons.
+So short option names pay off: "Accent | Vivid | Overall" sits in a row,
+"Wallpaper's vivid colour" makes it a dropdown. A setting named the same as
+its box ("Background" in Background) leaves its name to the box. What your
+theme receives doesn't change: still the option's text.
+
+The copy of the face beside them is your page, opened small, and its
+`<html>` carries `data-omnicore-preview`. Numbers and words are only noise
+at that size, so consider drawing a simpler version there: the look your
+settings change (colours, sizes, the wallpaper, motion), without the data.
+It also saves asking every module for content no one can read.
+
+```js
+const preview = document.documentElement.hasAttribute("data-omnicore-preview");
+```
+
 **`showWhen: { key, equals }`** hides a field unless another field on the
 same form currently has a matching value (`equals` can be a string or an
 array of strings). It's how you avoid showing a gradient's second colour

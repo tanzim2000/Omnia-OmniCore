@@ -503,6 +503,16 @@ function startFace(face) {
 					? html.replace(opening[0], opening[0] + curtain)
 					: curtain + html;
 
+				// The small copy of the face on its theme page in Settings
+				// (unreleased, after 2.0.2) is opened with ?omnicore-preview.
+				// It's marked on <html> before anything runs, so the theme
+				// can draw a simpler version of itself there: the look,
+				// without the data no one can read at that size.
+				if ("omnicore-preview" in req.query) {
+					const root = html.match(/<html[^>]*>/i);
+					if (root) html = html.replace(root[0], root[0].replace(/>$/, " data-omnicore-preview>"));
+				}
+
 				if (html.includes("</body>")) {
 					html = html.replace("</body>", injected + "\n</body>");
 				} else {

@@ -153,7 +153,7 @@ until the Marketplace puts something in them.
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `face-store.js`            | Reads/writes `data/faces.json`. Creating and deleting faces, instances, port assignment. The only thing that touches face data on disk. Also how a face is named for people: by its ID ("Face 001"), never its port, with its ports written out as "Outport 4001 · Inport 2001".                                                                                                                                                                                                                                                                                                                                              |
 | `face-loader.js`           | Starts a face as an Express server on its port. Owns `/identity`, `/api/:instanceId`, theme serving, client-script injection.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `face-events.js`           | Server-Sent Events. Pushes `face-changed` to displays, and `face-deleted` (which sends them to the welcome face) when a face is deleted. Holds the client script that gets injected into theme pages (and the fallback screen). Counts a face's open connections, which is how many screens are showing it (`displayCount`, the "Showing on" line on a face's page).                                                                                                                                                                                                                                                                                                                               |
+| `face-events.js`           | Server-Sent Events. Pushes `face-changed` to displays, and `face-deleted` (which sends them to the welcome face) when a face is deleted. Holds the client script that gets injected into theme pages (and the fallback screen). Counts a face's open connections, which is how many screens are showing it (`displayCount`, the "Showing on" line on a face's page). The copy of the face on its theme page in Settings connects with `?client=preview` (the page itself is opened with `?omnicore-preview`): it isn't counted, gets no notifications and doesn't release held ones, but reloads with the face.                                                                                                                                                                                                                                                                                                                               |
 | `notifications.js`         | Notifications: who receives one, how long it stays, and the overlay that draws it (frosted boxes: the source on top, the Markdown body, a QR box for each of up to two links, a capped waiting line).                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `markdown.js`              | The small Markdown subset a notification's description is rendered from, tables included. Escapes everything first; no links.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `schema-fields.js`         | Cleans a list of fields read from a module's or theme's JSON: drops a `null`, a field with no key, a choice that isn't text. Used wherever those files are read.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -1391,6 +1391,35 @@ that range on the way in and out. It's meant for the browser's
 reader says follow the knob (`CONTROLS_SCRIPT`). `core/brightness-field.js`
 cleans, holds and draws it; because its name sits in the control, with the
 reading, the form leaves out the usual label above it.
+
+### A face's theme page (unreleased, after 2.0.2)
+
+`/faces/:id/theme` is laid out for a wide screen (`.theme-layout`). On the
+left, kept in view as the page scrolls: a copy of the face, its own page in
+a frame at 1920 x 1080 scaled to the box (`?omnicore-preview`, see
+`face-events.js`), so a saved change shows there as on every screen, and its `<html>` is
+marked `data-omnicore-preview` for the theme to draw a simpler version;
+then
+the theme's name and Change theme. On the right: the theme's settings in a
+box for each `group` its settings.json names, in the order each first
+appears (settings without one share a box, called Settings when there are
+others), in `.masonry` columns, then Save. A box whose settings are all
+hidden by `showWhen` is hidden, and the columns are laid out again. Under
+70em it's one column, the face first.
+
+The settings are drawn compact (`renderFields(..., "compact")`): help
+behind an ⓘ by the name, an on/off switch at the end of its name's line, a
+select with two to six short choices (14 letters each, 32 in all, none that
+asks first) as a row of buttons, and a select with `swatches` as colour
+chips. Buttons and chips keep the choice in a hidden input
+(`CHOICES_SCRIPT`), so saving and `showWhen` read it like a dropdown. A
+setting named like its box leaves the name to the box's heading. Widget
+pages and the wizards draw settings as before.
+
+```json
+{ "key": "accent", "label": "Accent colour", "type": "select", "group": "Tiles",
+  "options": ["Blue", "Teal"], "swatches": { "Blue": "#0078d7", "Teal": "#00b294" } }
+```
 
 ### Priority fields
 

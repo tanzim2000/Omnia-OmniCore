@@ -70,6 +70,12 @@ function isChoice(value) {
 //              only non-empty text is kept
 //   default    a slider's starting point: a number from 0 to 100, or it's
 //              taken off and the slider starts in the middle
+//   group      which box the setting goes in on a face's theme page
+//              (unreleased, after 2.0.2): non-empty text, trimmed, or it's
+//              taken off and the setting goes in the box for the rest
+//   swatches   a select's options as colours, drawn as colour chips on a
+//              face's theme page (unreleased, after 2.0.2): only entries
+//              for real options, each a colour like #0078d7
 function usableFields(owner, fields) {
 	if (!Array.isArray(fields)) {
 		return [];
@@ -158,6 +164,39 @@ function usableFields(owner, fields) {
 			} else {
 				clean = { ...clean, default: brightnessNumber(field.default) };
 			}
+		}
+
+		if ("group" in field) {
+			if (typeof field.group === "string" && field.group.trim()) {
+				clean = { ...clean, group: field.group.trim() };
+			} else {
+				warnOnce(`${owner}: setting "${field.key}" has a "group" that isn't a name, so it goes with the settings that have none.`);
+				const { group, ...rest } = clean;
+				clean = rest;
+			}
+		}
+
+		if ("swatches" in field) {
+			const given = field.swatches;
+			const options = (Array.isArray(clean.options) ? clean.options : []).map(String);
+			const swatches = {};
+
+			if (field.type === "select" && given && typeof given === "object" && !Array.isArray(given)) {
+				for (const [option, colour] of Object.entries(given)) {
+					if (options.includes(option) && typeof colour === "string" && /^#[0-9a-fA-F]{6}$/.test(colour)) {
+						swatches[option] = colour;
+					}
+				}
+			}
+
+			const wanted = given && typeof given === "object" ? Object.keys(given).length : -1;
+
+			if (Object.keys(swatches).length !== wanted) {
+				warnOnce(`${owner}: setting "${field.key}" had swatches that aren't one of its choices with a colour like #0078d7; those were skipped.`);
+			}
+
+			const { swatches: dropped, ...rest } = clean;
+			clean = Object.keys(swatches).length ? { ...rest, swatches } : rest;
 		}
 
 		kept.push(clean);

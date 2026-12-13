@@ -86,7 +86,9 @@ function brightnessWords(value) {
 //   value   the stored value (any of the shapes brightnessValue accepts)
 //   owner   "module" or "theme", for data-scope
 //   escape  the page's own HTML escaping
-function brightnessFieldHtml(field, value, owner, escape) {
+//   tip     optional: an ⓘ with the setting's help (ui-theme.js infoTip),
+//           put right after its name, as a face's theme page does
+function brightnessFieldHtml(field, value, owner, escape, tip) {
 	// Held to -50..50, its default (then Original) when unusable: the same
 	// as brightnessValue, repeated here because this function travels alone
 	function usable(raw) {
@@ -109,7 +111,7 @@ function brightnessFieldHtml(field, value, owner, escape) {
 
 	return (
 		'<div class="brightness-field">' +
-		'<div class="slider-head"><label>' + escape(name) +
+		'<div class="slider-head"><label>' + escape(name) + (tip ? " " + tip : "") +
 		' <span class="muted brightness-reading">' + words + "</span></label></div>" +
 		'<input type="range" min="-50" max="50" step="1" data-key="' + escape(field.key) + '" ' +
 		'data-scope="' + escape(owner) + '" data-type="brightness" value="' + at + '" ' +
