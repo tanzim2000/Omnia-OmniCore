@@ -489,20 +489,20 @@ function settingsPagesCss() {
 
 	.bento-row { display: grid; gap: 14px; grid-template-columns: 1fr; }
 
-	/* A face's theme page (unreleased, after 2.0.2). A docked page (see
-	   body.docked): the window's height, never scrolling itself, with
-	   Save in the dock at the bottom.
+	/* A face's theme page (unreleased, after 2.0.2). The page scrolls as
+	   any page does, and some things float in place while the settings
+	   go by under them.
 
 	   Landscape: .theme-side on the left (the copy of the face and the
-	   theme's name) stays where it is; .theme-main on the right (the
-	   settings in boxes, in .masonry columns) is the only thing that
-	   scrolls.
+	   theme's name) floats where it is; .theme-main on the right (the
+	   settings in boxes, in .masonry columns) scrolls with the page.
 
-	   Portrait (or too narrow for two columns): one column that scrolls
-	   as a whole, the copy of the face pinned at its top, so it's always
-	   in sight as the settings go by under it. Pinning the name's box
-	   too would leave the settings a sliver of the screen.
+	   Portrait (or too narrow for two columns): one column, the copy of
+	   the face floating at the top. The name's box scrolls away with the
+	   settings, or they'd have a sliver of the screen.
 
+	   Save (.floating-save) floats at the bottom either way, as the Back
+	   button does, with room left under the last box to scroll it clear.
 	   Wider than a .bento, since there's more side by side. */
 	.theme-layout {
 		width: 100%;
@@ -511,36 +511,34 @@ function settingsPagesCss() {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 14px;
-		align-content: start;
+		align-items: start;
+		padding-bottom: 6em;
 	}
-
-	body.docked .theme-layout { flex: 1 1 auto; min-height: 0; }
 
 	.theme-side, .theme-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 	.theme-main .masonry, .theme-main .masonry-column { gap: 14px; }
 	.theme-main .segment .field:last-child { margin-bottom: 0; }
 
-	/* Thin, quiet scrollbars, like the rest of a docked page */
-	.theme-layout, .theme-side, .theme-main {
-		scrollbar-width: thin;
-		scrollbar-color: var(--scroll-thumb) transparent;
-	}
-
 	@media (orientation: portrait), (max-width: 56em) {
-		.theme-layout { overflow-y: auto; }
 		.theme-side { display: contents; }
-		.theme-layout .face-preview { position: sticky; top: 0; z-index: 2; }
+		.theme-layout .face-preview { position: sticky; top: 0.75em; z-index: 3; }
 	}
 
 	@media (orientation: landscape) and (min-width: 56em) {
-		.theme-layout {
-			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-			grid-template-rows: minmax(0, 1fr);
-			align-items: stretch;
-		}
+		.theme-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+		.theme-side { position: sticky; top: 3em; z-index: 3; }
+	}
 
-		.theme-side { min-height: 0; overflow-y: auto; }
-		.theme-main { min-height: 0; overflow-y: auto; padding-right: 0.25em; }
+	/* "translate" rather than "transform", so the Save button's own shake
+	   (.failed) doesn't knock it off the middle */
+	.floating-save {
+		position: fixed;
+		left: 50%;
+		bottom: 1.25em;
+		translate: -50% 0;
+		z-index: 20;
+		width: min(26em, calc(100vw - 11em));
+		min-height: 3.2em;
 	}
 
 	/* The copy of the face: the face's own page in a frame, drawn at
@@ -927,6 +925,11 @@ function settingsPagesCss() {
 
 		body.docked.back-br .page-dock .dock { width: 100%; }
 	}
+
+	/* The colour box's pop-up (pickColour in DIALOG_SCRIPT): a .modal
+	   with the same .wheel-row as Appearance's Background, a little wider
+	   so the wheel and its side sit side by side */
+	.colour-dialog { max-width: 36em; }
 
 	/* ---------------------------------------------------------------
 	   The Save button (unreleased, after 2.0.2): any button saved
@@ -4802,12 +4805,22 @@ ${FLOATING_CSS}
 	   across the box (.setting-choices, the .tabs look) or colour chips
 	   (.setting-swatches, the .tint-chips look). */
 	.setting-head { display: flex; align-items: center; gap: 0.35em; margin-bottom: 8px; }
-	.setting-head label { margin-bottom: 0; }
+	.setting-head label, .setting-head h2 { margin-bottom: 0; }
 	.setting-line { display: flex; align-items: center; gap: 0.35em; }
 	.setting-line label { margin-bottom: 0; }
 	.setting-line input[role="switch"] { margin-left: auto; flex: none; }
 	.setting-choices { display: flex; width: 100%; }
-	.setting-choices .tab-btn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	/* Little room at the sides, so the words fit even with two columns
+	   of boxes on an upright screen; cut short only as a last resort */
+	.setting-choices .tab-btn {
+		flex: 1;
+		min-width: 0;
+		padding-left: 0.5em;
+		padding-right: 0.5em;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 	.setting-swatches { gap: 6px; }
 	.help { font-size: 0.75em; color: var(--fg-muted); margin-top: 6px; }
 	/* Quieter words under or beside something, saying why or what to
@@ -5961,6 +5974,307 @@ const DIALOG_SCRIPT = `
 	function askDialog(options) {
 		return openDialog(options || {}, true);
 	}
+
+	// THE COLOUR WHEEL (unreleased, after 2.0.2). Every colour in OmniCore
+	// is picked on it: a click on any colour box (<input type="color">)
+	// opens it instead of the browser's own picker, so colours are picked
+	// the same way on every page.
+	//
+	// In the pop-up: the same wheel as Appearance's Background, the hue
+	// around and how strong it is out from the middle, with Brightness,
+	// the colour's code (which can be typed) and quick picks when the
+	// setting gives some ("swatches" in its settings file) beside it.
+	// Done keeps it; Cancel, Escape or a click outside puts back what was
+	// there. The colour box follows the wheel as it moves ("input"
+	// events), so anything showing it live (the theme page's preview)
+	// moves with it; Done sends "change", as the browser's picker does.
+	//
+	// pickColour({ value, title, swatches, onChange }) answers the hex
+	// code picked, or null when it was cancelled.
+
+	// Colours as hue (0 to 360), saturation and brightness (0 to 1)
+	function colourHsvToRgb(h, s, v) {
+		var c = v * s;
+		var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+		var m = v - c;
+		var rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+		return [Math.round((rgb[0] + m) * 255), Math.round((rgb[1] + m) * 255), Math.round((rgb[2] + m) * 255)];
+	}
+
+	function colourRgbToHsv(r, g, b) {
+		r /= 255; g /= 255; b /= 255;
+		var most = Math.max(r, g, b), least = Math.min(r, g, b), range = most - least, h = 0;
+		if (range) {
+			if (most === r) h = ((g - b) / range) % 6;
+			else if (most === g) h = (b - r) / range + 2;
+			else h = (r - g) / range + 4;
+			h *= 60;
+			if (h < 0) h += 360;
+		}
+		return { h: h, s: most ? range / most : 0, v: most };
+	}
+
+	function colourHex(rgb) {
+		return "#" + rgb.map(function (part) { return (part < 16 ? "0" : "") + part.toString(16); }).join("");
+	}
+
+	// "#1e2a44" or "1e2a44" as [30, 42, 68], or null
+	function colourRgb(hex) {
+		var value = String(hex || "").trim().replace(/^#/, "");
+		if (!/^[0-9a-fA-F]{6}$/.test(value)) return null;
+		return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
+	}
+
+	function pickColour(options) {
+		options = options || {};
+
+		return new Promise(function (resolve) {
+			var start = colourRgb(options.value) || [0, 120, 215];
+			var hsv = colourRgbToHsv(start[0], start[1], start[2]);
+
+			var backdrop = document.createElement("div");
+			backdrop.className = "modal-backdrop";
+
+			var panel = document.createElement("div");
+			panel.className = "modal colour-dialog";
+			panel.setAttribute("role", "dialog");
+			panel.setAttribute("aria-modal", "true");
+
+			var title = document.createElement("h2");
+			title.textContent = options.title || "Pick a colour";
+			panel.appendChild(title);
+
+			// The same wheel as Appearance's Background (its .wheel-row): the
+			// ring drawn once at full brightness and darkened by the page
+			// (--brightness), the knob where the colour is, and beside it the
+			// Brightness slider, the colour's code and the quick picks
+			var row = document.createElement("div");
+			row.className = "wheel-row";
+			row.innerHTML =
+				'<div class="wheel" tabindex="0" role="slider" ' +
+				'aria-label="Colour wheel: arrow keys change the colour and how strong it is">' +
+				'<canvas width="440" height="440"></canvas><span class="wheel-knob"></span></div>' +
+				'<div class="wheel-side">' +
+				'<div class="field"><label>Brightness <span class="muted" data-brightness-text></span></label>' +
+				'<input type="range" min="0" max="100" step="1" aria-label="Brightness"></div>' +
+				'<div class="field"><label>Colour code</label>' +
+				'<input type="text" spellcheck="false" autocomplete="off" maxlength="7" aria-label="Colour code"></div>' +
+				"</div>";
+			panel.appendChild(row);
+
+			var wheel = row.querySelector(".wheel");
+			var canvas = row.querySelector("canvas");
+			var knob = row.querySelector(".wheel-knob");
+			var brightness = row.querySelector('input[type="range"]');
+			var brightnessText = row.querySelector("[data-brightness-text]");
+			var hex = row.querySelector('input[type="text"]');
+
+			// Quick picks, from the setting
+			var picks = options.swatches && typeof options.swatches === "object" ? options.swatches : null;
+			if (picks) {
+				var swatches = document.createElement("div");
+				swatches.className = "swatches";
+				swatches.setAttribute("role", "group");
+				swatches.setAttribute("aria-label", "Quick picks");
+				Object.keys(picks).forEach(function (name) {
+					if (!colourRgb(picks[name])) return;
+					var swatch = document.createElement("button");
+					swatch.type = "button";
+					swatch.className = "swatch";
+					swatch.title = name;
+					swatch.setAttribute("aria-label", name);
+					swatch.dataset.swatch = picks[name];
+					swatch.style.setProperty("--colour", picks[name]);
+					swatches.appendChild(swatch);
+				});
+				row.querySelector(".wheel-side").appendChild(swatches);
+			}
+
+			var buttons = document.createElement("div");
+			buttons.className = "buttons dialog-buttons";
+			var cancel = document.createElement("button");
+			cancel.type = "button";
+			cancel.className = "glass";
+			cancel.textContent = "Cancel";
+			var done = document.createElement("button");
+			done.type = "button";
+			done.className = "glass";
+			done.textContent = "Done";
+			buttons.appendChild(cancel);
+			buttons.appendChild(done);
+			panel.appendChild(buttons);
+			backdrop.appendChild(panel);
+			document.body.appendChild(backdrop);
+
+			// Every hue round the edge, grey in the middle, at full
+			// brightness: drawn once, at twice its size on screen
+			(function draw() {
+				var size = canvas.width;
+				var middle = size / 2;
+				var context = canvas.getContext("2d");
+				if (!context) return;
+				var image = context.createImageData(size, size);
+				for (var y = 0; y < size; y++) {
+					for (var x = 0; x < size; x++) {
+						var dx = x - middle, dy = y - middle;
+						var out = Math.sqrt(dx * dx + dy * dy) / middle;
+						var at = (y * size + x) * 4;
+						if (out > 1) { image.data[at + 3] = 0; continue; }
+						var hue = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+						var rgb = colourHsvToRgb(hue, out, 1);
+						image.data[at] = rgb[0];
+						image.data[at + 1] = rgb[1];
+						image.data[at + 2] = rgb[2];
+						image.data[at + 3] = Math.round(Math.min(1, (1 - out) * middle) * 255);
+					}
+				}
+				context.putImageData(image, 0, 0);
+			})();
+
+			function current() {
+				return colourHex(colourHsvToRgb(hsv.h, hsv.s, hsv.v));
+			}
+
+			// The knob, the slider and the code to match, and the colour box
+			// told. "typing" leaves the code alone while it's typed in.
+			function show(typing) {
+				var value = current();
+				var angle = hsv.h * Math.PI / 180;
+				knob.style.setProperty("--knob-x", 50 + Math.cos(angle) * hsv.s * 50 + "%");
+				knob.style.setProperty("--knob-y", 50 + Math.sin(angle) * hsv.s * 50 + "%");
+				knob.style.setProperty("--colour", value);
+				canvas.style.setProperty("--brightness", String(Math.max(0.15, hsv.v)));
+				brightness.value = String(Math.round(hsv.v * 100));
+				brightnessText.textContent = Math.round(hsv.v * 100) + "%";
+				wheel.setAttribute("aria-valuetext", value);
+				if (!typing) hex.value = value;
+				if (window.omniFillRanges) window.omniFillRanges();
+				if (options.onChange) options.onChange(value);
+			}
+
+			function pickAt(event) {
+				var edges = canvas.getBoundingClientRect();
+				var dx = event.clientX - (edges.left + edges.width / 2);
+				var dy = event.clientY - (edges.top + edges.height / 2);
+				hsv.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+				hsv.s = Math.min(1, Math.sqrt(dx * dx + dy * dy) / (edges.width / 2));
+				// Picking on a wheel turned all the way down would pick black
+				if (hsv.v < 0.05) hsv.v = 1;
+				show();
+			}
+
+			wheel.addEventListener("pointerdown", function (event) {
+				if (wheel.setPointerCapture) wheel.setPointerCapture(event.pointerId);
+				pickAt(event);
+				event.preventDefault();
+			});
+			wheel.addEventListener("pointermove", function (event) {
+				if (wheel.hasPointerCapture && wheel.hasPointerCapture(event.pointerId)) pickAt(event);
+			});
+
+			// Arrow keys: left and right turn the hue, up and down change how
+			// strong it is; Shift for bigger steps
+			wheel.addEventListener("keydown", function (event) {
+				var step = event.shiftKey ? 10 : 2;
+				if (event.key === "ArrowLeft") hsv.h = (hsv.h - step + 360) % 360;
+				else if (event.key === "ArrowRight") hsv.h = (hsv.h + step) % 360;
+				else if (event.key === "ArrowUp") hsv.s = Math.min(1, hsv.s + step / 100);
+				else if (event.key === "ArrowDown") hsv.s = Math.max(0, hsv.s - step / 100);
+				else return;
+				event.preventDefault();
+				show();
+			});
+
+			brightness.addEventListener("input", function () {
+				hsv.v = Number(brightness.value) / 100;
+				show();
+			});
+
+			hex.addEventListener("input", function () {
+				var rgb = colourRgb(hex.value);
+				if (!rgb) return;
+				hsv = colourRgbToHsv(rgb[0], rgb[1], rgb[2]);
+				show(true);
+			});
+			hex.addEventListener("blur", function () { hex.value = current(); });
+
+			panel.addEventListener("click", function (event) {
+				var swatch = event.target.closest && event.target.closest("[data-swatch]");
+				if (!swatch) return;
+				var rgb = colourRgb(swatch.dataset.swatch);
+				hsv = colourRgbToHsv(rgb[0], rgb[1], rgb[2]);
+				show();
+			});
+
+			function close(answer) {
+				document.removeEventListener("keydown", onKey);
+				backdrop.remove();
+				resolve(answer);
+			}
+
+			function onKey(event) {
+				if (event.key === "Escape") close(null);
+				if (event.key === "Enter" && document.activeElement === hex) close(current());
+			}
+
+			cancel.addEventListener("click", function () { close(null); });
+			done.addEventListener("click", function () { close(current()); });
+			backdrop.addEventListener("click", function (event) { if (event.target === backdrop) close(null); });
+			document.addEventListener("keydown", onKey);
+
+			show();
+			wheel.focus();
+		});
+	}
+
+	// A colour box opens the wheel, by click or by Enter or Space
+	function openColourBox(input) {
+		var before = input.value;
+		var swatches = null;
+		try { swatches = JSON.parse(input.getAttribute("data-swatches") || "null"); } catch (error) { swatches = null; }
+
+		// Named for its setting: its own label, or the field's
+		var field = input.closest(".field");
+		var named = input.getAttribute("aria-label") || (field && field.querySelector("label") ? field.querySelector("label").textContent.trim() : "");
+
+		function tell(type) {
+			input.dispatchEvent(new Event(type, { bubbles: true }));
+		}
+
+		pickColour({
+			value: before,
+			title: named || "Pick a colour",
+			swatches: swatches,
+			onChange: function (value) {
+				input.value = value;
+				tell("input");
+			}
+		}).then(function (picked) {
+			if (picked === null) {
+				// Cancelled: back as it was, and whatever followed it follows back
+				input.value = before;
+				tell("input");
+			} else if (picked !== before) {
+				tell("change");
+			}
+			input.focus();
+		});
+	}
+
+	document.addEventListener("click", function (event) {
+		var input = event.target && event.target.closest ? event.target.closest('input[type="color"]') : null;
+		if (!input || input.disabled) return;
+		event.preventDefault();
+		openColourBox(input);
+	}, true);
+
+	document.addEventListener("keydown", function (event) {
+		var input = event.target;
+		if (!input || input.type !== "color" || input.disabled) return;
+		if (event.key !== "Enter" && event.key !== " ") return;
+		event.preventDefault();
+		openColourBox(input);
+	}, true);
 `;
 
 // ---------------------------------------------------------------------

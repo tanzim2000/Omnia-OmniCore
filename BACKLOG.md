@@ -598,6 +598,13 @@ needs from you" paragraph, and the right `minOmniCore` in the Registry.
 
 ## Next: OmniCore
 
+- **The Location page's layout, before the next release** (Dec 2026).
+  Its left box (Location Service) runs off the bottom of a 1920x1080
+  screen, its Save location half out of sight, while the right box (Place
+  search) ends halfway down. Lay it out again, in the style of the new
+  theme page (the page scrolling as any page does, Save floating, the
+  boxes in columns), and put its Save through omniSave like every other.
+
 - **Knowing the screen a page is on** (asked in the v2 test run, Oct
   2026). One shared layer on every page OmniCore draws, faces included:
   its script labels the page with what it's on (phone, tablet, desktop or

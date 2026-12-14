@@ -12,7 +12,7 @@
 //     its name's line, a few short choices as buttons, swatches as colour
 //     chips; a long list, or one that asks first, stays a dropdown
 //   - Pressing a button picks it, for saving and for showWhen alike
-//   - Docked: only the settings scroll, Save in the dock at the bottom
+//   - The page scrolls; the face, the theme's name and Save float in place
 //   - The copy of the face shows the settings live, before Save: tidied by
 //     OmniCore as Save would, saving nothing, and taken by the face only
 //     from the Settings page holding it
@@ -118,15 +118,15 @@ test("the page: the face on the left, a box for each group on the right, then Sa
 
 	// The boxes, in the order each group first appears, the ungrouped one
 	// called Settings as there are others
-	assert.ok(html.includes('<div class="masonry" data-masonry="60:2">'));
+	assert.ok(html.includes('<div class="masonry" data-masonry="44:2">'));
 	const headings = [...html.matchAll(/<div class="segment" data-setting-group><h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
 	assert.deepEqual(headings, ["Tiles", "Background", "Motion", "Settings"]);
 	assert.ok(html.indexOf('id="save"') > html.indexOf('data-key="font"'), "Save after the boxes");
 
-	// Docked: the page is the window's height, only the settings scroll,
-	// and Save is in the dock at the bottom, the shared Save button
-	assert.match(html, /<body class="settings-page docked( back-br)?">/);
-	assert.ok(html.includes('<div class="page-dock">\n\t\t\t\t<button type="button" class="glass dock-button" id="save">Save</button>'));
+	// The page scrolls as any page does; Save floats over it at the
+	// bottom, the shared Save button
+	assert.match(html, /<body class="settings-page( back-br)?">/);
+	assert.ok(html.includes('<button type="button" class="glass floating-save" id="save">Save</button>'));
 	assert.ok(html.includes(`}, { back: "/faces/${face.id}" });`), "saved, back to the face's page");
 	assert.ok(!html.includes('id="status"'), "the button says it");
 });

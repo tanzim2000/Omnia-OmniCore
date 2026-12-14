@@ -520,6 +520,19 @@ that page, and nothing else:
   "options": ["Blue", "Teal"], "swatches": { "Blue": "#0078d7", "Teal": "#00b294" } }
 ```
 
+  On a `color` it gives the colour wheel quick picks. Every colour box in
+  OmniCore opens OmniCore's own colour wheel (the one in Appearance's
+  Background) instead of the browser's picker, and the preview follows it
+  as it's dragged:
+
+```json
+{ "key": "tileCustom", "label": "Custom colour", "type": "color", "default": "#0078d7",
+  "swatches": { "Blue": "#0078d7", "Teal": "#00b294", "Green": "#107c10" } }
+```
+
+  A setting named the same as its box ("Rows" in a box called Rows) leaves
+  its name, and its help's ⓘ, to the box's heading.
+
 The page is compact on its own: `help` goes behind an ⓘ by the setting's
 name, a `boolean` is a switch at the end of its name's line, and a `select`
 with two to six short choices (up to 14 letters each) is a row of buttons.

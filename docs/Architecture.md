@@ -1394,6 +1394,13 @@ reading, the form leaves out the usual label above it.
 
 ### The Save button (unreleased, after 2.0.2)
 
+Every colour box (`input[type=color]`) opens OmniCore's own colour wheel
+in a pop-up (`pickColour`, in `DIALOG_SCRIPT`, catching a click, Enter or
+Space before the browser opens its picker): the same `.wheel-row` as
+Appearance's Background, with the setting's `swatches` as quick picks. The
+box follows the wheel as it's dragged (`input` events), Done sends
+`change`, Cancel puts back what was there.
+
 Every Save goes through `omniSave(button, save, { back })`, in
 `CONTROLS_SCRIPT`: the button spins while saving (`.saving`) and can't be
 pressed twice, turns green with a tick drawn in when saved (`.saved`), and
@@ -1407,11 +1414,11 @@ under its own Save button any more.
 
 ### A face's theme page (unreleased, after 2.0.2)
 
-`/faces/:id/theme` is a docked page (`body.docked`, like a widget's): the
-window's height, Save in the dock at the bottom. In landscape
-(`.theme-layout`) the left side stays put and only the settings scroll; in
-portrait it's one column that scrolls, the copy of the face pinned at the
-top. On the left: a copy of the face, its own page in a frame at 1920 x
+`/faces/:id/theme` scrolls as any page does, and some things float over
+it: in landscape (`.theme-layout`) the left side (`.theme-side`, sticky)
+while the settings scroll by; in portrait the copy of the face, pinned at
+the top; and Save (`.floating-save`, fixed) at the bottom, as the Back
+button floats. On the left: a copy of the face, its own page in a frame at 1920 x
 1080 scaled to the box (`?omnicore-preview`, see `face-events.js`), its
 `<html>` marked `data-omnicore-preview` for the theme to draw a simpler
 version. It shows the page's settings live: each change is posted to

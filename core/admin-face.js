@@ -614,9 +614,12 @@ function renderFields(schema, config, context, scope, look) {
 			let input;
 
 			if (field.type === "color") {
+				// Opens the colour wheel (DIALOG_SCRIPT), with the setting's
+				// quick picks when it has some
+				const picks = field.swatches ? ` data-swatches="${escapeHtml(JSON.stringify(field.swatches))}"` : "";
 				input =
 					`<input type="color" data-key="${escapeHtml(field.key)}" ` +
-					`data-scope="${owner}" ` +
+					`data-scope="${owner}"${picks} ` +
 					`data-type="color" value="${escapeHtml(value || "#000000")}">`;
 			} else if (field.type === "instance") {
 				// A theme naming an instance is a placement decision, not a
@@ -810,9 +813,9 @@ function renderFields(schema, config, context, scope, look) {
 			// beside it (and its ⓘ), so it doesn't get a second one above.
 			// Compact, the ⓘ sits by the name, and a setting named the same
 			// as its box (Background in a box called Background) leaves its
-			// name to the box's heading.
+			// name, and its ⓘ, to the box's heading (see the theme page).
 			const namedByBox =
-				compact && !tip && field.group && String(label).toLowerCase() === field.group.toLowerCase();
+				compact && field.group && String(label).toLowerCase() === field.group.toLowerCase();
 			const heading =
 				field.type === "brightness" || namedByBox
 					? ""
@@ -6328,11 +6331,20 @@ function startAdminFace() {
 		// appears. Settings without a group share a box, which has no
 		// heading when it's the only one, and is called Settings when
 		// there are others.
+		//
+		// A setting named the same as its box (Rows in Rows) leaves its
+		// name to the box's heading, and its ⓘ goes beside that heading.
 		const groups = settingGroups(schema);
 		const boxes = groups
 			.map((group) => {
+				const namesake = group.name
+					? group.fields.find((field) => String(field.label || field.key).toLowerCase() === group.name.toLowerCase())
+					: null;
+				const tip = namesake && namesake.help ? infoTip(namesake.help, "About " + group.name) : "";
 				const heading = group.name
-					? `<h2>${escapeHtml(group.name)}</h2>`
+					? tip
+						? `<div class="setting-head"><h2>${escapeHtml(group.name)}</h2>${tip}</div>`
+						: `<h2>${escapeHtml(group.name)}</h2>`
 					: groups.length > 1
 					? "<h2>Settings</h2>"
 					: "";
@@ -6367,18 +6379,12 @@ function startAdminFace() {
 				<div class="theme-main">
 				${
 					schema.length
-						? `<div class="masonry" data-masonry="60:2">${boxes}</div>`
+						? `<div class="masonry" data-masonry="44:2">${boxes}</div>`
 						: '<div class="segment"><div class="empty">This theme has nothing to configure.</div></div>'
 				}
 				</div>
 			</div>
-			${
-				schema.length
-					? `<div class="page-dock">
-				<button type="button" class="glass dock-button" id="save">Save</button>
-			</div>`
-					: ""
-			}`;
+			${schema.length ? '<button type="button" class="glass floating-save" id="save">Save</button>' : ""}`;
 
 		// The copy of the face: the face's own page, at its own address,
 		// drawn at 1920 x 1080 and scaled down to fit (--preview-scale).
@@ -6538,13 +6544,9 @@ function startAdminFace() {
 		`
 			: previewScript;
 
-		// Docked, like a widget's page: the page is the window's height,
-		// the settings scroll inside it, and Save sits in the dock at the
-		// bottom (with room for the Back button beside it, bottom right)
-		const backBottomRight = readSettings().backButtonCorner !== "top-left";
-		const docking = schema.length ? (backBottomRight ? "docked back-br" : "docked") : "";
-
-		res.send(page(manifest.name, body, script, docking, `/faces/${face.id}`));
+		// The page scrolls as any page does; the copy of the face, the
+		// theme's name and Save float in place over it (see .theme-layout)
+		res.send(page(manifest.name, body, script, "", `/faces/${face.id}`));
 	});
 
 	// What a face's theme settings would be, tidied exactly as Save tidies

@@ -73,9 +73,10 @@ function isChoice(value) {
 //   group      which box the setting goes in on a face's theme page
 //              (unreleased, after 2.0.2): non-empty text, trimmed, or it's
 //              taken off and the setting goes in the box for the rest
-//   swatches   a select's options as colours, drawn as colour chips on a
-//              face's theme page (unreleased, after 2.0.2): only entries
-//              for real options, each a colour like #0078d7
+//   swatches   colours by name (unreleased, after 2.0.2). On a select,
+//              its options drawn as colour chips on a face's theme page:
+//              only entries for real options. On a color, quick picks in
+//              the colour wheel. Each a colour like #0078d7.
 function usableFields(owner, fields) {
 	if (!Array.isArray(fields)) {
 		return [];
@@ -181,9 +182,12 @@ function usableFields(owner, fields) {
 			const options = (Array.isArray(clean.options) ? clean.options : []).map(String);
 			const swatches = {};
 
-			if (field.type === "select" && given && typeof given === "object" && !Array.isArray(given)) {
+			const named = field.type === "select" || field.type === "color";
+
+			if (named && given && typeof given === "object" && !Array.isArray(given)) {
 				for (const [option, colour] of Object.entries(given)) {
-					if (options.includes(option) && typeof colour === "string" && /^#[0-9a-fA-F]{6}$/.test(colour)) {
+					const known = field.type === "color" || options.includes(option);
+					if (known && typeof colour === "string" && /^#[0-9a-fA-F]{6}$/.test(colour)) {
 						swatches[option] = colour;
 					}
 				}
@@ -192,7 +196,7 @@ function usableFields(owner, fields) {
 			const wanted = given && typeof given === "object" ? Object.keys(given).length : -1;
 
 			if (Object.keys(swatches).length !== wanted) {
-				warnOnce(`${owner}: setting "${field.key}" had swatches that aren't one of its choices with a colour like #0078d7; those were skipped.`);
+				warnOnce(`${owner}: setting "${field.key}" had swatches that aren't a colour like #0078d7 (or, on a list, one of its choices); those were skipped.`);
 			}
 
 			const { swatches: dropped, ...rest } = clean;

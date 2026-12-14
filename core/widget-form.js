@@ -238,10 +238,13 @@ const WIDGET_FORM_SCRIPT = `
 
 			// A theme naming an instance is a placement decision: which
 			// module should feed something like a wallpaper
+			// Opens the colour wheel, with the setting's quick picks
 			if (field.type === "color") {
 				return wrapField(field,
 					'<input type="color" data-key="' + escapeHtml(field.key) +
-					'" data-scope="' + owner + '" data-type="color" value="' +
+					'" data-scope="' + owner + '"' +
+					(field.swatches ? ' data-swatches="' + escapeHtml(JSON.stringify(field.swatches)) + '"' : "") +
+					' data-type="color" value="' +
 					escapeHtml(value || "#000000") + '">' +
 					(field.help ? '<div class="help">' + escapeHtml(field.help) + "</div>" : "")
 				);
