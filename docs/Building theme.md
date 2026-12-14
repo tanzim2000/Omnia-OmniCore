@@ -473,7 +473,10 @@ Available `type`s: `text`, `url`, `number`, `password`, `boolean`,
 (a reorderable list -- stores an array, in the user's order), `slider`
 (unreleased, after 2.0.2: words under a track and no numbers, stores a
 whole number from 0 to 100), `brightness` (unreleased, after 2.0.2: the
-Appearance tab's Picture brightness control, stores -50 to 50).
+Appearance tab's Picture brightness control, stores -50 to 50), `direction`
+(unreleased, after 2.0.2: a dial for which way a gradient runs, stores 0
+to 359 degrees) and `picture` (unreleased, after 2.0.2: a picture of the
+user's own, in your own settings.json only).
 
 **A `slider`** is for a choice that's a feel rather than a figure, like how
 fast something moves:
@@ -504,6 +507,40 @@ Appearance tab. You get `themeConfig.wallpaperBrightness` as a whole number from
 ```css
 filter: brightness(calc((100 + var(--brightness)) / 100));
 ```
+
+**A `direction`** is which way a gradient runs, picked on a dial:
+
+```json
+{ "key": "gradientDirection", "label": "Direction", "type": "direction",
+  "default": 135, "colours": ["backgroundColor", "backgroundColor2"] }
+```
+
+The user sees a round dial filled with the gradient, with a knob on its
+edge where it runs to, and the direction in words beside the name ("Top
+left to bottom right", or the degrees in between). The knob snaps to the
+eight compass directions; the arrow keys step 45°. `colours` (optional)
+names your two colour settings, so the dial shows the real gradient and
+follows them. You get `themeConfig.gradientDirection` as whole degrees
+from 0 to 359, counted the way CSS counts them, so it goes straight in:
+
+```js
+const angle = config.gradientDirection; // 180 (top to bottom) when nothing was picked and there's no default
+backdrop.style.background = `linear-gradient(${angle}deg, ${config.backgroundColor}, ${config.backgroundColor2})`;
+```
+
+**A `picture`** is a picture of the user's own, uploaded on the face's theme
+page (JPEG, PNG or WebP, up to 20 MB):
+
+```json
+{ "key": "wallpaperPicture", "label": "Your picture", "type": "picture" }
+```
+
+You get `themeConfig.wallpaperPicture` as the picture's address on your
+face's own server (`"/theme-picture/picture-1a2b3c4d5e6f.jpg"`), ready for
+an `<img>` or a CSS `url()`, or `""` when none has been picked. OmniCore
+keeps the file, and deletes it once nothing uses it (the setting cleared or
+given another picture, or the face deleted). Only your own settings.json
+can have one, for now: in `instance-settings.json` it's skipped.
 
 **On the face's theme page** (unreleased, after 2.0.2) your settings sit
 beside a live copy of the face, in boxes. Two things in settings.json shape
@@ -574,13 +611,32 @@ same form currently has a matching value (`equals` can be a string or an
 array of strings). It's how you avoid showing a gradient's second colour
 picker when the background isn't set to a gradient -- the field simply
 doesn't render until it's relevant, and updates live as the user changes
-the controlling field.
+the controlling field. (Unreleased, after 2.0.2: it grows into place, and
+shrinks away, rather than jumping; and a field that follows one that's
+hidden is hidden too, so `showWhen` can chain: your own picture, under
+"Wallpaper from", under "Background: Wallpaper". List the field after the
+one it follows.)
 
 **The `instance` type** is how you get a reference to one of the face's
 own modules -- most commonly for wallpaper. `provides: "background"`
 restricts the list to modules that actually declared they can supply one
 (see the module guide), so a user picking a wallpaper source never sees
 something like a Docker status module offered as an option.
+
+Give it **`picture`** (unreleased, after 2.0.2), the key of one of your
+`picture` settings, and the list offers **Your own picture** after the
+widgets, and no **None**: someone who asked for a wallpaper wants one. You
+get the instance's id, or `"picture"` when they picked their own (then use
+that picture setting). Nothing usable stored (nothing picked yet, or that
+widget was taken off the face) arrives as the first widget that can supply
+one, or `"picture"` when none can. Show the picture setting only with it:
+
+```json
+{ "key": "wallpaper", "label": "Wallpaper from", "type": "instance",
+  "provides": "background", "picture": "wallpaperPicture" },
+{ "key": "wallpaperPicture", "label": "Your picture", "type": "picture",
+  "showWhen": { "key": "wallpaper", "equals": "picture" } }
+```
 
 The values you get back arrive in `themeConfig` from `/identity`, already
 resolved against your `default`s.

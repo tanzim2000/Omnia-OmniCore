@@ -446,10 +446,12 @@ test("pages: Place search on the Location page, Saved keys on General, with keys
 	assert.ok(general.includes('<div class="segment c4 row2" id="saved-keys" data-tile="saved-keys">'));
 	assert.ok(general.includes('id="keys-status"'), "it says how a change went itself");
 
-	// Trying a search is inside Place search, under Secondary
+	// Trying a search is inside Place search, under Secondary: a button
+	// that opens the Location page's Change place box to try it (since
+	// after 2.0.2)
 	const placeBox = place.slice(place.indexOf('id="place-search"'));
-	assert.ok(placeBox.indexOf('id="secondary"') < placeBox.indexOf('<div class="field place-try" id="place-try">'));
-	assert.ok(!general.includes('id="try"'), "not on General");
+	assert.ok(placeBox.indexOf('id="secondary"') < placeBox.indexOf('<button type="button" class="glass glass-block" id="try-open">Try a city search</button>'));
+	assert.ok(!general.includes('id="try-open"'), "not on General");
 	assert.ok(general.includes('<div class="saved-key" data-key-row="geonames">'), "the saved one shows");
 	assert.ok(general.includes('<div class="saved-key" data-key-row="geoapify" hidden>'), "one not saved doesn't");
 	assert.ok(general.includes('data-change-key="geonames"') && general.includes('data-remove-key="geonames"'));
@@ -463,7 +465,7 @@ test("pages: Place search on the Location page, Saved keys on General, with keys
 	assert.ok(place.includes('title: "Do you have a " + service.name'));
 	assert.ok(place.includes('link: { text: "Get one from " + service.name, url: service.signUp }'));
 	assert.ok(place.includes('id="place-warning" hidden'), "nothing to warn about");
-	assert.ok(place.includes('id="try-search"'), "a search to try");
+	assert.ok(place.includes('id="try-open"'), "a search to try");
 	assertScriptsParse(text, "Settings");
 	assertScriptsParse(place, "the Location page");
 

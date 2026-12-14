@@ -71,18 +71,21 @@ test("admin face: settings home renders every section", async () => {
 	assert.ok(html.includes('id="font-modal"'), "font picker modal missing");
 	assert.ok(!html.includes('id="location-manual"'), "not on the settings home any more");
 	const locationPage = await (await fetch(`http://127.0.0.1:${PORT}/location`, { headers: { cookie } })).text();
-	for (const name of ["<h1>Location</h1>", "<h2>Location Service</h2>", "<h2>Place search</h2>", 'id="location-manual"', "Try a city search"]) {
+	// Since after 2.0.2: Where OmniCore is, the globe, and Place search
+	// with Change place under it (test/location-page.test.js)
+	for (const name of ["<h1>Location</h1>", "<h2>Where OmniCore is</h2>", "<h2>Place search</h2>", 'class="globe-window"', "Try a city search"]) {
 		assert.ok(locationPage.includes(name), `the Location page is missing ${name}`);
 	}
-	assert.ok(locationPage.indexOf('id="location-service"') < locationPage.indexOf('id="place-search"'), "Location Service, then Place search");
-	assert.ok(locationPage.indexOf('id="place-search"') < locationPage.indexOf('id="place-try"'), "the search to try inside Place search");
+	assert.ok(locationPage.indexOf('id="location-service"') < locationPage.indexOf('class="globe-window"'), "Where OmniCore is, then the globe");
+	assert.ok(locationPage.indexOf('class="globe-window"') < locationPage.indexOf('id="place-search"'), "then Place search");
+	assert.ok(locationPage.indexOf('id="place-search"') < locationPage.indexOf('id="try-open"'), "the search to try opened from inside Place search");
 	assert.ok(locationPage.includes("&#8592;") && locationPage.includes("'/#general'"), "Back goes to General");
 	assert.ok(!locationPage.includes('id="saved-keys"'), "Saved keys stays on General");
 	assert.ok(!html.includes('id="location-modal"'));
 
 	// The current location: one line, its coordinates apart in a quieter
 	// colour, never with a long dash between
-	const location = locationPage.slice(locationPage.indexOf('id="location-value"'), locationPage.indexOf('id="location-value"') + 300);
+	const location = locationPage.slice(locationPage.indexOf('id="place-card"'), locationPage.indexOf('id="place-card"') + 600);
 	assert.ok(!location.includes("—"), "no long dash");
 
 	// Frosted glass: the colours on their own row, the sliders two to a row

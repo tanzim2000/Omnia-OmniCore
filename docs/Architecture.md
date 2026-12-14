@@ -187,6 +187,8 @@ until the Marketplace puts something in them.
 | `priority-ui.js`           | How a `priority` setting is drawn and moved, on a widget's page and in the wizard: rows to drag, or a button and a pop-up for more than four.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `slider-field.js`          | The `slider` field type: holds its value to 0..100 (`sliderValue`) and draws it, with its words under the track, for the admin face and the wizards (`sliderFieldHtml`). |
 | `brightness-field.js`      | The `brightness` field type: holds its value to -50..50 (`brightnessValue`), says it in words (`brightnessWords`: Original, or how much darker or brighter) and draws it like Picture brightness on the Appearance tab, for the admin face and the wizards (`brightnessFieldHtml`). The backdrop's Picture brightness takes its range from here. |
+| `direction-field.js`       | The `direction` field type (unreleased, after 2.0.2): holds its value to whole degrees 0..359 (`directionValue`, going round), says it in words (`directionWords`: one of eight compass directions, or the degrees) and draws its dial, for the admin face and the wizards (`directionFieldHtml`). The dial itself is run by `CONTROLS_SCRIPT`. |
+| `picture-field.js`         | The `picture` field type (unreleased, after 2.0.2), for a theme's own settings: takes an uploaded JPEG, PNG or WebP (`receive`), keeps it in data/theme-pictures under a new random name, hands the theme its address (`pictureValue`, `/theme-picture/<name>`, served by every face and Settings: `attachPictureRoute`), deletes it once no face uses it (`removeUnused`) and draws it on a face's theme page (`pictureFieldHtml`). |
 | `widget-form.js`           | A widget's settings and a theme's, as a form in the browser (`WIDGET_FORM_SCRIPT`, `widgetForm(context)`), with the modules and themes it's drawn from (`formModules`, `formThemes`): one copy for Create Dashboard and Getting Started's first dashboard. Everything it does stays inside the element it's drawn in, so a page can hold several (`data-widget-form`). |
 | `widget-types.js`          | Widget types: a module offering more than one shape for its data. Reads and checks the declarations, the `widgets` tags, and draws the picker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `theme-loader.js`          | Finds themes, reads their manifest and both settings schemas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -195,6 +197,7 @@ until the Marketplace puts something in them.
 | `image-proxy.js`           | Fetches images on the display's behalf so a display only ever talks to your server.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `location-service.js`      | One place that knows where OmniCore is. Resolves `location` settings before a module sees them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `place-search.js`          | Looking places up by name, for every "Search for a city" box: seven services, a Primary then a Secondary, answers kept a day, keys never sent back to a page.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `location-page.js`         | The Location page (unreleased, after 2.0.2): three columns round a window onto a globe (`GLOBE_SCRIPT` in ui-theme.js), Change place sliding up under Place search, Enter coordinates under the globe, named by `nameAt` in place-search.js. |
 | `place-search-ui.js`       | The browser half: draws the matches, the note when the Secondary was asked, and the credit line, on all three pages that search.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `backdrop.js`              | The picture behind OmniCore's own pages and the frosted glass over it: checks a file by its first bytes, keeps it in `data/backdrop/`, serves it on every port, works out the glass that keeps text readable (one Auto for Blur, Tint strength and Dim, pins, the font colour as the last resort: `solveGlass`).                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `page-motion.js`           | Page fades: the curtain every page starts with, which links and `omniGo()` fade out, which arrivals fade in (never a reload), and the `omnicore:revealed` signal for a theme's entrance.                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -1344,6 +1347,8 @@ settings page consistent no matter who wrote the thing.
 | `priority` | reorderable list                                     | Needs `options: []`. Stores an **array**, in the user's order. See below.                   |
 | `slider`   | slider with words under it, no numbers               | Optional `labels: []` (spread evenly under the track). Stores a whole number **0 to 100**, which the user never sees; `default` is 0 to 100, or the middle (50). See below. |
 | `brightness` | Picture brightness's own slider, with its reading  | Stores a whole number **-50 to 50**: 50% darker to 50% brighter, 0 being Original; `default` is -50 to 50, or Original. See below. |
+| `direction` | a dial filled with the gradient, a knob on its edge | Stores whole degrees **0 to 359**, as CSS's `linear-gradient()` counts them; `default` is any number (gone round), or 180 (top to bottom). Optional `colours: [from, to]` names two colour settings the dial shows. See below. |
+| `picture`  | a picture of your own: Choose a picture, Remove      | A theme's own settings.json only. Stores the file's name; the theme gets its address (`/theme-picture/<name>`) or `""`. See below. |
 
 ### Conditional fields
 
@@ -1352,7 +1357,9 @@ settings page consistent no matter who wrote the thing.
 ```
 
 The field is shown only when another field has one of those values, updating
-live as the controlling field changes. When the controlling field is a
+live as the controlling field changes. Since after 2.0.2, a field following
+one that's hidden itself is hidden too, so they chain; fields are gone
+through in page order, so a field is listed after the one it follows. When the controlling field is a
 checkbox, `equals` is `true` or `false` and the page compares whether it's
 ticked (a checkbox's `.value` is always `"on"`).
 
@@ -1391,6 +1398,62 @@ that range on the way in and out. It's meant for the browser's
 reader says follow the knob (`CONTROLS_SCRIPT`). `core/brightness-field.js`
 cleans, holds and draws it; because its name sits in the control, with the
 reading, the form leaves out the usual label above it.
+
+### Direction fields (unreleased, after 2.0.2)
+
+```json
+{ "key": "gradientDirection", "label": "Direction", "type": "direction",
+  "default": 135, "colours": ["backgroundColor", "backgroundColor2"] }
+```
+
+Which way a gradient runs. The setting's name with the direction in words
+beside it (one of eight, "Top left to bottom right", or the degrees in
+between), and a round dial filled with the gradient, with a knob on its
+edge where it runs to. Dragging snaps to a compass direction within 8° of
+one; the arrow keys step 45°, Shift with them 1°. The value is whole
+degrees from 0 to 359, counted as CSS counts them, so a theme puts it
+straight into `linear-gradient()`; anything outside goes round (360 is 0).
+`colours`, when it names two settings, makes the dial show the real
+gradient and follow them as they change; otherwise it's drawn in the
+glass's own white. `core/direction-field.js` cleans, holds and draws it;
+`CONTROLS_SCRIPT` runs the dial on every page that draws settings.
+
+### Picture fields (unreleased, after 2.0.2)
+
+```json
+{ "key": "wallpaperPicture", "label": "Your picture", "type": "picture" }
+```
+
+A picture of the user's own, for a theme: only a theme's settings.json can
+have one (schema-fields.js skips it anywhere else, with a line in the log).
+On a face's theme page it's the picture in the shape of a screen, with
+Choose a picture and Remove; the file is sent the moment it's chosen
+(`POST /faces/:id/theme/picture`, as it is, like the Settings background),
+so the preview shows it at once, and nothing on the face changes until
+Save. `core/picture-field.js` keeps it in data/theme-pictures under a new
+random name (so a face's browser can keep it forever), and the setting
+stores that name. The theme is handed its address on the face's own server,
+`/theme-picture/<name>`, or `""`. A picture is deleted once no face's
+settings name it: on Save when it was cleared or swapped, when its face is
+deleted, and, for one uploaded and never saved, an hour later.
+
+An `instance` setting can name a picture setting in the same list
+(`"picture": "wallpaperPicture"`). Its list then offers **Your own
+picture** (stored as `"picture"`) after the widgets, and no **None**; with
+the face's widgets in hand (`applyDefaults(themeId, stored, instances)`),
+theme-loader.js turns anything it can't use (nothing picked yet, or that
+widget gone) into the first widget that can supply what it asks for, or
+`"picture"` when none can.
+
+### Settings that come and go (unreleased, after 2.0.2)
+
+A field hidden or shown by `showWhen` grows into place and shrinks away
+(`omniReveal` in `CONTROLS_SCRIPT`: height, spacing and opacity with a
+small drop, about 240 ms in and 180 ms out); a whole box on a face's theme
+page fades, the boxes being laid out again in between. Nothing moves while
+a page draws its first state, or with reduced motion. `hidden` is set at
+once, so anything that checks it sees the new state; a leaving field stays
+drawn (`.leaving`) until it has gone.
 
 ### The Save button (unreleased, after 2.0.2)
 
@@ -2115,8 +2178,10 @@ the page fades.
   button. It's a clean edge, not a fade: a fade (a mask) would stop the
   boxes' frosted glass from blurring the picture behind.
 - Most of it is on the tabs. Saved keys is on General, with a box for each
-  page of its own: Location (Location Service, and Place search with Try a
-  city search in it, the same layout as Security), Network, Security and
+  page of its own: Location (since after 2.0.2 three columns on one
+  screen round a window onto a globe: Where OmniCore is, the globe, and
+  Place search with Change place sliding up under it; see
+  `location-page.js`), Network, Security and
   Factory reset. Background and Frosted glass are on Appearance; the updates
   on About: what the last check found, Check now, Update now followed
   through OmniCore restarting, and the release notes, which load after the

@@ -1,5 +1,5 @@
 // core/ui-assets.js
-// Pictures the central theme's elements are drawn from, served on every
+// Pictures (and a map) the central theme's elements are drawn from, served on every
 // port that draws OmniCore's pages or a face (each face has its own
 // server), so an element can ask its own page's server for them.
 //
@@ -16,6 +16,10 @@
 //   wood-color.jpg     the island's walnut tray: the wood's colour,
 //   wood-normal.jpg    its fine relief,
 //   wood-rough.jpg     and how glossy each spot is
+//   world-110m.json    the Location page's globe (unreleased, after
+//                      2.0.2): the world's countries, Natural Earth's
+//   globe-lib.js       and what draws them on a globe and finds which
+//                      country a place is in (d3-geo, topojson-client)
 //
 // Where they come from (and how the moon's were made) is in
 // core/ui-assets/SOURCES.md. Only these names are served: nothing else in
@@ -31,7 +35,9 @@ const FILES = {
 	"moon-horizon.png": "image/png",
 	"wood-color.jpg": "image/jpeg",
 	"wood-normal.jpg": "image/jpeg",
-	"wood-rough.jpg": "image/jpeg"
+	"wood-rough.jpg": "image/jpeg",
+	"world-110m.json": "application/json",
+	"globe-lib.js": "text/javascript"
 };
 
 // Where a page asks for them: /omni-ui/<name>

@@ -50,6 +50,9 @@ const priority = require("./priority");
 const priorityUi = require("./priority-ui");
 const { sliderFieldHtml } = require("./slider-field");
 const brightnessField = require("./brightness-field");
+const directionField = require("./direction-field");
+const pictureField = require("./picture-field");
+const { locationPage } = require("./location-page");
 const widgetTypes = require("./widget-types");
 const marketplace = require("./marketplace");
 const imageProxy = require("./image-proxy");
@@ -320,7 +323,10 @@ const conditionalScript = `
 	// those it's whether it's ticked that counts, as "true" or "false".
 	// That's what a showWhen of { "equals": true } turns into once it's
 	// written into the page.
-	function applyFieldConditions() {
+	//
+	// A change someone made moves them (they grow in and shrink away,
+	// omniReveal in CONTROLS_SCRIPT); the page's first state doesn't.
+	function applyFieldConditions(animate) {
 		for (const field of document.querySelectorAll("[data-when-key]")) {
 			const control = document.querySelector(
 				'[data-key="' + CSS.escape(field.dataset.whenKey) + '"]'
@@ -332,16 +338,21 @@ const conditionalScript = `
 				? String(control.checked)
 				: control.value;
 
+			// One that follows a setting that's hidden itself is hidden
+			// too (a wallpaper's own picture, with no wallpaper picked).
+			// The settings are gone through in page order, so the one it
+			// follows has already been shown or hidden.
+			const holder = control.closest(".field");
 			const allowed = field.dataset.whenIs.split("|");
-			field.hidden = allowed.indexOf(current) === -1;
+			omniReveal(field, allowed.indexOf(current) !== -1 && !(holder && holder.hidden), animate);
 		}
 	}
 
 	for (const control of document.querySelectorAll("[data-key]")) {
-		control.addEventListener("change", applyFieldConditions);
+		control.addEventListener("change", function () { applyFieldConditions(true); });
 	}
 
-	applyFieldConditions();
+	applyFieldConditions(false);
 `;
 
 const locationScript = `
@@ -652,11 +663,23 @@ function renderFields(schema, config, context, scope, look) {
 					)
 					.join("");
 
+				// One that names a picture setting offers a picture of your
+				// own after the widgets, and has no None: someone who wants
+				// a wallpaper wants one (theme-loader.js picks the first
+				// when nothing usable is stored)
+				const none = field.picture
+					? ""
+					: `<option value="" ${value ? "" : "selected"}>None</option>`;
+				const own = field.picture
+					? `<option value="picture" ${value === "picture" ? "selected" : ""}>Your own picture</option>`
+					: "";
+
 				input =
 					`<select data-key="${escapeHtml(field.key)}" data-scope="${owner}" ` +
 					`data-type="instance">` +
-					`<option value="" ${value ? "" : "selected"}>None</option>` +
+					none +
 					options +
+					own +
 					"</select>";
 			} else if (field.type === "location") {
 				// Two choices: lean on OmniCore's location, or type in
@@ -731,6 +754,16 @@ function renderFields(schema, config, context, scope, look) {
 				// Like Picture brightness on Appearance: the name with its
 				// reading, then the slider (brightness-field.js)
 				input = brightnessField.brightnessFieldHtml(field, value, owner, escapeHtml, tip);
+			} else if (field.type === "direction") {
+				// The name with the direction in words, then the dial
+				// (direction-field.js)
+				input = directionField.directionFieldHtml(field, value, owner, escapeHtml, tip);
+			} else if (field.type === "picture") {
+				// The picture, with Choose and Remove (picture-field.js).
+				// Only a face's theme page has somewhere to send the file.
+				input = context && context.pictureUpload
+					? pictureField.pictureFieldHtml(field, value, owner, escapeHtml, context.pictureUpload)
+					: `<p class="hint">Pick a picture on the face's theme page.</p>`;
 			} else if (field.type === "boolean") {
 				input =
 					`<input type="checkbox" role="switch" data-key="${escapeHtml(field.key)}" ` +
@@ -809,15 +842,15 @@ function renderFields(schema, config, context, scope, look) {
 				</div>`;
 			}
 
-			// A brightness setting draws its own name, with its reading
-			// beside it (and its ⓘ), so it doesn't get a second one above.
+			// A brightness or direction setting draws its own name, with its
+			// reading beside it (and its ⓘ), so it doesn't get a second one above.
 			// Compact, the ⓘ sits by the name, and a setting named the same
 			// as its box (Background in a box called Background) leaves its
 			// name, and its ⓘ, to the box's heading (see the theme page).
 			const namedByBox =
 				compact && field.group && String(label).toLowerCase() === field.group.toLowerCase();
 			const heading =
-				field.type === "brightness" || namedByBox
+				field.type === "brightness" || field.type === "direction" || namedByBox
 					? ""
 					: tip
 					? `<div class="setting-head"><label>${escapeHtml(label)}</label>${tip}</div>`
@@ -3290,215 +3323,6 @@ async function releaseNotes() {
 	].filter(Boolean);
 }
 
-// The Location page's Location Service box (since 2.0.0's General tab; it
-// was on the General tab until then): whether OmniCore knows where it is,
-// worked out or set by hand, and what it believes now, so it's obvious
-// whether detection worked. Its script saves each change and reloads.
-// findPlaces (the matches, the note and the credit line, shared with a
-// widget's page and the wizard: place-search-ui.js) is left outside the
-// script's own scope, as Place search's Try a city search uses it too.
-async function locationPanel(settings) {
-	// Location: show what OmniCore currently believes, so it's
-	// obvious whether automatic detection actually worked
-	const current = await getLocation();
-
-	// One line: the place's name, then its coordinates a little apart
-	// in a quieter colour (no dash between them)
-	const currentHtml = !settings.locationEnabled
-		? "Location services are off."
-		: current
-		? escapeHtml(current.label || "Unnamed") +
-		  `<span class="coords">${current.latitude.toFixed(3)}, ${current.longitude.toFixed(3)}</span>`
-		: "No location available. Detection may have failed.";
-
-	const manualLocation = settings.locationMode === "manual";
-
-	// Location Service. "Set it myself" opens its boxes right here: a
-	// search through the Place search setting, the place's name, and
-	// its coordinates.
-	const box = `
-		<div class="segment" id="location-service">
-			<h2>Location Service</h2>
-			<p class="lede">
-				Used by weather and prayer-time modules to know where
-				you are. Turn it off and OmniCore never looks one up
-				and never hands one out.
-			</p>
-
-			<label class="option spaced">
-				<input type="checkbox" role="switch" id="enabled"
-					${settings.locationEnabled ? "checked" : ""}>
-				<span>Let OmniCore know where it is</span>
-			</label>
-
-			<div id="location-detail"${settings.locationEnabled ? "" : " hidden"}>
-				<div class="tabs spaced" id="location-mode-tabs">
-					<button type="button" class="tab-btn ${
-						manualLocation ? "" : "active"
-					}" data-value="auto">Work it out automatically</button>
-					<button type="button" class="tab-btn ${
-						manualLocation ? "active" : ""
-					}" data-value="manual">Set it myself</button>
-				</div>
-
-				<div class="inset">
-					<div class="inset-text">
-						<div class="inset-label">CURRENTLY ${
-							manualLocation ? "SET" : "DETECTED"
-						}</div>
-						<div class="inset-value" id="location-value">${currentHtml}</div>
-					</div>
-					<button class="glass" id="location-action"${manualLocation ? " hidden" : ""}>
-						Refresh
-					</button>
-				</div>
-
-				<div id="location-manual" class="location-manual"${manualLocation ? "" : " hidden"}>
-					<div class="field">
-						<label for="city">Search for a city</label>
-						<div class="search-row">
-							<input type="text" id="city" placeholder="Regina">
-							<button class="glass medium"
-								id="search">Search</button>
-						</div>
-						<div id="results"></div>
-					</div>
-					<div class="field">
-						<label for="label">Place name</label>
-						<input type="text" id="label"
-							value="${escapeHtml(settings.locationLabel || "")}"
-							placeholder="Home">
-					</div>
-					<div class="field pair">
-						<div>
-							<label for="latitude">Latitude</label>
-							<input type="number" step="any" id="latitude"
-								value="${escapeHtml(
-									settings.latitude === null ? "" : settings.latitude
-								)}">
-						</div>
-						<div>
-							<label for="longitude">Longitude</label>
-							<input type="number" step="any" id="longitude"
-								value="${escapeHtml(
-									settings.longitude === null ? "" : settings.longitude
-								)}">
-						</div>
-					</div>
-					<button class="glass medium" id="save-location">Save location</button>
-					<p class="status" id="location-status"></p>
-				</div>
-			</div>
-		</div>`;
-
-	const script =
-		PLACE_SEARCH_SCRIPT +
-		`
-		(function () {
-			const enabled = document.getElementById("enabled");
-			const detail = document.getElementById("location-detail");
-			const manual = document.getElementById("location-manual");
-			const action = document.getElementById("location-action");
-
-			enabled.addEventListener("change", function () {
-				detail.hidden = !this.checked;
-				saveLocation({ locationEnabled: this.checked });
-			});
-
-			let locationMode = ${JSON.stringify(manualLocation ? "manual" : "auto")};
-
-			for (const tab of document.querySelectorAll("#location-mode-tabs .tab-btn")) {
-				tab.addEventListener("click", function () {
-					for (const sibling of tab.parentElement.children) {
-						sibling.classList.remove("active");
-					}
-					tab.classList.add("active");
-					locationMode = tab.dataset.value;
-
-					// "Set it myself" shows its boxes; nothing changes until
-					// Save location. Back to automatic saves at once.
-					if (locationMode === "manual") {
-						manual.hidden = false;
-						action.hidden = true;
-						document.getElementById("city").focus();
-					} else {
-						manual.hidden = true;
-						saveLocation({ locationMode: "auto" });
-					}
-				});
-			}
-
-			// Automatic: run detection again rather than showing whatever
-			// was cached when the page loaded
-			action.addEventListener("click", function () {
-				this.disabled = true;
-				this.textContent = "...";
-				saveLocation({ locationMode: "auto" });
-			});
-
-			async function saveLocation(patch) {
-				const body = Object.assign({
-					locationEnabled: enabled.checked,
-					locationMode: locationMode,
-					locationLabel: document.getElementById("label").value,
-					latitude: document.getElementById("latitude").value,
-					longitude: document.getElementById("longitude").value
-				}, patch || {});
-
-				const response = await fetch("/location", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(body)
-				});
-
-				if (response.ok) {
-					location.reload();
-				} else {
-					throw new Error();
-				}
-			}
-
-
-			function runSearch() {
-				return findPlaces(
-					document.getElementById("city").value,
-					document.getElementById("results"),
-					function (place) {
-						document.getElementById("latitude").value = place.latitude;
-						document.getElementById("longitude").value = place.longitude;
-						document.getElementById("label").value = place.label;
-					}
-				);
-			}
-
-			document.getElementById("search").addEventListener("click", runSearch);
-
-			document.getElementById("city").addEventListener("keydown", function (event) {
-				if (event.key === "Enter") {
-					event.preventDefault();
-					runSearch();
-				}
-			});
-
-			document.getElementById("save-location").addEventListener("click", async function () {
-				const status = document.getElementById("location-status");
-				this.disabled = true;
-				status.textContent = "";
-
-				try {
-					await saveLocation({ locationMode: "manual" });
-				} catch (error) {
-					status.textContent = "Couldn't save.";
-					status.className = "status bad";
-					this.disabled = false;
-				}
-			});
-		})();
-		`;
-
-	return { box, script };
-}
-
 // Place search: which service a "Search for a city" box asks, the keys
 // saved for the ones that need one, and a search to try. See
 // place-search.js. (Since v2 it had a page of its own, then a place on the
@@ -3506,8 +3330,9 @@ async function locationPanel(settings) {
 // /place-search opens that.)
 //
 //   placeBox   Primary, Secondary, the warning, and under them Try a city
-//              search, with the services picked (the matches float over
-//              the page). On the Location page.
+//              search, a button: the Location page opens its Change place
+//              box to try them out (location-page.js). Its two services
+//              in short (.place-search-summary) for when it's folded.
 //   keysBox    Saved keys: a row per key that's saved (never the key
 //              itself), each with Change and Remove. On the General tab.
 //
@@ -3551,13 +3376,20 @@ function placeSearchPanel(settings) {
 		.join("");
 	const anySaved = services.some((service) => service.keySaved);
 
+	// Its two services in short, for when the Location page folds it into a
+	// slim bar ("Open-Meteo, then Nominatim")
+	const short = (service) => service.name.replace(/\s*\(.*\)\s*$/, "");
+	const summary = short(primary) + (secondary ? ", then " + short(secondary) : "");
+
 	const placeBox = `
 		<div class="segment" id="place-search">
 			<h2>Place search</h2>
+			<p class="place-search-summary" id="place-summary" aria-hidden="true">${escapeHtml(summary)}</p>
+			<div class="place-search-full">
 			<p class="lede">
-				Where a search for a city looks: in the Location Service, on a
-				widget's page and in the setup wizard. Only what you type is sent,
-				to the service picked here, when you press Search.
+				Where a search for a city looks: here, on a widget's page and in
+				the setup wizard. Only what you type is sent, to the service
+				picked here, when you press Search.
 			</p>
 			<p class="place-warning" id="place-warning"${warning ? "" : " hidden"}>${escapeHtml(warning || "")}</p>
 
@@ -3579,14 +3411,7 @@ function placeSearchPanel(settings) {
 			</div>
 			<p class="status" id="place-status" aria-live="polite"></p>
 
-			<div class="field place-try" id="place-try">
-				<label for="try">Try a city search</label>
-				<div class="search-row">
-					<input type="text" id="try" placeholder="Bekkestua">
-					<button type="button" class="glass medium" id="try-search">Search</button>
-				</div>
-				<div id="try-results"></div>
-				<div class="help">With the Primary and Secondary picked above. Nothing is saved.</div>
+			<button type="button" class="glass glass-block" id="try-open">Try a city search</button>
 			</div>
 		</div>`;
 
@@ -3764,24 +3589,6 @@ function placeSearchPanel(settings) {
 			});
 		}
 
-		function trySearch() {
-			findPlaces(
-				document.getElementById("try").value,
-				document.getElementById("try-results"),
-				function () {}
-			);
-		}
-
-		const tryButton = document.getElementById("try-search");
-		if (tryButton) {
-			tryButton.addEventListener("click", trySearch);
-			document.getElementById("try").addEventListener("keydown", function (event) {
-				if (event.key === "Enter") {
-					event.preventDefault();
-					trySearch();
-				}
-			});
-		}
 	})();
 	`;
 
@@ -3791,6 +3598,8 @@ function placeSearchPanel(settings) {
 // The routes that take a file as it is rather than JSON. See the JSON
 // check in startAdminFace.
 const RAW_UPLOADS = ["/background/upload", "/background/still", "/profiles/import"];
+// ...and a picture setting's file, sent from a face's theme page
+const RAW_UPLOAD_PATTERN = /^\/faces\/\d+\/theme\/picture$/;
 
 function startAdminFace() {
 	const app = express();
@@ -3799,6 +3608,8 @@ function startAdminFace() {
 	// The pictures the central theme's elements are drawn from (the
 	// timer's moon, the island's wood): core/ui-assets.js
 	attachUiAssetsRoute(app);
+	// Theme pictures (picture-field.js), for a face's theme page
+	pictureField.attachPictureRoute(app);
 
 	// Which appearance profile the browser asking uses (its cookie), so
 	// everything this port draws or sends (the page, the picture behind
@@ -3877,7 +3688,7 @@ function startAdminFace() {
 		// background, and its still frame). application/octet-stream is
 		// just as safe as JSON here: a page on another port can't send
 		// that either without asking first, and it's never told yes.
-		if (RAW_UPLOADS.includes(req.path) && req.is("application/octet-stream")) {
+		if ((RAW_UPLOADS.includes(req.path) || RAW_UPLOAD_PATTERN.test(req.path)) && req.is("application/octet-stream")) {
 			next();
 			return;
 		}
@@ -4535,22 +4346,21 @@ function startAdminFace() {
 	// on it): the title in a box over two boxes, Location Service and
 	// Place search (with Try a city search in it), the same layout as
 	// Security. Each saves as it changes; the Back button goes to General.
+	// The Location page: three columns around a window onto a globe, on
+	// one screen (location-page.js, since after 2.0.2)
 	app.get("/location", async (req, res) => {
 		const settings = readSettings();
-		const location = await locationPanel(settings);
 		const places = placeSearchPanel(settings);
-		const body = `
-	<div class="bento">
-		<div class="segment">
-			<h1>Location</h1>
-			<p class="lede">Where OmniCore is, for the modules that need it, and where a search for a city looks.</p>
-		</div>
-		<div class="bento-row two top">
-			${location.box}
-			${places.placeBox}
-		</div>
-	</div>`;
-		res.send(page("Location", body, location.script + places.script, "centered", "/#general"));
+		const current = settings.locationEnabled ? await getLocation() : null;
+		const location = locationPage(settings, current, places, escapeHtml);
+		res.send(page("Location", location.body, PLACE_SEARCH_SCRIPT + places.script + location.script, "location-page", "/#general"));
+	});
+
+	// The town at two coordinates, for Enter coordinates: Nominatim, sent
+	// only the two numbers (place-search.js). { name: null } when there's
+	// none, and the page names it from its own map.
+	app.get("/location/name", async (req, res) => {
+		res.json(await placeSearch.nameAt(req.query.latitude, req.query.longitude));
 	});
 
 	// ---- place search ---------------------------------------------------
@@ -6276,6 +6086,9 @@ function startAdminFace() {
 		faceStore.deleteFace(id);
 		notifications.forgetFace(id);
 
+		// Its pictures go too, unless another face uses the same one
+		pictureField.removeUnused(pictureField.namesOf(face));
+
 		res.json({ ok: true });
 	});
 
@@ -6319,12 +6132,15 @@ function startAdminFace() {
 		const schema = themeLoader.readSchema(face.theme);
 		const config = themeLoader.applyDefaults(
 			face.theme,
-			(face.themeConfigs || {})[face.theme]
+			(face.themeConfigs || {})[face.theme],
+			face.instances
 		);
 
 		const context = {
 			instances: face.instances,
-			labels: await labelsFor(face.instances)
+			labels: await labelsFor(face.instances),
+			// Where a picture setting sends a chosen file (picture-field.js)
+			pictureUpload: `/faces/${face.id}/theme/picture`
 		};
 
 		// The settings in their boxes, in the order each group first
@@ -6432,26 +6248,42 @@ function startAdminFace() {
 			// comes or goes. Laid out first with the boxes as they start.
 			const boxes = Array.prototype.slice.call(document.querySelectorAll("[data-setting-group]"));
 
-			function hideEmptyBoxes() {
-				let changed = false;
+			// Which boxes have to come or go, for the settings shown now
+			function emptyBoxChanges() {
+				const coming = [];
+				const going = [];
 
 				for (const box of boxes) {
 					const empty = !box.querySelector(".field:not([hidden])");
-					if (box.hidden !== empty) {
-						box.hidden = empty;
-						changed = true;
-					}
+					if (box.hidden !== empty) (empty ? going : coming).push(box);
 				}
 
-				return changed;
+				return { coming: coming, going: going };
 			}
 
-			hideEmptyBoxes();
+			// The page's first state: just hide the empty ones
+			for (const box of emptyBoxChanges().going) box.hidden = true;
 			const columns = OmniMasonry.mount(document.querySelector(".theme-main .masonry"));
 
 			// Once everything on the page is in, the boxes are at their
 			// real heights: lay them out again from those
 			window.addEventListener("load", columns.layout);
+
+			// After a change: boxes left empty fade away first, then the
+			// columns are laid out again, then boxes that have something
+			// to show again fade in at their new places
+			function updateBoxes() {
+				const change = emptyBoxChanges();
+				if (!change.coming.length && !change.going.length) return;
+
+				Promise.all(change.going.map(function (box) {
+					return omniReveal(box, false, true, true);
+				})).then(function () {
+					for (const box of change.coming) box.hidden = false;
+					columns.layout();
+					for (const box of change.coming) omniAppear(box, true);
+				});
+			}
 
 			// What's on the page, as Save sends it
 			function collectSettings() {
@@ -6520,7 +6352,7 @@ function startAdminFace() {
 
 			for (const control of document.querySelectorAll("[data-key]")) {
 				control.addEventListener("change", function () {
-					if (hideEmptyBoxes()) columns.layout();
+					updateBoxes();
 					previewSoon();
 				});
 				control.addEventListener("input", previewSoon);
@@ -6565,7 +6397,7 @@ function startAdminFace() {
 			return;
 		}
 
-		res.json(themeLoader.applyDefaults(face.theme, themeLoader.cleanConfig(face.theme, req.body)));
+		res.json(themeLoader.applyDefaults(face.theme, themeLoader.cleanConfig(face.theme, req.body), face.instances));
 	});
 
 	app.post("/faces/:id/theme", (req, res) => {
@@ -6584,14 +6416,37 @@ function startAdminFace() {
 			return;
 		}
 
+		// The pictures it named before (picture-field.js): any it doesn't
+		// name now, and no other face does either, go once it's saved
+		const before = pictureField.namesOf(face);
+
 		faceStore.updateThemeConfig(
 			id,
 			face.theme,
 			themeLoader.cleanConfig(face.theme, req.body)
 		);
 
+		pictureField.removeUnused(before);
 		res.json(refresh(id));
 	});
+
+	// A picture for a picture setting (picture-field.js), sent as it is
+	// the moment it's chosen, so the preview shows it straight away. Kept,
+	// but nothing on the face changes until Save; one never saved is
+	// deleted an hour later.
+	app.post(
+		"/faces/:id/theme/picture",
+		express.raw({ type: "application/octet-stream", limit: pictureField.MAX_BYTES }),
+		(req, res) => {
+			if (!faceStore.findFace(Number(req.params.id))) {
+				res.status(404).json({ error: "No such face" });
+				return;
+			}
+
+			const result = pictureField.receive(req.body);
+			res.status(result.error ? 400 : 200).json(result);
+		}
+	);
 
 	// Picking a different theme. Its own page, because it's a bigger
 	// decision than changing a setting.

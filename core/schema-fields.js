@@ -30,6 +30,7 @@ const warned = new Set();
 const { cleanAsk } = require("./ask-first");
 const { sliderNumber } = require("./slider-field");
 const { brightnessNumber } = require("./brightness-field");
+const { directionNumber } = require("./direction-field");
 
 function warnOnce(message) {
 	if (warned.has(message)) {
@@ -68,6 +69,8 @@ function isChoice(value) {
 //              in this same list
 //   labels     a slider's words under its track (see slider-field.js):
 //              only non-empty text is kept
+//   colours    a direction's two colour settings, shown on its dial (see
+//              direction-field.js): two names, or it's taken off
 //   default    a slider's starting point: a number from 0 to 100, or it's
 //              taken off and the slider starts in the middle
 //   group      which box the setting goes in on a face's theme page
@@ -77,7 +80,17 @@ function isChoice(value) {
 //              its options drawn as colour chips on a face's theme page:
 //              only entries for real options. On a color, quick picks in
 //              the colour wheel. Each a colour like #0078d7.
-function usableFields(owner, fields) {
+//   picture    on an instance setting (unreleased, after 2.0.2): the name
+//              of a picture setting in the same list. The list then offers
+//              "Your own picture" after the widgets, and no None. Taken off
+//              when it doesn't name one.
+//
+// A picture setting (picture-field.js) is only kept where `options` says
+// pictures are allowed ({ pictures: true }): a theme's own settings, for
+// now. Anywhere else it's skipped, with a line in the log.
+function usableFields(owner, fields, options) {
+	const allowPictures = Boolean(options && options.pictures);
+
 	if (!Array.isArray(fields)) {
 		return [];
 	}
@@ -98,6 +111,11 @@ function usableFields(owner, fields) {
 		// Without a name there's nowhere to store its value
 		if (typeof field.key !== "string" || !field.key.trim()) {
 			warnOnce(`${owner}: entry ${index + 1} has no "key", so it was skipped.`);
+			continue;
+		}
+
+		if (field.type === "picture" && !allowPictures) {
+			warnOnce(`${owner}: setting "${field.key}" is a picture, which only a theme's own settings can have for now, so it was skipped.`);
 			continue;
 		}
 
@@ -167,6 +185,35 @@ function usableFields(owner, fields) {
 			}
 		}
 
+		// A direction setting (direction-field.js): a default in degrees,
+		// gone round to 0..359, or none, and it starts top to bottom; and
+		// the two colour settings its dial shows, or none
+		if (field.type === "direction") {
+			if ("default" in field && directionNumber(field.default) === null) {
+				warnOnce(`${owner}: setting "${field.key}" has a direction default that isn't a number of degrees, so it starts top to bottom.`);
+				const { default: dropped, ...rest } = clean;
+				clean = rest;
+			} else if ("default" in field) {
+				clean = { ...clean, default: directionNumber(field.default) };
+			}
+
+			if ("colours" in field) {
+				const colours = field.colours;
+				const usable =
+					Array.isArray(colours) &&
+					colours.length === 2 &&
+					colours.every((name) => typeof name === "string" && name.trim());
+
+				if (!usable) {
+					warnOnce(`${owner}: setting "${field.key}" has "colours" that aren't the names of two colour settings, so its dial shows the glass's own white.`);
+					const { colours: dropped, ...rest } = clean;
+					clean = rest;
+				} else {
+					clean = { ...clean, colours: colours.map((name) => name.trim()) };
+				}
+			}
+		}
+
 		if ("group" in field) {
 			if (typeof field.group === "string" && field.group.trim()) {
 				clean = { ...clean, group: field.group.trim() };
@@ -207,10 +254,18 @@ function usableFields(owner, fields) {
 	}
 
 	// `ask` is checked last, once every kept setting's name is known: its
-	// `into` has to name one of them
+	// `into` has to name one of them. So is an instance setting's
+	// `picture`: it has to name a picture setting that was kept.
 	const keys = kept.map((field) => field.key);
+	const pictureKeys = kept.filter((field) => field.type === "picture").map((field) => field.key);
 
 	return kept.map((field) => {
+		if ("picture" in field && field.type === "instance" && !pictureKeys.includes(field.picture)) {
+			warnOnce(`${owner}: setting "${field.key}" has a "picture" that isn't one of this list's picture settings, so "Your own picture" isn't offered.`);
+			const { picture: dropped, ...rest } = field;
+			field = rest;
+		}
+
 		if (!("ask" in field)) {
 			return field;
 		}

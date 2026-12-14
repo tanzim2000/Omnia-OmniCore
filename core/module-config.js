@@ -12,6 +12,7 @@ const widgetTypes = require("./widget-types");
 const { usableFields } = require("./schema-fields");
 const { sliderNumber, sliderValue } = require("./slider-field");
 const { brightnessNumber, brightnessValue } = require("./brightness-field");
+const { directionNumber, directionValue } = require("./direction-field");
 const builtIn = require("./built-in");
 
 // THE REFRESH SETTING
@@ -261,6 +262,9 @@ function applyDefaults(moduleId, stored) {
 		} else if (field.type === "brightness") {
 			// Always a number from -50 to 50 (brightness-field.js)
 			config[field.key] = brightnessValue(field, value);
+		} else if (field.type === "direction") {
+			// Always whole degrees from 0 to 359 (direction-field.js)
+			config[field.key] = directionValue(field, value);
 		} else if (isRefreshField(field) && (value !== undefined || field.default !== undefined)) {
 			config[field.key] = refreshValue(field, value);
 		} else {
@@ -324,6 +328,12 @@ function cleanConfig(moduleId, values) {
 		if (field.type === "brightness") {
 			// Arrives as text ("-20"); kept as a whole number from -50 to 50
 			value = brightnessNumber(value);
+			if (value === null) continue;
+		}
+
+		if (field.type === "direction") {
+			// Arrives as text ("135"); kept as whole degrees from 0 to 359
+			value = directionNumber(value);
 			if (value === null) continue;
 		}
 

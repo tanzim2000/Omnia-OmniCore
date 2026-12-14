@@ -603,6 +603,65 @@ function warningFor(settings) {
 	return null;
 }
 
+// --- What's at a point (unreleased, after 2.0.2) ------------------------------------
+
+// The name of the town or city at a point, for the Location page's Enter
+// coordinates: Nominatim's reverse lookup, sent only the two numbers
+// (rounded to 4 places, about 10 m) and nothing else. Keeps Nominatim's
+// one request a second, and its answers for a day, like a search.
+//
+// Resolves to { name, country, credit } or, when there's no town there,
+// or Nominatim can't be reached, { name: null }. The page then names it
+// from its own map ("Somewhere in Canada", or "Out at sea").
+async function nameAt(latitude, longitude) {
+	// An empty box is nothing, not 0 (which Number("") would make it)
+	const blank = (value) => value === undefined || value === null || String(value).trim() === "";
+	const lat = blank(latitude) ? NaN : Number(latitude);
+	const lon = blank(longitude) ? NaN : Number(longitude);
+
+	if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+		return { name: null };
+	}
+
+	const service = SERVICES.find((candidate) => candidate.id === "nominatim");
+	const point = lat.toFixed(4) + "," + lon.toFixed(4);
+	const memo = "reverse " + point;
+	const before = kept.get(memo);
+
+	if (before && before.at + KEEP_MS > Date.now()) return before.answer;
+
+	const wait = (lastAsked.get(service.id) || 0) + service.gapMs - Date.now();
+	lastAsked.set(service.id, Date.now() + Math.max(0, wait));
+	if (wait > 0) await sleep(wait);
+
+	let answer;
+	try {
+		answer = await send(
+			"https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en" +
+				"&lat=" + lat.toFixed(4) + "&lon=" + lon.toFixed(4)
+		);
+	} catch (error) {
+		return { name: null };
+	}
+
+	const data = answer && answer.status >= 200 && answer.status < 300 ? answer.data : null;
+	const address = (data && data.address) || {};
+	const name =
+		address.city || address.town || address.village || address.municipality ||
+		address.hamlet || address.suburb || address.county || (data && data.name) || null;
+	const found = name
+		? { name: String(name), country: address.country || "", credit: creditFor(service) }
+		: { name: null };
+
+	// "Nothing there" is kept as well as a name; a failure isn't
+	if (data) {
+		kept.set(memo, { answer: found, at: Date.now() });
+		if (kept.size > KEEP_MOST) kept.delete(kept.keys().next().value);
+	}
+
+	return found;
+}
+
 // For the tests: answer from saved files instead of the network, and
 // start from a clean slate
 function setRequestForTests(fake) {
@@ -616,6 +675,7 @@ module.exports = {
 	DEFAULT_PRIMARY,
 	DEFAULT_SECONDARY,
 	searchPlaces,
+	nameAt,
 	chosen,
 	cleanSetting,
 	servicesForPage,

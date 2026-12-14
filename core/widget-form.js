@@ -49,6 +49,7 @@ const widgetTypes = require("./widget-types");
 const priorityUi = require("./priority-ui");
 const sliderField = require("./slider-field");
 const brightnessField = require("./brightness-field");
+const directionField = require("./direction-field");
 const { PLACE_SEARCH_SCRIPT } = require("./place-search-ui");
 const { listModules } = require("./module-loader");
 const { readManifest, readSchema, applyDefaults, REFRESH_KEY, REFRESH_FLOOR } = require("./module-config");
@@ -127,6 +128,10 @@ const WIDGET_FORM_SCRIPT = `
 	// A brightness setting, drawn exactly as the admin face draws it (and
 	// as Appearance draws Picture brightness): see core/brightness-field.js.
 	${brightnessField.brightnessFieldHtml.toString()}
+
+	// A direction setting, drawn exactly as the admin face draws it: see
+	// core/direction-field.js.
+	${directionField.directionFieldHtml.toString()}
 
 	// Place search: drawing the matches of a "Search for a city" box.
 	// See core/place-search-ui.js.
@@ -250,6 +255,14 @@ const WIDGET_FORM_SCRIPT = `
 				);
 			}
 
+			// A picture of your own (picture-field.js): the wizard can't
+			// take a file, so it says where to pick one
+			if (field.type === "picture") {
+				return wrapField(field,
+					'<p class="hint">Pick the picture on the theme page, once the face is made.</p>'
+				);
+			}
+
 			if (field.type === "instance") {
 				// Only modules that declared they can produce what the
 				// field asks for are offered
@@ -267,11 +280,22 @@ const WIDGET_FORM_SCRIPT = `
 						escapeHtml(shownLabel(instance)) + "</option>";
 				}).join("");
 
+				// One that names a picture setting has no None, and offers a
+				// picture of your own after the widgets (picked once the
+				// face is made: the wizard can't take a file)
+				const none = field.picture
+					? ""
+					: '<option value=""' + (value ? "" : " selected") + ">None</option>";
+				const own = field.picture
+					? '<option value="picture"' + (value === "picture" ? " selected" : "") + ">Your own picture</option>"
+					: "";
+
 				return wrapField(field,
 					'<select data-key="' + escapeHtml(field.key) +
 						'" data-scope="' + owner + '" data-type="instance">' +
-						'<option value=""' + (value ? "" : " selected") + ">None</option>" +
+						none +
 						options +
+						own +
 					"</select>" +
 					(field.help ? '<div class="help">' + escapeHtml(field.help) + "</div>" : "")
 				);
@@ -340,6 +364,9 @@ const WIDGET_FORM_SCRIPT = `
 			} else if (field.type === "brightness") {
 				// The name with its reading, then the slider
 				input = brightnessFieldHtml(field, value, owner, escapeHtml);
+			} else if (field.type === "direction") {
+				// The name with the direction in words, then the dial
+				input = directionFieldHtml(field, value, owner, escapeHtml);
 			} else if (field.type === "boolean") {
 				input = '<input type="checkbox" role="switch" data-key="' +
 					escapeHtml(field.key) + '" data-scope="' + owner +
@@ -394,9 +421,9 @@ const WIDGET_FORM_SCRIPT = `
 				  ) + '"'
 				: "";
 
-			// A brightness setting draws its own name, with its reading
-			// beside it, so it doesn't get a second one above
-			var heading = field.type === "brightness"
+			// A brightness or direction setting draws its own name, with
+			// its reading beside it, so it doesn't get a second one above
+			var heading = field.type === "brightness" || field.type === "direction"
 				? ""
 				: "<label>" + escapeHtml(field.label || field.key) + "</label>";
 
@@ -410,7 +437,11 @@ const WIDGET_FORM_SCRIPT = `
 		// checkbox's .value is always "on", ticked or not, so for one of
 		// those it's whether it's ticked that counts, as "true" or "false",
 		// which is what a showWhen of { "equals": true } becomes.
-		function applyFieldConditions(root) {
+		//
+		// A change someone made moves them (they grow in and shrink away,
+		// omniReveal in CONTROLS_SCRIPT, where the page has it); drawing
+		// the form doesn't.
+		function applyFieldConditions(root, animate) {
 			for (const field of root.querySelectorAll("[data-when-key]")) {
 				const control = root.querySelector(
 					'[data-key="' + CSS.escape(field.dataset.whenKey) + '"]'
@@ -422,8 +453,13 @@ const WIDGET_FORM_SCRIPT = `
 					? String(control.checked)
 					: control.value;
 
+				// One that follows a hidden setting is hidden too; they're
+				// gone through in page order, so that one is already done
+				const holder = control.closest(".field");
 				const allowed = field.dataset.whenIs.split("|");
-				field.hidden = allowed.indexOf(current) === -1;
+				const show = allowed.indexOf(current) !== -1 && !(holder && holder.hidden);
+				if (window.omniReveal) window.omniReveal(field, show, animate);
+				else field.hidden = !show;
 			}
 		}
 
@@ -500,7 +536,7 @@ const WIDGET_FORM_SCRIPT = `
 		// A form that's just been drawn, made to work
 		function wire(root) {
 			for (const control of root.querySelectorAll("[data-key]")) {
-				control.addEventListener("change", function () { applyFieldConditions(root); });
+				control.addEventListener("change", function () { applyFieldConditions(root, true); });
 			}
 
 			applyFieldConditions(root);

@@ -26,6 +26,8 @@ const priority = require("./priority");
 const { usableFields } = require("./schema-fields");
 const { sliderNumber, sliderValue } = require("./slider-field");
 const { brightnessNumber, brightnessValue } = require("./brightness-field");
+const { directionNumber, directionValue } = require("./direction-field");
+const { pictureName, pictureValue } = require("./picture-field");
 
 function themesDir() {
 	return paths.themesDir();
@@ -153,7 +155,7 @@ function readSchema(themeId) {
 	try {
 		const parsed = JSON.parse(fs.readFileSync(schemaPath, "utf-8"));
 		return withoutWidgetTags(
-			usableFields(`Theme "${themeId}" settings.json`, parsed.settings)
+			usableFields(`Theme "${themeId}" settings.json`, parsed.settings, { pictures: true })
 		);
 	} catch (error) {
 		console.log(`  Unreadable settings.json in theme: ${themeId}`);
@@ -161,21 +163,47 @@ function readSchema(themeId) {
 	}
 }
 
+// The widget an instance setting with a `picture` (schema-fields.js)
+// shows when what's stored isn't one it can use any more (nothing picked
+// yet, or that widget was taken off the face): the first that can give
+// what it asks for, or the picture of your own when none can. It has no
+// None to fall back on. `instances` is the face's widgets; without them
+// (the wizard, before there's a face) it's left as it is.
+function pickedInstance(field, value, instances) {
+	if (!field.picture || !Array.isArray(instances)) return value;
+
+	const { readManifest } = require("./module-config");
+	const capable = instances.filter((instance) => {
+		if (!field.provides) return true;
+		try {
+			return (readManifest(instance.module).provides || []).includes(field.provides);
+		} catch (error) {
+			return false;
+		}
+	});
+
+	if (value === "picture" || capable.some((instance) => instance.id === value)) return value;
+	return capable.length ? capable[0].id : "picture";
+}
+
 // Layer stored values over a schema's defaults. Shared by both schemas —
-// a face's theme settings and an instance's.
-function fill(schema, stored) {
+// a face's theme settings and an instance's. `instances`, when given, is
+// the face's widgets (see pickedInstance).
+function fill(schema, stored, instances) {
 	const config = {};
 
 	for (const field of schema) {
-		const value =
+		const raw =
 			stored && stored[field.key] !== undefined
 				? stored[field.key]
 				: field.default;
+		const value = field.type === "instance" ? pickedInstance(field, raw, instances) : raw;
 
 		// Reconciled against what the theme declares now, the same way a
 		// module's priority field is
 		// A slider is always a number from 0 to 100 (slider-field.js), a
-		// brightness from -50 to 50 (brightness-field.js)
+		// brightness from -50 to 50 (brightness-field.js), a direction
+		// from 0 to 359 (direction-field.js)
 		config[field.key] =
 			field.type === "priority"
 				? priority.normalize(value, field.options)
@@ -183,6 +211,10 @@ function fill(schema, stored) {
 				? sliderValue(field, value)
 				: field.type === "brightness"
 				? brightnessValue(field, value)
+				: field.type === "direction"
+				? directionValue(field, value)
+				: field.type === "picture"
+				? pictureValue(value)
 				: value;
 	}
 
@@ -230,6 +262,19 @@ function tidy(schema, values) {
 			if (value === null) continue;
 		}
 
+		// Arrives as text ("135"); kept as whole degrees from 0 to 359
+		if (field.type === "direction") {
+			value = directionNumber(value);
+			if (value === null) continue;
+		}
+
+		// Arrives as the picture's address, or "" when it was removed.
+		// Kept as the file's name, or "" (none), never an address of
+		// something that isn't one of OmniCore's pictures.
+		if (field.type === "picture") {
+			value = pictureName(value) || "";
+		}
+
 		clean[field.key] = value;
 	}
 
@@ -237,8 +282,10 @@ function tidy(schema, values) {
 }
 
 // A face's stored theme settings, with the schema's defaults filling gaps
-function applyDefaults(themeId, stored) {
-	return fill(readSchema(themeId), stored);
+// `instances`: the face's widgets, so a wallpaper-style setting always
+// names one it can show (see pickedInstance). Optional.
+function applyDefaults(themeId, stored, instances) {
+	return fill(readSchema(themeId), stored, instances);
 }
 
 // Tidy values coming from a theme's settings form

@@ -160,6 +160,8 @@ function startFace(face) {
 		// The picture behind OmniCore's own pages, when one is set. See
 		// backdrop.js.
 		attachBackdropRoute(app);
+		// The theme's own pictures (picture-field.js)
+		require("./picture-field").attachPictureRoute(app);
 
 		console.log(`Starting face "${face.name}" on port ${face.id}`);
 
@@ -251,7 +253,8 @@ function startFace(face) {
 				name: faceStore.faceLabel(face),
 				themeConfig: themeLoader.applyDefaults(
 					face.theme,
-					(themeConfigs || {})[face.theme]
+					(themeConfigs || {})[face.theme],
+					instances
 				),
 				instances: instances.map((instance) => {
 					// The module's own settings (`config`) are left out on

@@ -1492,7 +1492,7 @@ function attach(app, options) {
 			.map((id) => (SHEETS[id] ? SHEETS[id](settings, current, pane) : ""))
 			.join("");
 
-		const { uiStyles, styleTag, PIN_SCRIPT, DIALOG_SCRIPT } = require("./ui-theme");
+		const { uiStyles, styleTag, PIN_SCRIPT, DIALOG_SCRIPT, CONTROLS_SCRIPT } = require("./ui-theme");
 		// The first dashboard's pages per widget: Create Dashboard's form
 		// (widget-form.js), with the pop-ups a choice that asks first uses
 		const widgetFormScript = plan.includes("first-dashboard")
@@ -1517,7 +1517,7 @@ ${pageStart(own ? {} : { plain: true })}
 	<main class="gs-stage">${sheets}</main>
 	${plan.includes("modules") || plan.includes("first-dashboard") ? marketSheet() : ""}
 	${pane ? pane.modals : ""}
-	<script>${portLinkScript}${PIN_SCRIPT}${DIALOG_SCRIPT}${widgetFormScript}${pane ? MODAL_SCRIPT + pane.script : ""}${pageScript(plan)}</script>
+	<script>${portLinkScript}${PIN_SCRIPT}${DIALOG_SCRIPT}${CONTROLS_SCRIPT}${widgetFormScript}${pane ? MODAL_SCRIPT + pane.script : ""}${pageScript(plan)}</script>
 </body>
 </html>`);
 	});

@@ -367,7 +367,10 @@ Available `type`s: `text`, `url`, `number`, `password`, `boolean`, `select`
 (needs `options`), `color`, `location`, `instance`, `priority`, `slider`
 (unreleased, after 2.0.2: words under a track and no numbers; you get a
 whole number from 0 to 100), `brightness` (unreleased, after 2.0.2: the
-Appearance tab's Picture brightness control; you get -50 to 50).
+Appearance tab's Picture brightness control; you get -50 to 50),
+`direction` (unreleased, after 2.0.2: a dial for which way a gradient
+runs; you get 0 to 359 degrees, as CSS counts them, 180 being top to
+bottom). A theme can also have `picture`; a module can't, for now.
 
 A `slider` is for a choice that's a feel rather than a figure:
 

@@ -1113,6 +1113,235 @@ function settingsPagesCss() {
 
 	/* Location Service's own boxes, under "Set it myself" */
 	.location-manual { margin-top: 14px; }
+
+	/* ---------------------------------------------------------------
+	   The Location page (unreleased, after 2.0.2): three columns on one
+	   screen, nothing to scroll (body.location-page, .location-layout).
+
+	   Left (.location-column): the page's heading, then Where OmniCore
+	   is (.location-where), which takes the rest of the column: the
+	   switch, Automatically | Set it myself, the place (an .inset) and
+	   Change place, and what it's for at the bottom.
+
+	   Middle (.globe-column): the window onto the globe (.globe-window,
+	   see "The globe" below), and under it Enter coordinates
+	   (.globe-coords), which squeezes the window up from the bottom as it
+	   slides in (.globe-column.coords, opened to --coords-height, its
+	   measured height).
+
+	   Right (.place-column): Place search, and under it Change place
+	   (.place-change), which folds Place search into a slim bar
+	   (.place-column.changing: .place-search-full fades out,
+	   .place-search-summary, its two services, fades in) as it slides up
+	   from the bottom. A box sliding in (.slide-in) starts 40px lower and
+	   see-through. Its matches (.place-results) are rows of .result, the
+	   one picked .picked; Enter coordinates and the buttons sit at the
+	   bottom (.place-change-end).
+
+	   Portrait, narrow or short: one column, scrolling as a page does,
+	   with the window a fixed height.
+	   --------------------------------------------------------------- */
+	body.location-page {
+		height: 100vh;
+		height: 100dvh;
+		min-height: 0;
+		overflow: hidden;
+		padding-top: 1.5em;
+		padding-bottom: 1.5em;
+		gap: 0;
+	}
+
+	.location-layout {
+		flex: 1;
+		min-height: 0;
+		width: 100%;
+		max-width: 120em;
+		display: grid;
+		grid-template-columns: minmax(17em, 1fr) minmax(0, 2fr) minmax(17em, 1fr);
+		gap: 14px;
+	}
+
+	.location-column { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
+	.location-column > .segment { margin: 0; }
+
+	.location-where { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.9em; }
+	.location-where h2, .location-where .option { margin: 0; }
+	.location-where .tabs { margin: 0; }
+	/* What it's for, at the bottom of the column */
+	.location-where > .lede:last-child { margin: auto 0 0; font-size: 0.9em; }
+	.location-where .inset-value { font-size: 1.15em; font-weight: 600; }
+	.location-where .inset-value .coords { display: block; margin: 0.2em 0 0; font-size: 0.87em; font-weight: 400; }
+
+	.globe-column,
+	.place-column {
+		display: grid;
+		min-height: 0;
+		min-width: 0;
+		row-gap: 0;
+		transition:
+			grid-template-rows 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+			row-gap 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.globe-column { grid-template-rows: minmax(0, 1fr) minmax(0, 0fr); }
+	.globe-column.coords { grid-template-rows: minmax(0, 1fr) minmax(0, var(--coords-height, 9em)); row-gap: 14px; }
+
+	.place-column { grid-template-rows: minmax(4.6em, 1fr) minmax(0, 0fr); }
+	.place-column.changing { grid-template-rows: minmax(4.6em, 0fr) minmax(0, 1fr); row-gap: 14px; }
+
+	.globe-column > .segment,
+	.place-column > .segment { position: relative; margin: 0; min-height: 0; overflow: hidden; }
+
+	/* Place search, whole or folded */
+	.place-column > #place-search { display: flex; flex-direction: column; }
+	.place-search-full { display: flex; flex-direction: column; flex: 1; min-height: 0; transition: opacity 0.25s; }
+	.place-search-full > .glass-block { margin-top: auto; }
+	.place-search-summary {
+		position: absolute;
+		left: 1.5em;
+		top: 3.1em;
+		margin: 0;
+		font-size: 0.9em;
+		color: var(--fg-muted);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.25s;
+	}
+	.place-column.changing .place-search-full { opacity: 0; pointer-events: none; }
+	.place-column.changing .place-search-summary { opacity: 1; transition-delay: 0.2s; }
+
+	/* A box coming in from the bottom as its row opens. What's in it
+	   keeps its size while it's shut, so it can be measured and opened to
+	   just its height. */
+	.slide-in {
+		display: flex;
+		flex-direction: column;
+		gap: 0.8em;
+		transform: translateY(40px);
+		opacity: 0;
+		transition:
+			transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+			opacity 0.3s;
+	}
+	.slide-in > * { flex-shrink: 0; }
+	.slide-in h2 { margin: 0; }
+	.place-column.changing > .place-change,
+	.globe-column.coords > .globe-coords { transform: none; opacity: 1; }
+
+	/* Change place: the matches take what room there is, and scroll */
+	.place-change > .place-results { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35em; }
+	.place-results .result { margin: 0; }
+	.place-results .result small { display: block; color: var(--fg-muted); font-size: 0.85em; margin-top: 0.15em; }
+	.place-results .result.picked {
+		border-color: var(--success-button-border);
+		background: color-mix(in srgb, var(--success) 22%, transparent);
+	}
+	.place-results .place-note, .place-results .place-credit { margin: 0.3em 0 0; }
+	.place-change-end { margin-top: auto; display: flex; flex-direction: column; gap: 0.6em; }
+	.place-change-end .buttons { margin: 0; }
+	.place-change-end .buttons > .glass { flex: 1; }
+
+	/* Enter coordinates: Latitude, Longitude and the button, on a line */
+	.coords-row { display: flex; align-items: flex-end; gap: 0.75em; }
+	.coords-row > .field { flex: 1; margin: 0; min-width: 0; }
+	.coords-row > .glass { flex: 1.3; margin: 0; }
+
+	/* A button that stays pressed while what it opened is open */
+	.glass[aria-pressed="true"] {
+		border-color: var(--success-button-border);
+		background: color-mix(in srgb, var(--success) 22%, var(--glass-bg));
+	}
+
+	@media (orientation: portrait), (max-width: 60em), (max-height: 34em) {
+		body.location-page { height: auto; min-height: 100vh; overflow: visible; }
+		.location-layout { grid-template-columns: minmax(0, 1fr); max-width: 40em; }
+		.globe-column, .globe-column.coords { grid-template-rows: 26em auto; }
+		.place-column, .place-column.changing { grid-template-rows: auto auto; }
+		.globe-column:not(.coords) > .globe-coords,
+		.place-column:not(.changing) > .place-change { display: none; }
+		/* Folded, Place search is just its name and its two services */
+		.place-column.changing .place-search-full { display: none; }
+		.place-search-summary { position: static; }
+		.place-column:not(.changing) .place-search-summary { display: none; }
+	}
+
+	/* ---------------------------------------------------------------
+	   The globe (unreleased, after 2.0.2; GLOBE_SCRIPT draws it): a
+	   window onto a glass Earth. Its inside is deep space of its own, so
+	   the globe never sits on the wallpaper: 80% opaque over a picture
+	   background (a fifth of the picture shows through), solid over a
+	   plain colour. A thin frame, an inner shadow and a glare across the
+	   pane (::after) make it read as glass.
+
+	   .globe-canvas is drawn at the window's full height (--globe-height)
+	   and, while the window is squeezed, slides up (--globe-shift) with
+	   the same easing, so the place stays in view and nothing is drawn
+	   again mid-move. .globe-tag is the place's name (.globe-city) and
+	   country (.globe-country), placed from the window's top edge
+	   (--tag-y) at --tag-scale.
+	   --------------------------------------------------------------- */
+	.globe-window {
+		--globe-window-alpha: 1;
+		position: relative;
+		min-height: 0;
+		overflow: hidden;
+		border-radius: var(--radius);
+		background: radial-gradient(
+			ellipse at 50% 85%,
+			rgba(13, 35, 80, var(--globe-window-alpha)) 0%,
+			rgba(6, 18, 50, var(--globe-window-alpha)) 45%,
+			rgba(3, 8, 24, var(--globe-window-alpha)) 100%
+		);
+		border: 1px solid rgba(255, 255, 255, 0.28);
+		box-shadow:
+			inset 0 0 0 6px rgba(255, 255, 255, 0.05),
+			inset 0 0 60px rgba(0, 0, 0, 0.7),
+			0 14px 40px rgba(0, 0, 0, 0.35);
+		color: #eef3ff;
+	}
+
+	body:has(.omni-backdrop :is(picture, video)) .globe-window { --globe-window-alpha: 0.8; }
+
+	.globe-window::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		border-radius: inherit;
+		background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.05) 100%);
+	}
+
+	.globe-canvas {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: var(--globe-height, 100%);
+		transform: translateY(var(--globe-shift, 0px));
+		transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+		will-change: transform;
+	}
+
+	.globe-tag {
+		position: absolute;
+		left: 50%;
+		top: 0;
+		z-index: 1;
+		transform: translate(-50%, var(--tag-y, 0px)) scale(var(--tag-scale, 1.25));
+		transform-origin: 50% 0;
+		transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+		will-change: transform;
+		text-align: center;
+		white-space: nowrap;
+		text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+	}
+	.globe-city { font-size: 1.7em; font-weight: 300; }
+	.globe-country { opacity: 0.8; }
+
+	@media (prefers-reduced-motion: reduce) {
+		.globe-column, .place-column, .slide-in, .globe-canvas, .globe-tag,
+		.place-search-full, .place-search-summary { transition: none; }
+	}
 	.update-ready { color: var(--fg); }
 
 	/* Place search: what's chosen won't work as it reads */
@@ -3276,14 +3505,6 @@ const SETTINGS_HOME_CSS = `
 	.home-tile.tile-danger > svg,
 	.home-tile.tile-danger .tile-text strong { color: var(--danger); }
 
-	/* Place search's Try a city search (since 2.0.0's General tab, when
-	   it moved in from a box of its own): under Primary and Secondary,
-	   past a thin line */
-	.place-try {
-		margin-top: 1.25em;
-		padding-top: 1.25em;
-		border-top: 1px solid var(--segment-border);
-	}
 
 	/* A box that leads nowhere (staticTileHtml): its icon faded, so it
 	   doesn't look like something to press */
@@ -5045,6 +5266,131 @@ ${FLOATING_CSS}
 	.brightness-field { display: flex; flex-direction: column; gap: 0.25em; }
 	.brightness-reading { font-weight: 400; }
 
+	/* ---------------------------------------------------------------
+	   A direction setting (unreleased, after 2.0.2; "type": "direction",
+	   see direction-field.js): which way a gradient runs. The name with
+	   the direction in words (.direction-reading) in a .slider-head, and
+	   under them a round dial (.direction-dial) filled with the gradient
+	   itself, running at --angle, from --dial-from to --dial-to (the
+	   setting's two colour settings, when it names them; the glass's own
+	   white otherwise). Eight ticks round its edge mark the compass
+	   directions it snaps to. The knob (.direction-knob) sits on the
+	   edge where the gradient runs to, turned by --turn, which keeps
+	   counting past 360 so it always goes the short way round.
+	   CONTROLS_SCRIPT runs it. While it's dragged (.dragging) the knob
+	   follows the pointer with no delay.
+	   --------------------------------------------------------------- */
+	.direction-field { display: flex; flex-direction: column; gap: 0.6em; }
+	.direction-reading { font-weight: 400; }
+
+	.direction-dial {
+		position: relative;
+		width: 6.5em;
+		height: 6.5em;
+		margin: 0.45em 0 0.45em 0.45em;
+		border-radius: 50%;
+		background: linear-gradient(
+			var(--angle, 180deg),
+			var(--dial-from, rgba(255, 255, 255, 0.06)),
+			var(--dial-to, rgba(255, 255, 255, 0.55))
+		);
+		border: 1px solid var(--glass-border);
+		box-shadow: var(--lit-pressed);
+		cursor: grab;
+		touch-action: none;
+	}
+
+	.direction-dial.dragging { cursor: grabbing; }
+
+	.direction-dial:focus-visible {
+		outline: 2px solid var(--glow-strong);
+		outline-offset: 0.55em;
+	}
+
+	/* The eight ticks: short marks in a ring just outside the dial */
+	.direction-dial::before {
+		content: "";
+		position: absolute;
+		inset: -0.45em;
+		border-radius: 50%;
+		background: repeating-conic-gradient(from -1.5deg, var(--fg-muted) 0deg 3deg, transparent 3deg 45deg);
+		-webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 0.3em), #000 calc(100% - 0.3em));
+		mask: radial-gradient(farthest-side, transparent calc(100% - 0.3em), #000 calc(100% - 0.3em));
+		pointer-events: none;
+	}
+
+	/* The knob and the line out to it, turned as one */
+	.direction-knob {
+		position: absolute;
+		inset: 0;
+		transform: rotate(var(--turn, var(--angle, 180deg)));
+		transition: transform 0.18s ease;
+		pointer-events: none;
+	}
+
+	.direction-dial.dragging .direction-knob { transition: none; }
+
+	.direction-knob::before {
+		content: "";
+		position: absolute;
+		left: 50%;
+		top: 18%;
+		bottom: 50%;
+		width: 2px;
+		transform: translateX(-50%);
+		border-radius: 0.0625em;
+		background: rgba(255, 255, 255, 0.85);
+		box-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
+	}
+
+	.direction-knob::after {
+		content: "";
+		position: absolute;
+		left: 50%;
+		top: 12%;
+		width: 1.05em;
+		height: 1.05em;
+		transform: translate(-50%, -50%);
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(255, 255, 255, 0.25);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.direction-knob { transition: none; }
+	}
+
+	/* ---------------------------------------------------------------
+	   A picture setting (unreleased, after 2.0.2; "type": "picture", see
+	   picture-field.js): the picture small, in the shape of a screen
+	   (.picture-frame, 16:9, the picture covering it), or "No picture
+	   yet" (.picture-none) in its place, with Choose a picture and
+	   Remove under it. .has-picture is on the field while one is picked.
+	   What went wrong sending one is said under the buttons
+	   (.picture-said).
+	   --------------------------------------------------------------- */
+	.picture-field { display: flex; flex-direction: column; gap: 0.6em; }
+
+	.picture-frame {
+		position: relative;
+		aspect-ratio: 16 / 9;
+		border-radius: 0.625em;
+		overflow: hidden;
+		border: 1px solid var(--glass-border);
+		box-shadow: var(--lit-pressed);
+		background: var(--well-bg);
+		display: grid;
+		place-items: center;
+	}
+
+	.picture-shown { width: 100%; height: 100%; object-fit: cover; display: block; }
+	/* With a picture in it, black round its edges while it loads, as a screen */
+	.picture-field.has-picture .picture-frame { background: #000; }
+	.picture-none { color: var(--fg-muted); font-size: 0.875em; }
+	.picture-field .buttons { margin: 0; }
+	.picture-said:empty { display: none; }
+	.picture-said { margin: 0; }
+
 	.slider-words {
 		position: relative;
 		height: 1.35em;
@@ -5079,6 +5425,117 @@ ${FLOATING_CSS}
 	option {
 		background: var(--bg);
 		color: var(--fg);
+	}
+
+	/* ---------------------------------------------------------------
+	   Glass drop-downs (unreleased, after 2.0.2). Where the browser
+	   lets a page draw a drop-down's list itself (appearance:
+	   base-select, Chrome and Edge 135 and newer), its list is a pane of
+	   the same frosted glass as a pop-up, with rounded rows, a tick by
+	   the one picked and a little drop as it opens. Only with a mouse
+	   (pointer: fine): on a touch screen the phone's own picker is
+	   easier to use, so it stays. Firefox and older browsers keep their
+	   plain list, given the page's colours by the rule above.
+	   --------------------------------------------------------------- */
+	@supports (appearance: base-select) {
+		@media (pointer: fine) {
+			select,
+			select::picker(select) {
+				appearance: base-select;
+			}
+
+			/* The closed box: the same as a text box, with the picked
+			   choice's words and a small chevron at its right end */
+			select {
+				display: flex;
+				align-items: center;
+				gap: 0.5em;
+				cursor: pointer;
+			}
+
+			select:hover { background: var(--glass-bg-hover); }
+
+			select::picker-icon {
+				content: "";
+				width: 0.45em;
+				height: 0.45em;
+				margin-left: auto;
+				border-right: 2px solid var(--fg-muted);
+				border-bottom: 2px solid var(--fg-muted);
+				transform: translateY(-25%) rotate(45deg);
+				transition: transform 0.2s ease;
+			}
+
+			/* Turned over while the list is open */
+			select:open::picker-icon { transform: translateY(25%) rotate(225deg); }
+
+			/* The list: a pane of the pop-ups' glass, just under the box */
+			select::picker(select) {
+				margin-top: 0.35em;
+				padding: 0.3em;
+				max-height: min(22em, 60vh);
+				overflow-y: auto;
+				color: var(--fg);
+				background-color: var(--segment-bg);
+				background-image:
+					linear-gradient(var(--glass-tint), var(--glass-tint)),
+					linear-gradient(var(--modal-shade), var(--modal-shade));
+				border: 1px solid var(--segment-border);
+				border-radius: 0.75em;
+				box-shadow: var(--lit-face), 6px 14px 36px rgba(0, 0, 0, 0.45);
+				backdrop-filter: blur(max(var(--glass-blur), 16px)) saturate(var(--glass-saturate));
+				-webkit-backdrop-filter: blur(max(var(--glass-blur), 16px)) saturate(var(--glass-saturate));
+				/* It fades in and drops a few pixels into place */
+				opacity: 0;
+				translate: 0 -6px;
+				transition:
+					opacity 0.16s ease,
+					translate 0.16s ease,
+					display 0.16s allow-discrete,
+					overlay 0.16s allow-discrete;
+			}
+
+			select:open::picker(select) { opacity: 1; translate: 0 0; }
+
+			@starting-style {
+				select:open::picker(select) { opacity: 0; translate: 0 -6px; }
+			}
+
+			/* One choice: a rounded row, lit under the mouse */
+			select option {
+				display: flex;
+				align-items: center;
+				gap: 0.6em;
+				padding: 0.55em 0.8em;
+				border-radius: 0.5em;
+				background: transparent;
+				color: var(--fg);
+				cursor: pointer;
+			}
+
+			select option:hover,
+			select option:focus-visible {
+				background: var(--glass-bg-hover);
+				outline: none;
+			}
+
+			select option:checked { font-weight: 600; }
+
+			/* The tick by the one picked, at the end of its row */
+			select option::checkmark {
+				order: 1;
+				margin-left: auto;
+				content: "✓";
+				color: var(--success);
+			}
+
+			select option:disabled { color: var(--disabled-text); cursor: default; }
+
+			@media (prefers-reduced-motion: reduce) {
+				select::picker(select),
+				select::picker-icon { transition: none; }
+			}
+		}
 	}
 
 	.option {
@@ -5184,6 +5641,11 @@ ${FLOATING_CSS}
 	/* Hidden means hidden, whatever display an element's own rule gives
 	   it (a .list is display: flex, which would otherwise win) */
 	[hidden] { display: none !important; }
+
+	/* A setting on its way out (omniReveal in CONTROLS_SCRIPT): already
+	   hidden, so the page counts it as gone, but still drawn the way it
+	   was until it has shrunk away. Nothing in it can be clicked. */
+	[hidden].leaving { display: var(--leaving-display, block) !important; pointer-events: none; }
 
 	.status { font-size: 0.875em; }
 	.status.good { color: var(--success); }
@@ -5831,6 +6293,389 @@ const CONTROLS_SCRIPT = `
 					return false;
 				});
 		};
+	})();
+
+	// SETTINGS THAT COME AND GO (unreleased, after 2.0.2). A setting that
+	// only shows for some value of another (showWhen) grows into place
+	// when it appears, and shrinks away when it goes, instead of jumping:
+	//
+	//     omniReveal(field, true, animate)    show it
+	//     omniReveal(field, false, animate)   hide it
+	//
+	// Growing: its height, its spacing and its look open up together in
+	// REVEAL_IN_MS, with a small drop from above. Shrinking is a little
+	// quicker (REVEAL_OUT_MS), as things leaving shouldn't keep you
+	// waiting. A whole box (fade, the fourth argument) only fades, since
+	// the boxes around it are laid out again anyway.
+	//
+	// It's instant when "animate" is false (a page drawing its first
+	// state: nothing should move while it opens) and with reduced motion
+	// turned on. "hidden" is set straight away either way, so anything
+	// that checks [hidden] sees the new state at once; a leaving one
+	// stays drawn (.leaving) only until it has shrunk away. Returns a
+	// promise kept once it's done.
+	//
+	// omniAppear(element, fade) plays only the arrival, for something
+	// that was just shown some other way (a box put in its new place).
+	(function () {
+		var REVEAL_IN_MS = 240;
+		var REVEAL_OUT_MS = 180;
+
+		function still() {
+			return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+		}
+
+		// What it looks like when it's open: its height and spacing as
+		// the page draws them now
+		function openFrame(element) {
+			var style = getComputedStyle(element);
+			return {
+				height: element.getBoundingClientRect().height + "px",
+				marginTop: style.marginTop,
+				marginBottom: style.marginBottom,
+				paddingTop: style.paddingTop,
+				paddingBottom: style.paddingBottom,
+				opacity: 1,
+				transform: "none"
+			};
+		}
+
+		// Folded flat, see-through and a little higher
+		var SHUT = {
+			height: "0px",
+			marginTop: "0px",
+			marginBottom: "0px",
+			paddingTop: "0px",
+			paddingBottom: "0px",
+			opacity: 0,
+			transform: "translateY(-6px)"
+		};
+
+		// Its words mustn't spill out while it's flatter than they are,
+		// and its height counts its padding while it moves
+		function hold(element) {
+			element.style.overflow = "hidden";
+			element.style.boxSizing = "border-box";
+		}
+
+		function release(element) {
+			element.style.overflow = "";
+			element.style.boxSizing = "";
+			element.style.removeProperty("--leaving-display");
+			element.classList.remove("leaving");
+			element._omniReveal = null;
+		}
+
+		function play(element, frames, ms, easing) {
+			return new Promise(function (done) {
+				if (!element.animate) { release(element); done(); return; }
+				var run = element.animate(frames, { duration: ms, easing: easing });
+				element._omniReveal = run;
+				run.onfinish = function () { release(element); done(); };
+				// Stopped halfway by a newer change: that one tidies up
+				run.oncancel = function () { done(); };
+			});
+		}
+
+		function appear(element, fade) {
+			if (still() || !element.isConnected) return Promise.resolve();
+			if (fade) {
+				return play(element, [{ opacity: 0, transform: "scale(0.98)" }, { opacity: 1, transform: "none" }], REVEAL_IN_MS, "ease-out");
+			}
+			hold(element);
+			return play(element, [SHUT, openFrame(element)], REVEAL_IN_MS, "cubic-bezier(0.2, 0.7, 0.2, 1)");
+		}
+
+		window.omniReveal = function (element, show, animate, fade) {
+			var hidden = !show;
+
+			// Still moving from an earlier change: stop there first
+			if (element._omniReveal) {
+				var running = element._omniReveal;
+				release(element);
+				running.cancel();
+			}
+
+			if (element.hidden === hidden) return Promise.resolve();
+
+			if (!animate || still() || !element.isConnected) {
+				element.hidden = hidden;
+				return Promise.resolve();
+			}
+
+			if (show) {
+				element.hidden = false;
+				return appear(element, fade);
+			}
+
+			// Leaving: measured while it's still drawn, then marked hidden
+			// at once but kept on screen (.leaving) until it has gone
+			var display = getComputedStyle(element).display;
+			var open = openFrame(element);
+			element.style.setProperty("--leaving-display", display);
+			element.hidden = true;
+			element.classList.add("leaving");
+
+			if (fade) {
+				return play(element, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.98)" }], REVEAL_OUT_MS, "ease-in");
+			}
+			hold(element);
+			return play(element, [open, SHUT], REVEAL_OUT_MS, "cubic-bezier(0.4, 0, 0.8, 0.3)");
+		};
+
+		window.omniAppear = appear;
+	})();
+
+	// THE DIRECTION DIAL (unreleased, after 2.0.2). A direction setting
+	// (direction-field.js) is a round dial filled with its gradient, with
+	// a knob on its edge where the gradient runs to. Drag the knob round,
+	// or click where it should go: it snaps to the eight compass
+	// directions when it's within SNAP degrees of one. The arrow keys step
+	// 45° at a time, Shift with them 1°. The words beside its name, what a
+	// screen reader says, and the hidden input the form reads all follow;
+	// the input sends "input" as it moves and "change" once it's let go.
+	// One listener on the page covers every dial, so a form drawn later
+	// (the wizard's) works too.
+	(function () {
+		var SNAP = 8;
+		var NAMES = {
+			0: "Bottom to top",
+			45: "Bottom left to top right",
+			90: "Left to right",
+			135: "Top left to bottom right",
+			180: "Top to bottom",
+			225: "Top right to bottom left",
+			270: "Right to left",
+			315: "Bottom right to top left"
+		};
+
+		function wrap(number) { return ((Math.round(number) % 360) + 360) % 360; }
+		function words(at) { return NAMES[at] || at + "°"; }
+
+		function partsOf(dial) {
+			var box = dial.closest(".direction-field");
+			return {
+				input: box ? box.querySelector('input[data-type="direction"]') : null,
+				reading: box ? box.querySelector(".direction-reading") : null
+			};
+		}
+
+		function current(dial) {
+			var parts = partsOf(dial);
+			return wrap(parts.input ? Number(parts.input.value) : Number(dial.getAttribute("aria-valuenow")));
+		}
+
+		function send(input, kind) {
+			input.dispatchEvent(new Event(kind, { bubbles: true }));
+		}
+
+		// Turn the dial to "at" degrees. The knob always takes the short
+		// way round (--turn keeps counting past 360), so going from 315 to
+		// 0 turns it 45°, not back round the whole circle.
+		function turnTo(dial, at) {
+			at = wrap(at);
+			var parts = partsOf(dial);
+			var shown = typeof dial._turn === "number" ? dial._turn : current(dial);
+			dial._turn = shown + (((at - wrap(shown)) + 540) % 360) - 180;
+
+			dial.style.setProperty("--angle", at + "deg");
+			dial.style.setProperty("--turn", dial._turn + "deg");
+			dial.setAttribute("aria-valuenow", String(at));
+			dial.setAttribute("aria-valuetext", words(at));
+			if (parts.reading) parts.reading.textContent = words(at);
+
+			if (parts.input && parts.input.value !== String(at)) {
+				parts.input.value = String(at);
+				send(parts.input, "input");
+			}
+		}
+
+		// The degrees at a point on the page, measured round the dial's
+		// middle the way CSS counts them (0 up, going clockwise), snapped
+		// to a compass direction when close to one
+		function degreesAt(dial, x, y) {
+			var box = dial.getBoundingClientRect();
+			var dx = x - (box.left + box.width / 2);
+			var dy = y - (box.top + box.height / 2);
+			var at = wrap(Math.atan2(dx, -dy) * 180 / Math.PI);
+			var nearest = Math.round(at / 45) * 45;
+			return Math.abs(at - nearest) <= SNAP ? wrap(nearest) : at;
+		}
+
+		document.addEventListener("pointerdown", function (event) {
+			var dial = event.target.closest && event.target.closest(".direction-dial");
+			if (!dial || event.button > 0) return;
+
+			event.preventDefault();
+			dial.focus();
+			var before = current(dial);
+			dial.classList.add("dragging");
+			if (dial.setPointerCapture) dial.setPointerCapture(event.pointerId);
+			turnTo(dial, degreesAt(dial, event.clientX, event.clientY));
+
+			function move(next) { turnTo(dial, degreesAt(dial, next.clientX, next.clientY)); }
+			function end() {
+				dial.classList.remove("dragging");
+				dial.removeEventListener("pointermove", move);
+				dial.removeEventListener("pointerup", end);
+				dial.removeEventListener("pointercancel", end);
+				var parts = partsOf(dial);
+				if (parts.input && current(dial) !== before) send(parts.input, "change");
+			}
+
+			dial.addEventListener("pointermove", move);
+			dial.addEventListener("pointerup", end);
+			dial.addEventListener("pointercancel", end);
+		});
+
+		document.addEventListener("keydown", function (event) {
+			var dial = event.target.closest && event.target.closest(".direction-dial");
+			if (!dial) return;
+
+			var forward = event.key === "ArrowRight" || event.key === "ArrowUp";
+			var back = event.key === "ArrowLeft" || event.key === "ArrowDown";
+			if (!forward && !back) return;
+
+			event.preventDefault();
+			var at = current(dial);
+			var next;
+
+			if (event.shiftKey) {
+				next = at + (forward ? 1 : -1);
+			} else {
+				// To the next compass direction that way, from wherever it is
+				next = forward ? (Math.floor(at / 45) + 1) * 45 : (Math.ceil(at / 45) - 1) * 45;
+			}
+
+			turnTo(dial, next);
+			var parts = partsOf(dial);
+			if (parts.input) send(parts.input, "change");
+		});
+
+		// A dial that names its colour settings shows the real gradient,
+		// and follows them as they change
+		function paint(dial) {
+			var names = (dial.getAttribute("data-colours") || "").split("|");
+			if (names.length !== 2) return;
+			var form = dial.closest("form") || document;
+			names.forEach(function (name, index) {
+				var input = form.querySelector('[data-key="' + CSS.escape(name) + '"]');
+				if (input && input.value) dial.style.setProperty(index ? "--dial-to" : "--dial-from", input.value);
+			});
+		}
+
+		function paintAll() {
+			document.querySelectorAll(".direction-dial[data-colours]").forEach(paint);
+		}
+
+		document.addEventListener("input", paintAll);
+		document.addEventListener("change", paintAll);
+
+		// Forms drawn after the page (the wizard's): painted once they're in
+		var waiting = false;
+		function soon() {
+			if (waiting) return;
+			waiting = true;
+			requestAnimationFrame(function () { waiting = false; paintAll(); });
+		}
+
+		if (window.MutationObserver) {
+			var start = function () {
+				new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+				paintAll();
+			};
+			if (document.body) start();
+			else document.addEventListener("DOMContentLoaded", start);
+		}
+	})();
+
+	// A PICTURE SETTING (unreleased, after 2.0.2; picture-field.js).
+	// Choose a picture opens the file picker; the file is sent the moment
+	// it's picked (to the field's data-upload), then shown, and its
+	// address goes in the hidden input the form reads, which sends
+	// "input" and "change" like any setting, so the preview shows it.
+	// Remove empties it. Nothing on the face changes until Save.
+	(function () {
+		var MOST = 20 * 1024 * 1024;
+
+		function partsOf(box) {
+			return {
+				input: box.querySelector('input[data-type="picture"]'),
+				file: box.querySelector("[data-picture-file]"),
+				shown: box.querySelector(".picture-shown"),
+				none: box.querySelector(".picture-none"),
+				choose: box.querySelector("[data-picture-choose]"),
+				remove: box.querySelector("[data-picture-remove]"),
+				said: box.querySelector(".picture-said")
+			};
+		}
+
+		function show(box, url) {
+			var parts = partsOf(box);
+			box.classList.toggle("has-picture", Boolean(url));
+			if (url) parts.shown.src = url;
+			else parts.shown.removeAttribute("src");
+			parts.shown.hidden = !url;
+			parts.none.hidden = Boolean(url);
+			parts.remove.hidden = !url;
+			parts.choose.textContent = url ? "Choose another" : "Choose a picture";
+			parts.input.value = url || "";
+			parts.input.dispatchEvent(new Event("input", { bubbles: true }));
+			parts.input.dispatchEvent(new Event("change", { bubbles: true }));
+		}
+
+		function say(box, words) {
+			var said = partsOf(box).said;
+			if (said) said.textContent = words || "";
+		}
+
+		document.addEventListener("click", function (event) {
+			var choose = event.target.closest && event.target.closest("[data-picture-choose]");
+			var remove = event.target.closest && event.target.closest("[data-picture-remove]");
+			var box = (choose || remove) && (choose || remove).closest(".picture-field");
+			if (!box) return;
+
+			event.preventDefault();
+			if (choose) partsOf(box).file.click();
+			else { say(box, ""); show(box, ""); }
+		});
+
+		document.addEventListener("change", function (event) {
+			var file = event.target.matches && event.target.matches("[data-picture-file]") ? event.target : null;
+			var box = file && file.closest(".picture-field");
+			if (!box || !file.files || !file.files[0]) return;
+
+			var picked = file.files[0];
+			file.value = "";
+
+			if (picked.size > MOST) {
+				say(box, "That picture is bigger than 20 MB.");
+				return;
+			}
+
+			var parts = partsOf(box);
+			parts.choose.disabled = true;
+			say(box, "Sending the picture…");
+
+			fetch(box.getAttribute("data-upload"), {
+				method: "POST",
+				headers: { "Content-Type": "application/octet-stream" },
+				body: picked
+			})
+				.then(function (response) {
+					return response.json().catch(function () { return {}; }).then(function (answer) {
+						if (!response.ok || !answer.url) throw new Error(answer.error || "OmniCore couldn't keep that picture.");
+						return answer;
+					});
+				})
+				.then(function (answer) {
+					say(box, "");
+					show(box, answer.url);
+				}, function (error) {
+					say(box, error.message || "OmniCore couldn't keep that picture.");
+				})
+				.then(function () { parts.choose.disabled = false; });
+		});
 	})();
 `;
 
@@ -8823,6 +9668,290 @@ ${TIMER_CSS}`;
 }
 
 
+// ---------------------------------------------------------------------
+// The globe (unreleased, after 2.0.2)
+//
+// The Location page's window onto a glass globe: a framed opening with
+// its own deep space inside (faint stars, the frame, a glare across the
+// pane), and in it a big glass Earth, cut off by the window's sides and
+// bottom, its edge curving across the top. The place sits a little below
+// the middle of the window (58% of the way down), the country it's in lit
+// yellow (a light tint, so a big country doesn't cover the picture behind,
+// and a glowing gold outline), and the place itself pinged: a small bright
+// dot sending out rings. The globe sways a little, all the time. Its name
+// and country are at the bottom of the window, a quarter bigger, and move
+// to the top while the window is squeezed (coordinates being typed in
+// under it).
+//
+// The map is Natural Earth's countries (/omni-ui/world-110m.json) and the
+// drawing d3-geo's (/omni-ui/globe-lib.js): both from OmniCore itself, so
+// nothing is fetched from anywhere else (see core/ui-assets/SOURCES.md).
+//
+// IN A PAGE
+//
+//   <script src="/omni-ui/globe-lib.js"></script>
+//   <div class="globe-window">
+//       <canvas class="globe-canvas" aria-hidden="true"></canvas>
+//       <div class="globe-tag" aria-live="polite">
+//           <div class="globe-city"></div><div class="globe-country"></div>
+//       </div>
+//   </div>
+//   GLOBE_SCRIPT, then:
+//
+//   var globe = OmniGlobe.mount(windowElement)
+//   globe.show({ name, latitude, longitude })   turn to a place, light its
+//                                               country, ping it, name it
+//   globe.show(null, "Location is off")         no place: just the words
+//   globe.squeeze(true, px)                     the window is getting px
+//   globe.squeeze(false)                        shorter / back to its size
+//   globe.countryAt(latitude, longitude)        the country's name, or null
+//   globe.ready                                 a promise: the map is in
+//
+// Over a picture background the window lets a fifth of it through
+// (--globe-window-alpha); over a plain colour it's solid.
+// ---------------------------------------------------------------------
+const GLOBE_SCRIPT = `
+(function () {
+	if (window.OmniGlobe) return;
+
+	var EASE_MS = 450;
+	var TURN_MS = 1600;
+	// Where the place sits, down the window, and how high the globe's edge
+	// comes: a share of the window's height
+	var PLACE_AT = 0.58;
+	var EDGE_AT = 0.22;
+	// The globe's size, against the window's longer side
+	var SIZE = 0.62;
+
+	function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+	function mount(element) {
+		var lib = window.OmniGlobeLib;
+		var canvas = element.querySelector(".globe-canvas");
+		var tag = element.querySelector(".globe-tag");
+		var city = element.querySelector(".globe-city");
+		var country = element.querySelector(".globe-country");
+		var ctx = canvas.getContext("2d");
+		var ratio = window.devicePixelRatio || 1;
+		var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		var W = 0, H = 0;
+		var squeezed = false, settling = false, settleTimer = null;
+		var countries = null;
+
+		var projection = lib.geoOrthographic().clipAngle(90);
+		var path = lib.geoPath(projection, ctx);
+		var graticule = lib.geoGraticule10();
+
+		// Faint stars, the same every time
+		var stars = [];
+		for (var i = 0; i < 90; i++) stars.push([((i * 97) % 101) / 101, (((i * 53) % 89) / 89) * 0.55, 0.15 + ((i * 31) % 7) / 14]);
+
+		// What it shows: a place (or none), and the country it's in
+		var shown = { place: null, lit: null };
+		var rot = [0, -20], from = rot.slice(), target = rot.slice();
+		var turnStart = 0, turning = false, pinAt = 0;
+
+		// How far to tip the globe so the place sits PLACE_AT down the window
+		function tilt() {
+			var R = Math.max(W, H) * SIZE;
+			var rise = R - (PLACE_AT - EDGE_AT) * H;
+			return (Math.asin(Math.max(-1, Math.min(1, rise / R))) * 180) / Math.PI;
+		}
+
+		// The name: at the bottom, a quarter bigger, or at the top while the
+		// window is squeezed. Measured from the window's top edge, which
+		// stays put, so it glides in one move.
+		function placeTag() {
+			var tall = tag.offsetHeight * 1.25;
+			var y = squeezed ? H * 0.05 : H * (1 - 0.045) - tall;
+			tag.style.setProperty("--tag-y", Math.round(y) + "px");
+			tag.style.setProperty("--tag-scale", squeezed ? "1" : "1.25");
+		}
+
+		// The globe is drawn at the window's full height; squeezed, the
+		// window shows less of it. Resizing a canvas wipes it, so it's drawn
+		// again at once. Not while the window is squeezing or growing back:
+		// it's measured again once that has settled.
+		function size() {
+			if (settling || squeezed) return;
+			W = element.clientWidth;
+			H = element.clientHeight;
+			element.style.setProperty("--globe-height", H + "px");
+			canvas.width = Math.max(1, Math.round(W * ratio));
+			canvas.height = Math.max(1, Math.round(H * ratio));
+			ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+			placeTag();
+			paint(performance.now());
+		}
+
+		function countryAt(latitude, longitude) {
+			if (!countries) return null;
+			for (var i = 0; i < countries.length; i++) {
+				if (lib.geoContains(countries[i], [longitude, latitude])) return countries[i];
+			}
+			return null;
+		}
+
+		function show(place, words) {
+			var lit = place ? countryAt(place.latitude, place.longitude) : null;
+			shown = { place: place, lit: lit };
+			city.textContent = place ? place.name : words || "";
+			country.textContent = place ? (lit ? lit.properties.name : place.country || "") : "";
+			tag.hidden = !place && !words;
+			placeTag();
+			if (!place) return;
+
+			from = rot.slice();
+			var to = [-place.longitude, -place.latitude];
+			// The short way round
+			to[0] = from[0] + (((((to[0] - from[0]) % 360) + 540) % 360) - 180);
+			target = to;
+			turnStart = performance.now();
+			turning = true;
+		}
+
+		function squeeze(on, shorter) {
+			// The window is getting shorter by "shorter": slide the globe up
+			// by the share that keeps the place as far down as before, but
+			// never so far that its edge reaches the name at the top
+			var nameBottom = H * 0.05 + tag.offsetHeight;
+			var most = Math.max(0, H * EDGE_AT - nameBottom - 24);
+			canvas.style.setProperty("--globe-shift", on ? -Math.min((shorter || 0) * PLACE_AT, most) + "px" : "0px");
+			squeezed = on;
+			placeTag();
+			settling = true;
+			clearTimeout(settleTimer);
+			settleTimer = setTimeout(function () { settling = false; size(); }, EASE_MS + 50);
+		}
+
+		// The pin: a radar ping. A small bright dot on the place, popping in,
+		// then three rings growing from it and fading, a third apart.
+		function ping(x, y, since) {
+			var pop = still ? 1 : Math.min(1, Math.max(0, since) / 250);
+			if (!still && since > 250) {
+				for (var k = 0; k < 3; k++) {
+					var r = ((since - 250) / 1800 + k / 3) % 1;
+					ctx.beginPath();
+					ctx.arc(x, y, 3 + r * 34, 0, Math.PI * 2);
+					ctx.strokeStyle = "rgba(255, 210, 90, " + 0.75 * (1 - r) + ")";
+					ctx.lineWidth = 1.5;
+					ctx.stroke();
+				}
+			}
+			ctx.save();
+			ctx.shadowColor = "rgba(255, 200, 60, 0.95)";
+			ctx.shadowBlur = 12;
+			ctx.beginPath();
+			ctx.arc(x, y, 2.8 * pop, 0, Math.PI * 2);
+			ctx.fillStyle = "#fff6d6";
+			ctx.fill();
+			ctx.restore();
+		}
+
+		function paint(now) {
+			if (!W || !H) return;
+
+			if (turning) {
+				var t = still ? 1 : Math.min(1, (now - turnStart) / TURN_MS);
+				var e = ease(t);
+				rot = [from[0] + (target[0] - from[0]) * e, from[1] + (target[1] - from[1]) * e];
+				if (t >= 1) { turning = false; pinAt = now; }
+			} else if (!still) {
+				// The sway: a degree and a half each way, slowly
+				rot = [target[0] + Math.sin(now / 4000) * 1.5, target[1]];
+			}
+
+			var R = Math.max(W, H) * SIZE;
+			projection.scale(R).translate([W / 2, H * EDGE_AT + R]).rotate([rot[0], rot[1] + tilt()]);
+			ctx.clearRect(0, 0, W, H);
+
+			for (var i = 0; i < stars.length; i++) {
+				ctx.fillStyle = "rgba(255, 255, 255, " + stars[i][2] + ")";
+				ctx.fillRect(stars[i][0] * W, stars[i][1] * H, 1.4, 1.4);
+			}
+
+			var c = projection.translate();
+
+			// The glass: a pale see-through body, lighter at the top left,
+			// and a bright rim
+			var body = ctx.createRadialGradient(c[0] - R * 0.35, c[1] - R * 0.5, R * 0.05, c[0], c[1], R);
+			body.addColorStop(0, "rgba(120, 190, 255, 0.34)");
+			body.addColorStop(0.55, "rgba(40, 100, 200, 0.22)");
+			body.addColorStop(1, "rgba(30, 80, 180, 0.38)");
+			ctx.beginPath(); path({ type: "Sphere" }); ctx.fillStyle = body; ctx.fill();
+			ctx.save();
+			ctx.shadowColor = "rgba(170, 230, 255, 0.9)"; ctx.shadowBlur = 30;
+			ctx.lineWidth = 2; ctx.strokeStyle = "rgba(210, 240, 255, 0.7)"; ctx.stroke();
+			ctx.restore();
+
+			ctx.beginPath(); path(graticule); ctx.lineWidth = 0.6; ctx.strokeStyle = "rgba(210, 235, 255, 0.12)"; ctx.stroke();
+
+			if (countries) {
+				ctx.beginPath();
+				for (var j = 0; j < countries.length; j++) path(countries[j]);
+				ctx.fillStyle = "rgba(230, 245, 255, 0.14)"; ctx.fill();
+				ctx.lineWidth = 0.7; ctx.strokeStyle = "rgba(230, 245, 255, 0.35)"; ctx.stroke();
+
+				// The place's country, lit yellow once the globe has turned
+				if (shown.lit && !turning) {
+					var glow = still ? 1 : Math.min(1, (now - pinAt) / 600);
+					ctx.save();
+					ctx.beginPath(); path(shown.lit);
+					ctx.fillStyle = "rgba(255, 200, 60, " + 0.2 * glow + ")"; ctx.fill();
+					ctx.shadowColor = "rgba(255, 190, 40, " + 0.95 * glow + ")"; ctx.shadowBlur = 18;
+					ctx.lineWidth = 2.2; ctx.strokeStyle = "rgba(255, 220, 110, " + 0.95 * glow + ")"; ctx.stroke();
+					ctx.restore();
+				}
+			}
+
+			if (shown.place && !turning) {
+				var p = projection([shown.place.longitude, shown.place.latitude]);
+				if (p) ping(p[0], p[1], now - pinAt);
+			}
+		}
+
+		function frame(now) {
+			paint(now);
+			if (!still || turning) requestAnimationFrame(frame);
+			else stillTimer = setTimeout(function () { requestAnimationFrame(frame); }, 1000);
+		}
+		var stillTimer = null;
+
+		size();
+		if (window.ResizeObserver) new ResizeObserver(size).observe(element);
+		else window.addEventListener("resize", size);
+		requestAnimationFrame(frame);
+
+		var ready = fetch("/omni-ui/world-110m.json")
+			.then(function (response) { return response.json(); })
+			.then(function (world) {
+				countries = lib.feature(world, world.objects.countries).features;
+				// A place shown before the map was in gets its country now
+				if (shown.place) {
+					shown.lit = countryAt(shown.place.latitude, shown.place.longitude);
+					if (shown.lit && !country.textContent) country.textContent = shown.lit.properties.name;
+					placeTag();
+				}
+			})
+			.catch(function () {
+				// No map: the globe is drawn without its countries
+			});
+
+		return {
+			show: show,
+			squeeze: squeeze,
+			ready: ready,
+			countryAt: function (latitude, longitude) {
+				var found = countryAt(latitude, longitude);
+				return found ? found.properties.name : null;
+			}
+		};
+	}
+
+	window.OmniGlobe = { mount: mount };
+})();
+`;
+
 module.exports = {
 	FLOATING_CSS,
 	backButtonStyles,
@@ -8867,6 +9996,7 @@ module.exports = {
 	lampHtml,
 	TIMER_CSS,
 	TIMER_SCRIPT,
+	GLOBE_SCRIPT,
 	timerHtml,
 	timerStyleVariable,
 	colourSet
