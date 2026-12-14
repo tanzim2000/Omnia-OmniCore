@@ -12,6 +12,10 @@
 //     its name's line, a few short choices as buttons, swatches as colour
 //     chips; a long list, or one that asks first, stays a dropdown
 //   - Pressing a button picks it, for saving and for showWhen alike
+//   - Docked: only the settings scroll, Save in the dock at the bottom
+//   - The copy of the face shows the settings live, before Save: tidied by
+//     OmniCore as Save would, saving nothing, and taken by the face only
+//     from the Settings page holding it
 //   - The copy of the face isn't a screen: it isn't counted, and gets no
 //     notifications, though it reloads with the face; and its page is
 //     marked, so the theme can draw a simpler version there
@@ -114,10 +118,87 @@ test("the page: the face on the left, a box for each group on the right, then Sa
 
 	// The boxes, in the order each group first appears, the ungrouped one
 	// called Settings as there are others
-	assert.ok(html.includes('<div class="masonry" data-masonry="44:2">'));
+	assert.ok(html.includes('<div class="masonry" data-masonry="60:2">'));
 	const headings = [...html.matchAll(/<div class="segment" data-setting-group><h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
 	assert.deepEqual(headings, ["Tiles", "Background", "Motion", "Settings"]);
 	assert.ok(html.indexOf('id="save"') > html.indexOf('data-key="font"'), "Save after the boxes");
+
+	// Docked: the page is the window's height, only the settings scroll,
+	// and Save is in the dock at the bottom, the shared Save button
+	assert.match(html, /<body class="settings-page docked( back-br)?">/);
+	assert.ok(html.includes('<div class="page-dock">\n\t\t\t\t<button type="button" class="glass dock-button" id="save">Save</button>'));
+	assert.ok(html.includes(`}, { back: "/faces/${face.id}" });`), "saved, back to the face's page");
+	assert.ok(!html.includes('id="status"'), "the button says it");
+});
+
+test("live preview: the settings as they'd be saved, without saving them", async () => {
+	const before = JSON.stringify(faceStore.findFace(face.id).themeConfigs || {});
+
+	const response = await fetch(`http://127.0.0.1:${ADMIN}/faces/${face.id}/theme/preview`, {
+		method: "POST",
+		headers: { cookie, "Content-Type": "application/json" },
+		body: JSON.stringify({ accent: "Teal", rows: "9", glow: "-80", gentle: false, made: "up" })
+	});
+	assert.equal(response.status, 200);
+	const preview = await response.json();
+
+	assert.equal(preview.accent, "Teal");
+	assert.equal(preview.glow, -50, "tidied as Save tidies it");
+	assert.equal(preview.gentle, false);
+	assert.equal(preview.rows, "9", "kept as Save would keep it");
+	assert.equal(preview.background, "Solid colour", "the rest: the theme's defaults");
+	assert.ok(!("made" in preview), "nothing the theme didn't declare");
+	assert.equal(JSON.stringify(faceStore.findFace(face.id).themeConfigs || {}), before, "nothing saved");
+
+	// The page sends every change there, then to the copy of the face
+	const { html } = await get(`/faces/${face.id}/theme`);
+	assert.ok(html.includes(`fetch("/faces/${face.id}/theme/preview"`));
+	assert.ok(html.includes('{ type: "omnicore:preview-settings", themeConfig: themeConfig },'));
+	assert.ok(html.includes("previewOrigin"), "only to the face's own address");
+
+	const bare = faceStore.createFace("", "", null, []);
+	const refused = await fetch(`http://127.0.0.1:${ADMIN}/faces/${bare.id}/theme/preview`, {
+		method: "POST",
+		headers: { cookie, "Content-Type": "application/json" },
+		body: "{}"
+	});
+	assert.equal(refused.status, 409, "no theme, nothing to show");
+});
+
+test("live preview: the copy takes settings only from the page holding it, on its own machine", () => {
+	const script = [...faceEvents.CLIENT_SCRIPT.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("\n");
+	const block = script.slice(script.indexOf("if (isPreview) {"), script.indexOf("let everConnected"));
+
+	let listen = null;
+	const heard = [];
+	const parent = {};
+	const page = {
+		location: { hostname: "192.168.1.20" },
+		parent,
+		URL,
+		CustomEvent: function (type, init) { this.type = type; this.detail = init.detail; },
+		addEventListener: (name, run) => { if (name === "message") listen = run; },
+		dispatchEvent: (event) => heard.push(event)
+	};
+	page.window = page;
+	vm.createContext(page);
+	vm.runInContext("const isPreview = true;\n" + block, page);
+	assert.ok(listen, "it listens");
+
+	const settings = { accent: "Teal" };
+	const message = (origin, source, data) => listen({ origin, source, data });
+
+	message("http://192.168.1.20:3000", parent, { type: "omnicore:preview-settings", themeConfig: settings });
+	assert.equal(heard.length, 1);
+	assert.equal(heard[0].type, "omnicore:preview-settings");
+	assert.deepEqual(heard[0].detail, { themeConfig: settings });
+	assert.equal(page.omniPreviewSettings, settings, "kept for a theme that starts late");
+
+	message("http://evil.example:3000", parent, { type: "omnicore:preview-settings", themeConfig: {} });
+	message("http://192.168.1.20:3000", {}, { type: "omnicore:preview-settings", themeConfig: {} });
+	message("http://192.168.1.20:3000", parent, { type: "something-else", themeConfig: {} });
+	message("http://192.168.1.20:3000", parent, { type: "omnicore:preview-settings", themeConfig: "nope" });
+	assert.equal(heard.length, 1, "nothing from anywhere else, or anything else");
 });
 
 test("compact: help behind an ⓘ, a switch on its name's line, buttons for a few short choices", async () => {

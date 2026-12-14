@@ -171,19 +171,31 @@ function pageScript() {
 			}).focus();
 		});
 
-		questionsSave.addEventListener("click", async function () {
+		// The shared Save button (omniSave): it says Saved, or what went
+		// wrong; a box of a bigger page, so it stays here, and closes the
+		// form once Saved has shown
+		questionsSave.addEventListener("click", function () {
 			var problem = form.problem();
 			if (problem) { say("sec-questions-status", problem, true); return; }
-			questionsSave.disabled = true;
-			try {
-				var reply = await postJson("/security/questions", { pin: pinForQuestions, questions: form.values() });
-				if (!reply.ok) { say("sec-questions-status", reply.answer.error || "That didn't work.", true); return; }
-				questionsDone("Your recovery questions are changed.");
-			} catch (error) {
-				say("sec-questions-status", "Couldn't reach OmniCore.", true);
-			} finally {
-				questionsSave.disabled = false;
+			say("sec-questions-status", "");
+
+			function failed(words) {
+				var error = new Error(words);
+				error.say = String(words).replace(/\\.$/, "");
+				return error;
 			}
+
+			omniSave(questionsSave, async function () {
+				var reply;
+				try {
+					reply = await postJson("/security/questions", { pin: pinForQuestions, questions: form.values() });
+				} catch (error) {
+					throw failed("Couldn't reach OmniCore");
+				}
+				if (!reply.ok) throw failed(reply.answer.error || "That didn't work");
+			}).then(function (done) {
+				if (done) setTimeout(function () { questionsDone("Your recovery questions are changed."); }, 1800);
+			});
 		});
 		questionsCancel.addEventListener("click", function () { questionsDone(""); });
 	})();`;

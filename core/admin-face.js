@@ -1751,8 +1751,11 @@ function backgroundPanel(settings, options) {
 		// Saves everything on the tab that isn't saved. True once it's kept.
 		// Save calls it, and so does Getting Started's Next
 		// (window.omniAppearanceSave).
-		async function saveTab() {
-			saveButton.disabled = true;
+		// From the Save button (byButton): the button itself shows saving,
+		// Saved or Couldn't save (omniSave), so it isn't switched off, and
+		// the row it's in stays until it has said Saved
+		async function saveTab(byButton) {
+			if (!byButton) saveButton.disabled = true;
 			cancelButton.disabled = true;
 			const was = JSON.parse(saved);
 			try {
@@ -1779,17 +1782,24 @@ function backgroundPanel(settings, options) {
 				saved = snapshot();
 				glassTouched = false;
 				fontLast = false;
-				showSaved();
+				if (byButton) setTimeout(showSaved, 1800);
+				else showSaved();
 				return true;
 			} catch (error) {
-				glassStatus.className = "status bad";
-				glassStatus.textContent = "Couldn't save.";
+				if (!byButton) {
+					glassStatus.className = "status bad";
+					glassStatus.textContent = "Couldn't save.";
+				}
 				saveButton.disabled = false;
 				cancelButton.disabled = false;
 				return false;
 			}
 		}
-		saveButton.addEventListener("click", saveTab);
+
+		// A box of a bigger page, so saved, it stays here (omniSave)
+		saveButton.addEventListener("click", function () {
+			omniSave(saveButton, function () { return saveTab(true); });
+		});
 		window.omniAppearanceSave = function () {
 			return snapshot() === saved ? Promise.resolve(true) : saveTab();
 		};
@@ -6069,7 +6079,6 @@ function startAdminFace() {
 						</div>
 
 						<button class="glass glass-block" id="save">Save face</button>
-						<p class="status" id="status"></p>
 					</div>
 
 					<div class="segment note-segment">
@@ -6123,15 +6132,9 @@ function startAdminFace() {
 				}, 5000);
 			})();
 
-			document.getElementById("save").addEventListener("click", async function () {
-				const button = this;
-				const status = document.getElementById("status");
-
-				button.disabled = true;
-				status.textContent = "";
-				status.className = "status";
-
-				try {
+			// Saved, the face's name is done with: back to the faces
+			document.getElementById("save").addEventListener("click", function () {
+				omniSave(this, async function () {
 					const response = await fetch("/faces/${face.id}", {
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
@@ -6142,15 +6145,7 @@ function startAdminFace() {
 					});
 
 					if (!response.ok) throw new Error();
-
-					status.textContent = "Saved. The face has updated itself.";
-					status.className = "status good";
-				} catch (error) {
-					status.textContent = "Couldn't save. Check OmniCore is still running.";
-					status.className = "status bad";
-				}
-
-				button.disabled = false;
+				}, { back: "/faces" });
 			});
 
 			// Notifications: light or dark, saved on click. The face's
@@ -6372,27 +6367,40 @@ function startAdminFace() {
 				<div class="theme-main">
 				${
 					schema.length
-						? `<div class="masonry" data-masonry="44:2">${boxes}</div>` +
-						  '<button class="glass glass-block" id="save">Save</button>' +
-						  '<p class="status" id="status"></p>'
+						? `<div class="masonry" data-masonry="60:2">${boxes}</div>`
 						: '<div class="segment"><div class="empty">This theme has nothing to configure.</div></div>'
 				}
 				</div>
-			</div>`;
+			</div>
+			${
+				schema.length
+					? `<div class="page-dock">
+				<button type="button" class="glass dock-button" id="save">Save</button>
+			</div>`
+					: ""
+			}`;
 
 		// The copy of the face: the face's own page, at its own address,
 		// drawn at 1920 x 1080 and scaled down to fit (--preview-scale).
 		// It says it's a preview (?omnicore-preview), so it isn't counted
 		// as a screen and gets no notifications (face-events.js). It
-		// reloads by itself when the face changes, as every screen does,
-		// so after Save it shows what was saved.
+		// reloads by itself when the face changes, as every screen does.
+		//
+		// It also shows what's on this page before it's saved: see
+		// LIVE PREVIEW in the page's script.
 		const previewScript = `
+			const previewBox = document.getElementById("preview");
+			const previewFrame = previewBox ? previewBox.querySelector("iframe") : null;
+			const previewOrigin = previewBox
+				? location.protocol + "//" + location.hostname + ":" + previewBox.dataset.port
+				: "";
+
 			(function () {
-				const preview = document.getElementById("preview");
+				const preview = previewBox;
 				if (!preview) return;
 
-				const frame = preview.querySelector("iframe");
-				frame.src = location.protocol + "//" + location.hostname + ":" + preview.dataset.port + "/?omnicore-preview";
+				const frame = previewFrame;
+				frame.src = previewOrigin + "/?omnicore-preview";
 
 				function fit() {
 					preview.style.setProperty("--preview-scale", String(preview.clientWidth / 1920));
@@ -6439,15 +6447,8 @@ function startAdminFace() {
 			// real heights: lay them out again from those
 			window.addEventListener("load", columns.layout);
 
-			for (const control of document.querySelectorAll("[data-key]")) {
-				control.addEventListener("change", function () {
-					if (hideEmptyBoxes()) columns.layout();
-				});
-			}
-
-			document.getElementById("save").addEventListener("click", async function () {
-				const button = this;
-				const status = document.getElementById("status");
+			// What's on the page, as Save sends it
+			function collectSettings() {
 				const config = {};
 
 				for (const input of document.querySelectorAll("[data-key]")) {
@@ -6456,33 +6457,113 @@ function startAdminFace() {
 				}
 
 				collectLocations(config);
+				return config;
+			}
 
-				button.disabled = true;
-				status.textContent = "";
-				status.className = "status";
+			// LIVE PREVIEW. Whatever changes here shows in the copy of the
+			// face straight away, before anything is saved. OmniCore tidies
+			// the values first, exactly as Save would (POST .../theme/preview
+			// saves nothing), and hands them to the face, which tells its
+			// theme (the "omnicore:preview-settings" event). A theme that
+			// doesn't listen shows them after Save, as before. The face's
+			// real screens don't change until Save.
+			let previewTimer = null;
+			let previewSent = null;
+			let previewTouched = false;
+
+			async function sendPreview() {
+				if (!previewFrame || !previewFrame.contentWindow) return;
+
+				const values = JSON.stringify(collectSettings());
+				if (values === previewSent) return;
 
 				try {
+					const response = await fetch("/faces/${face.id}/theme/preview", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: values
+					});
+					if (!response.ok) return;
+
+					const themeConfig = await response.json();
+					previewSent = values;
+					previewFrame.contentWindow.postMessage(
+						{ type: "omnicore:preview-settings", themeConfig: themeConfig },
+						previewOrigin
+					);
+				} catch (error) {
+					// OmniCore busy or restarting: the next change tries again
+				}
+			}
+
+			// A slider sends a stream of changes: wait for a pause
+			function previewSoon() {
+				previewTouched = true;
+				clearTimeout(previewTimer);
+				previewTimer = setTimeout(sendPreview, 120);
+			}
+
+			// The copy reloaded (the face changed): show it what's here again
+			if (previewFrame) {
+				previewFrame.addEventListener("load", function () {
+					if (!previewTouched) return;
+					previewSent = null;
+					previewSoon();
+				});
+			}
+
+			for (const control of document.querySelectorAll("[data-key]")) {
+				control.addEventListener("change", function () {
+					if (hideEmptyBoxes()) columns.layout();
+					previewSoon();
+				});
+				control.addEventListener("input", previewSoon);
+			}
+
+			// Anything else typed in a setting (a place's coordinates)
+			document.querySelector(".theme-main").addEventListener("input", previewSoon);
+
+			// Saved, the face is done with: back to its page
+			document.getElementById("save").addEventListener("click", function () {
+				omniSave(this, async function () {
 					const response = await fetch("/faces/${face.id}/theme", {
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify(config)
+						body: JSON.stringify(collectSettings())
 					});
 
 					if (!response.ok) throw new Error();
-
-					status.textContent = "Saved. The face has updated itself.";
-					status.className = "status good";
-				} catch (error) {
-					status.textContent = "Couldn't save.";
-					status.className = "status bad";
-				}
-
-				button.disabled = false;
+				}, { back: "/faces/${face.id}" });
 			});
 		`
 			: previewScript;
 
-		res.send(page(manifest.name, body, script, "", `/faces/${face.id}`));
+		// Docked, like a widget's page: the page is the window's height,
+		// the settings scroll inside it, and Save sits in the dock at the
+		// bottom (with room for the Back button beside it, bottom right)
+		const backBottomRight = readSettings().backButtonCorner !== "top-left";
+		const docking = schema.length ? (backBottomRight ? "docked back-br" : "docked") : "";
+
+		res.send(page(manifest.name, body, script, docking, `/faces/${face.id}`));
+	});
+
+	// What a face's theme settings would be, tidied exactly as Save tidies
+	// them and with the theme's defaults filled in, without saving
+	// anything: for the live preview on the theme page
+	app.post("/faces/:id/theme/preview", (req, res) => {
+		const face = faceStore.findFace(Number(req.params.id));
+
+		if (!face) {
+			res.status(404).json({ error: "No such face" });
+			return;
+		}
+
+		if (!face.theme) {
+			res.status(409).json({ error: "This face has no theme yet" });
+			return;
+		}
+
+		res.json(themeLoader.applyDefaults(face.theme, themeLoader.cleanConfig(face.theme, req.body)));
 	});
 
 	app.post("/faces/:id/theme", (req, res) => {
@@ -6960,7 +7041,6 @@ function startAdminFace() {
 					<button type="button" id="save">Save</button>
 					<button type="button" class="danger" id="remove">Remove</button>
 				</div>
-				<p class="status" id="status"></p>
 			</div>`;
 
 		const script = `
@@ -6975,12 +7055,9 @@ function startAdminFace() {
 			const base = "/faces/${face.id}/modules/${encodeURIComponent(instance.id)}";
 			const modulesPage = "/faces/${face.id}/modules";
 
-			// How long "Saved" shows before going back to the list
-			const SAVED_PAUSE = 900;
-
-			document.getElementById("save").addEventListener("click", async function () {
+			// Saved, back to the face's list of widgets (omniSave)
+			document.getElementById("save").addEventListener("click", function () {
 				const button = this;
-				const status = document.getElementById("status");
 				const config = {};
 
 				const themeConfig = {};
@@ -6997,11 +7074,10 @@ function startAdminFace() {
 
 				collectLocations(config);
 
-				button.disabled = true;
-				status.textContent = "";
-				status.className = "status";
-
-				try {
+				// The face reads this per request, so once saved it's
+				// already live. Failed, it stays on the page, so nothing
+				// typed is lost.
+				omniSave(button, async function () {
 					const response = await fetch(base, {
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
@@ -7013,22 +7089,7 @@ function startAdminFace() {
 					});
 
 					if (!response.ok) throw new Error();
-
-					// The face reads this per request, so it's already live.
-					// Then back to the face's list of widgets, after long
-					// enough to read that it worked. The button stays off
-					// meanwhile, so it can't be saved twice on the way out.
-					status.textContent = "Saved. Already in effect.";
-					status.className = "status good";
-					setTimeout(function () { omniGo(modulesPage); }, SAVED_PAUSE);
-					return;
-				} catch (error) {
-					// Stays on the page, so nothing typed is lost
-					status.textContent = "Couldn't save. Check OmniCore is still running.";
-					status.className = "status bad";
-				}
-
-				button.disabled = false;
+				}, { back: modulesPage });
 			});
 
 			document.getElementById("remove").addEventListener("click", async function () {

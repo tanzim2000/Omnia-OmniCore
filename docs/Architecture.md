@@ -1392,14 +1392,34 @@ reader says follow the knob (`CONTROLS_SCRIPT`). `core/brightness-field.js`
 cleans, holds and draws it; because its name sits in the control, with the
 reading, the form leaves out the usual label above it.
 
+### The Save button (unreleased, after 2.0.2)
+
+Every Save goes through `omniSave(button, save, { back })`, in
+`CONTROLS_SCRIPT`: the button spins while saving (`.saving`) and can't be
+pressed twice, turns green with a tick drawn in when saved (`.saved`), and
+shakes red saying "Couldn't save" (or the error's own `say`) when it
+fails (`.failed`). Saved with somewhere to go `back` to, it goes there
+with the page fade (a face's theme page goes to the face, a face's name to
+the faces, a widget to the face's widgets); otherwise it turns back into
+Save (Appearance's glass, Security's questions: boxes of a bigger page).
+A screen reader hears each step on `.save-said`. No page writes "Saved"
+under its own Save button any more.
+
 ### A face's theme page (unreleased, after 2.0.2)
 
-`/faces/:id/theme` is laid out for a wide screen (`.theme-layout`). On the
-left, kept in view as the page scrolls: a copy of the face, its own page in
-a frame at 1920 x 1080 scaled to the box (`?omnicore-preview`, see
-`face-events.js`), so a saved change shows there as on every screen, and its `<html>` is
-marked `data-omnicore-preview` for the theme to draw a simpler version;
-then
+`/faces/:id/theme` is a docked page (`body.docked`, like a widget's): the
+window's height, Save in the dock at the bottom. In landscape
+(`.theme-layout`) the left side stays put and only the settings scroll; in
+portrait it's one column that scrolls, the copy of the face pinned at the
+top. On the left: a copy of the face, its own page in a frame at 1920 x
+1080 scaled to the box (`?omnicore-preview`, see `face-events.js`), its
+`<html>` marked `data-omnicore-preview` for the theme to draw a simpler
+version. It shows the page's settings live: each change is posted to
+`POST /faces/:id/theme/preview` (tidied and filled with defaults exactly
+as Save would, saving nothing), and the answer is sent to the frame with
+`postMessage`; the face takes it only from the page holding it, on its
+own hostname, and passes it to the theme as the `omnicore:preview-settings`
+event (kept in `window.omniPreviewSettings`). Then
 the theme's name and Change theme. On the right: the theme's settings in a
 box for each `group` its settings.json names, in the order each first
 appears (settings without one share a box, called Settings when there are

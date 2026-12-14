@@ -349,25 +349,18 @@ test("heading: the module's name, with a manual location or OmniCore's", async (
 
 // --- Saving (v1.19.9) --------------------------------------------------------
 
-test("save: says it worked, then goes back to the face's widgets; stays on an error", async () => {
+test("save: the shared Save button, which says Saved, then goes back to the face's widgets", async () => {
 	const instance = faceStore.findFace(withTheme.id).instances[0];
 	const { html } = await get(ADMIN, `/faces/${withTheme.id}/modules/${instance.id}`);
 
 	assert.ok(html.includes(`const modulesPage = "/faces/${withTheme.id}/modules";`));
-	assert.ok(html.includes("const SAVED_PAUSE = 900;"));
 
-	// Success: the message, then the list, and the button stays off
-	const savedAt = html.indexOf('status.textContent = "Saved. Already in effect."');
-	const catchAt = html.indexOf("} catch (error)", savedAt);
-	assert.ok(savedAt !== -1 && catchAt !== -1);
-	const success = html.slice(savedAt, catchAt);
-	assert.ok(success.includes("setTimeout(function () { omniGo(modulesPage); }, SAVED_PAUSE);"), "with the page fade since v2");
-	assert.ok(success.includes("return;"), "the button isn't turned back on while leaving");
-
-	// An error: the message, and no leaving
-	const failure = html.slice(catchAt, html.indexOf("button.disabled = false;", catchAt));
-	assert.ok(failure.includes("Couldn't save."));
-	assert.ok(!failure.includes("location.href") && !failure.includes("omniGo"));
+	// omniSave (CONTROLS_SCRIPT) shows saving, Saved or Couldn't save on
+	// the button itself, and only goes back once saved (its own test is in
+	// save-button.test.js)
+	assert.ok(html.includes("omniSave(button, async function () {"));
+	assert.ok(html.includes("}, { back: modulesPage });"));
+	assert.ok(!html.includes('id="status"'), "no status line under the dock: the button says it");
 });
 
 // --- Docked (v1.19.9) --------------------------------------------------------

@@ -885,6 +885,14 @@ const sections = [
 				code: '// in a settings.json\n{ "key": "wallpaperBrightness", "label": "Wallpaper brightness", "type": "brightness" }\n\n// what it draws\n<div class="brightness-field">\n\t<div class="slider-head"><label>Wallpaper brightness <span class="muted brightness-reading">Original</span></label></div>\n\t<input type="range" min="-50" max="50" step="1" value="0" data-type="brightness">\n</div>'
 			},
 			{
+				id: "save-button",
+				title: "Save button",
+				sel: ".save-button (+ .saving · .saved · .failed) · .save-face · .save-tick · .save-said",
+				desc: "Every Save in OmniCore, whatever it looks like otherwise: a page calls <code>omniSave(button, save, { back })</code> (CONTROLS_SCRIPT), and the button does the rest. <b>.saving</b>: it spins and can't be pressed twice. <b>.saved</b>: it turns green and a tick draws itself in (<b>.save-tick</b>), saying Saved; given somewhere to go <code>back</code> to, it goes there, otherwise it turns back into Save. <b>.failed</b>: it shakes red and says Couldn't save (or the error's own <code>say</code>), then turns back, with nothing typed lost. The words sit in <b>.save-face</b>; a screen reader hears each step on <b>.save-said</b>, out of sight.",
+				demo: '<div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="glass save-button saving" aria-busy="true"><span class="save-face"><span class="save-words">Save</span></span></button><button type="button" class="glass save-button saved"><span class="save-face"><svg class="save-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="save-words">Saved</span></span></button><button type="button" class="glass save-button failed"><span class="save-face"><span class="save-words">Couldn\'t save</span></span></button></div>',
+				code: 'document.getElementById("save").addEventListener("click", function () {\n\tomniSave(this, async function () {\n\t\tconst response = await fetch("/faces/4001/theme", { method: "POST", body: … });\n\t\tif (!response.ok) throw new Error();\n\t}, { back: "/faces/4001" });\n});'
+			},
+			{
 				id: "compact-settings",
 				title: "Compact settings",
 				sel: ".setting-head · .setting-line · .setting-choices · .setting-swatches",
@@ -896,9 +904,9 @@ const sections = [
 				id: "theme-layout",
 				title: "A face's theme page",
 				sel: ".theme-layout > .theme-side · .theme-main · .face-preview",
-				desc: "A face's theme page, laid out for a wide screen. <b>.theme-side</b> on the left stays in view: <b>.face-preview</b>, the face itself in a frame (opened with <code>?omnicore-preview</code>, so it isn't counted as a screen and gets no notifications), drawn at 1920 x 1080 and scaled to the box by <code>--preview-scale</code>, then the theme's name and Change theme. <b>.theme-main</b> on the right: a box for each <code>group</code> in the theme's settings.json, in .masonry columns, drawn as Compact settings, then Save. Narrower than 70em it's one column, the preview first.",
+				desc: "A face's theme page: a docked page, the window's height, with Save in the dock at the bottom. Landscape: <b>.theme-side</b> on the left stays put: <b>.face-preview</b>, the face itself in a frame (opened with <code>?omnicore-preview</code>, so it isn't counted as a screen and gets no notifications), drawn at 1920 x 1080 and scaled to the box by <code>--preview-scale</code>, showing the settings live as they change, before Save; then the theme's name and Change theme. <b>.theme-main</b> on the right is all that scrolls: a box for each <code>group</code> in the theme's settings.json, in .masonry columns, drawn as Compact settings. Portrait, it's one column that scrolls, the preview pinned at its top.",
 				demo: '<div class="theme-layout" style="max-width:40em"><div class="theme-side"><div class="segment" style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center">The face</div></div><div class="theme-main"><div class="segment"><h2>Tiles</h2>…</div></div></div>',
-				code: '<div class="theme-layout">\n\t<div class="theme-side">\n\t\t<div class="segment face-preview"><iframe aria-hidden="true" tabindex="-1"></iframe></div>\n\t\t<div class="segment">…name, Change theme…</div>\n\t</div>\n\t<div class="theme-main">\n\t\t<div class="masonry" data-masonry="44:2">…a .segment per group…</div>\n\t\t<button class="glass glass-block">Save</button>\n\t</div>\n</div>'
+				code: '<body class="settings-page docked">\n<div class="theme-layout">\n\t<div class="theme-side">\n\t\t<div class="segment face-preview"><iframe aria-hidden="true" tabindex="-1"></iframe></div>\n\t\t<div class="segment">…name, Change theme…</div>\n\t</div>\n\t<div class="theme-main">\n\t\t<div class="masonry" data-masonry="60:2">…a .segment per group…</div>\n\t</div>\n</div>\n<div class="page-dock"><button type="button" class="glass dock-button" id="save">Save</button></div>'
 			},
 			{
 				id: "search",

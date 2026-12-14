@@ -396,7 +396,7 @@ test("face page: Notifications sits under the name form, in the right column", a
 	// The right column: the name form, then Notifications
 	assert.match(
 		html,
-		/<div class="bento-column">\s*<div class="segment">\s*<div class="field">\s*<label for="name">[\s\S]*?<p class="status" id="status"><\/p>\s*<\/div>\s*<div class="segment note-segment">\s*<h2>Notifications<\/h2>/
+		/<div class="bento-column">\s*<div class="segment">\s*<div class="field">\s*<label for="name">[\s\S]*?id="save">Save face<\/button>\s*<\/div>\s*<div class="segment note-segment">\s*<h2>Notifications<\/h2>/
 	);
 });
 

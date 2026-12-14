@@ -538,6 +538,24 @@ It also saves asking every module for content no one can read.
 const preview = document.documentElement.hasAttribute("data-omnicore-preview");
 ```
 
+The copy also shows the page's settings **as they change, before Save**,
+if you listen for them. OmniCore tidies them exactly as Save would and
+hands them over in the same shape as `/identity`'s `themeConfig`:
+
+```js
+window.addEventListener("omnicore:preview-settings", (event) => {
+	const config = event.detail.themeConfig;
+	applyMySettings(config); // repaint; lay out again if the shape changed
+});
+```
+
+Repaint what you can on the spot rather than reloading: the user is moving
+a slider and watching. Keep using these settings when you re-read
+`/identity` while previewing (the saved ones haven't changed yet), and note
+that `window.omniPreviewSettings` holds the latest, should your page start
+after one arrived. A theme that doesn't listen shows the change after Save,
+when the face reloads.
+
 **`showWhen: { key, equals }`** hides a field unless another field on the
 same form currently has a matching value (`equals` can be a string or an
 array of strings). It's how you avoid showing a gradient's second colour

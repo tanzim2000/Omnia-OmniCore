@@ -49,6 +49,30 @@ const CLIENT_SCRIPT = `<script>
 		const events = new EventSource(
 			isPreview ? "/events?client=preview" : isOmniView ? "/events?client=omniview" : "/events"
 		);
+
+		// The copy is shown the theme page's settings as they change,
+		// before they're saved (unreleased, after 2.0.2). Only from the
+		// page holding it, on the same machine: the Settings page posts
+		// them, already tidied by OmniCore, and they're passed on to the
+		// theme as an "omnicore:preview-settings" event, its detail
+		// { themeConfig } in the same shape as /identity's. The latest is
+		// kept in window.omniPreviewSettings for a theme that starts late.
+		if (isPreview) {
+			window.addEventListener("message", function (event) {
+				let from = null;
+				try { from = new URL(event.origin); } catch (error) { return; }
+				if (event.source !== window.parent || from.hostname !== location.hostname) return;
+
+				const data = event.data;
+				if (!data || data.type !== "omnicore:preview-settings") return;
+				if (!data.themeConfig || typeof data.themeConfig !== "object") return;
+
+				window.omniPreviewSettings = data.themeConfig;
+				window.dispatchEvent(new CustomEvent("omnicore:preview-settings", {
+					detail: { themeConfig: data.themeConfig }
+				}));
+			});
+		}
 		let everConnected = false;
 
 		events.addEventListener("face-changed", function () {

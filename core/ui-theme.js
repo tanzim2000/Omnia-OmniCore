@@ -489,38 +489,71 @@ function settingsPagesCss() {
 
 	.bento-row { display: grid; gap: 14px; grid-template-columns: 1fr; }
 
-	/* A face's theme page (unreleased, after 2.0.2), laid out for a wide
-	   screen: .theme-side on the left (the copy of the face and the
-	   theme's name), .theme-main on the right (the settings in boxes, in
-	   .masonry columns, then Save). The left side stays in view while the
-	   right one scrolls. Narrower than 70em, one column, the left side
-	   first. Wider than a .bento, since there's more side by side. */
+	/* A face's theme page (unreleased, after 2.0.2). A docked page (see
+	   body.docked): the window's height, never scrolling itself, with
+	   Save in the dock at the bottom.
+
+	   Landscape: .theme-side on the left (the copy of the face and the
+	   theme's name) stays where it is; .theme-main on the right (the
+	   settings in boxes, in .masonry columns) is the only thing that
+	   scrolls.
+
+	   Portrait (or too narrow for two columns): one column that scrolls
+	   as a whole, the copy of the face pinned at its top, so it's always
+	   in sight as the settings go by under it. Pinning the name's box
+	   too would leave the settings a sliver of the screen.
+
+	   Wider than a .bento, since there's more side by side. */
 	.theme-layout {
 		width: 100%;
 		max-width: clamp(62em, 92vw, 120em);
+		margin: 0 auto;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 14px;
-		align-items: start;
+		align-content: start;
 	}
+
+	body.docked .theme-layout { flex: 1 1 auto; min-height: 0; }
 
 	.theme-side, .theme-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 	.theme-main .masonry, .theme-main .masonry-column { gap: 14px; }
 	.theme-main .segment .field:last-child { margin-bottom: 0; }
 
+	/* Thin, quiet scrollbars, like the rest of a docked page */
+	.theme-layout, .theme-side, .theme-main {
+		scrollbar-width: thin;
+		scrollbar-color: var(--scroll-thumb) transparent;
+	}
+
+	@media (orientation: portrait), (max-width: 56em) {
+		.theme-layout { overflow-y: auto; }
+		.theme-side { display: contents; }
+		.theme-layout .face-preview { position: sticky; top: 0; z-index: 2; }
+	}
+
+	@media (orientation: landscape) and (min-width: 56em) {
+		.theme-layout {
+			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+			grid-template-rows: minmax(0, 1fr);
+			align-items: stretch;
+		}
+
+		.theme-side { min-height: 0; overflow-y: auto; }
+		.theme-main { min-height: 0; overflow-y: auto; padding-right: 0.25em; }
+	}
+
 	/* The copy of the face: the face's own page in a frame, drawn at
 	   1920 x 1080 and scaled to the box's width (--preview-scale, which
-	   the page keeps up to date). Only to look at: a click goes nowhere. */
+	   the page keeps up to date). Only to look at: a click goes nowhere.
+	   On the face's theme page it shows the settings as they change,
+	   before they're saved. */
 	.face-preview {
 		position: relative;
 		aspect-ratio: 16 / 9;
 		padding: 0;
 		overflow: hidden;
-	}
-
-	@media (min-width: 70em) {
-		.theme-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-		.theme-side { position: sticky; top: 3em; }
+		flex-shrink: 0;
 	}
 
 	.face-preview iframe {
@@ -893,6 +926,83 @@ function settingsPagesCss() {
 		}
 
 		body.docked.back-br .page-dock .dock { width: 100%; }
+	}
+
+	/* ---------------------------------------------------------------
+	   The Save button (unreleased, after 2.0.2): any button saved
+	   through omniSave() (CONTROLS_SCRIPT) is a .save-button, whatever
+	   it looks like otherwise. Saving, it spins (.saving); saved, it
+	   turns green with a tick drawn in (.saved); failed, it shakes red
+	   (.failed). Then it turns back into Save, or goes back a page.
+	   .save-said is the line a screen reader hears it on, out of sight.
+	   --------------------------------------------------------------- */
+	.save-button {
+		transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+	}
+
+	.save-face {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.45em;
+	}
+
+	.save-button.saving { cursor: progress; }
+
+	.save-button.saving .save-face::before {
+		content: "";
+		width: 0.95em;
+		height: 0.95em;
+		box-sizing: border-box;
+		border-radius: 50%;
+		border: 2px solid currentColor;
+		border-right-color: transparent;
+		animation: save-spin 0.7s linear infinite;
+	}
+
+	/* button. so a saved or failed state outranks a button's own look
+	   (the glossy green ones, the dock's sections) */
+	button.save-button.saved {
+		background: color-mix(in srgb, var(--success) 30%, var(--glass-bg));
+		border-color: color-mix(in srgb, var(--success) 65%, transparent);
+		box-shadow: 0 0 24px color-mix(in srgb, var(--success) 35%, transparent);
+	}
+
+	.save-button.saved .save-face { animation: save-pop 0.35s ease-out; }
+
+	.save-tick { width: 1.15em; height: 1.15em; }
+	.save-tick path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: save-draw 0.35s 0.05s ease-out forwards; }
+
+	button.save-button.failed {
+		background: color-mix(in srgb, var(--danger) 26%, var(--glass-bg));
+		border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+		animation: save-shake 0.42s ease-in-out;
+	}
+
+	@keyframes save-spin { to { transform: rotate(360deg); } }
+	@keyframes save-draw { to { stroke-dashoffset: 0; } }
+	@keyframes save-pop { 0% { transform: scale(0.9); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+	@keyframes save-shake {
+		0%, 100% { transform: translateX(0); }
+		20% { transform: translateX(-6px); }
+		40% { transform: translateX(6px); }
+		60% { transform: translateX(-4px); }
+		80% { transform: translateX(4px); }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.save-button.saving .save-face::before { animation-duration: 2s; }
+		.save-button.saved .save-face, .save-button.failed { animation: none; }
+		.save-tick path { animation: none; stroke-dashoffset: 0; }
+	}
+
+	.save-said {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
 	}
 
 	/* A page whose only action is one button: it sits where the capsule
@@ -4697,7 +4807,7 @@ ${FLOATING_CSS}
 	.setting-line label { margin-bottom: 0; }
 	.setting-line input[role="switch"] { margin-left: auto; flex: none; }
 	.setting-choices { display: flex; width: 100%; }
-	.setting-choices .tab-btn { flex: 1; min-width: 0; }
+	.setting-choices .tab-btn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.setting-swatches { gap: 6px; }
 	.help { font-size: 0.75em; color: var(--fg-muted); margin-top: 6px; }
 	/* Quieter words under or beside something, saying why or what to
@@ -5621,6 +5731,93 @@ const CONTROLS_SCRIPT = `
 
 		if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fillAll);
 		else fillAll();
+	})();
+
+	// THE SAVE BUTTON (unreleased, after 2.0.2). Every Save in OmniCore
+	// goes through this, so they all behave alike:
+	//
+	//     omniSave(button, async function () { ...save, throw if it failed... },
+	//         { back: "/faces/4001" });
+	//
+	// While it saves, the button spins and can't be pressed again. Saved,
+	// it turns green and says so with a tick, then, given somewhere to go
+	// back to, goes there (a page whose purpose is saving is done), or
+	// otherwise turns back into Save. Failed, it shakes, says "Couldn't
+	// save" (or the error's own "say", when it has one), and turns back
+	// into Save, with everything typed still there to try again. A screen
+	// reader hears each step. Resolves true once saved, false otherwise.
+	(function () {
+		var SAVED_MS = 900;
+		var AGAIN_MS = 1800;
+		var FAILED_MS = 2600;
+		var TICK =
+			'<svg class="save-tick" viewBox="0 0 24 24" aria-hidden="true">' +
+			'<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" ' +
+			'stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+		// One quiet line for screen readers, made the first time it's needed
+		function announce(words) {
+			var line = document.getElementById("omni-save-said");
+			if (!line) {
+				line = document.createElement("div");
+				line.id = "omni-save-said";
+				line.className = "save-said";
+				line.setAttribute("role", "status");
+				line.setAttribute("aria-live", "polite");
+				document.body.appendChild(line);
+			}
+			line.textContent = words;
+		}
+
+		function show(button, state, words) {
+			button.classList.remove("saving", "saved", "failed");
+			if (state) button.classList.add(state);
+			button.setAttribute("aria-busy", state === "saving" ? "true" : "false");
+			button.innerHTML = '<span class="save-face">' + (state === "saved" ? TICK : "") + '<span class="save-words"></span></span>';
+			button.querySelector(".save-words").textContent = words;
+		}
+
+		window.omniSave = function (button, run, options) {
+			options = options || {};
+			button.classList.add("save-button");
+
+			// Already saving, or saved and on its way out: once is enough
+			if (button.classList.contains("saving") || button.classList.contains("saved")) {
+				return Promise.resolve(false);
+			}
+
+			if (!button.dataset.label) button.dataset.label = button.textContent.trim() || "Save";
+			var label = button.dataset.label;
+
+			show(button, "saving", label);
+			announce("Saving");
+
+			return Promise.resolve()
+				.then(run)
+				.then(function (result) {
+					// A save that says false failed, as one that throws does
+					if (result === false) throw new Error("Not saved");
+				})
+				.then(function () {
+					show(button, "saved", "Saved");
+					announce("Saved");
+
+					setTimeout(function () {
+						if (options.back) window.omniGo(options.back);
+						else show(button, null, label);
+					}, options.back ? SAVED_MS : AGAIN_MS);
+
+					return true;
+				}, function (error) {
+					var words = (error && error.say) || "Couldn't save";
+
+					show(button, "failed", words);
+					announce(words + ". Nothing you changed was lost.");
+					setTimeout(function () { show(button, null, label); }, FAILED_MS);
+
+					return false;
+				});
+		};
 	})();
 `;
 
