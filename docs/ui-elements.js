@@ -404,8 +404,8 @@ const sections = [
 				title: "Module rows",
 				sel: ".flat · .picked (+ .removable, .current) · .review-row",
 				desc: "The wizard's two sides of one decision, the same shape on purpose: a module to add (<b>.flat</b>, green on hover) and one already added (<b>.picked</b>; red on hover when clicking it removes it, <b>.removable</b>; brighter when it's the one being set up, <b>.current</b>). <b>.review-row</b> is a line of the review: what, and what it's set to.",
-				demo: `<div style="display:grid;gap:0.5em;max-width:22em"><button type="button" class="flat">Weather<small>The weather where you are</small></button><button type="button" class="picked removable">Weather<small>Click to remove</small></button><div class="review-row"><strong>Theme</strong><span>Windows 8</span></div></div>`,
-				code: "<button class=\"flat\">Weather<small>…</small></button>\n<button class=\"picked removable\">Weather<small>…</small></button>\n<div class=\"review-row\"><strong>Theme</strong><span>Windows 8</span></div>"
+				demo: `<div style="display:grid;gap:0.5em;max-width:22em"><button type="button" class="flat">Weather<small>The weather where you are</small></button><button type="button" class="picked removable">Weather<small>Click to remove</small></button><div class="review-row"><strong>Theme</strong><span>Tessera</span></div></div>`,
+				code: "<button class=\"flat\">Weather<small>…</small></button>\n<button class=\"picked removable\">Weather<small>…</small></button>\n<div class=\"review-row\"><strong>Theme</strong><span>Tessera</span></div>"
 			},
 			{
 				id: "info-order",

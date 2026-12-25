@@ -99,7 +99,7 @@ with different settings, two weather tiles for two cities.
   "module": "weather",
   "label": "Regina",
   "config": { "units": "Celsius" },
-  "themeConfigs": { "windows8": { "size": "Wide" } }
+  "themeConfigs": { "mindoms8": { "size": "Wide" } }
 }
 ```
 
@@ -1248,7 +1248,7 @@ const SIZES = {
 
 Three shapes of theme all work:
 
-- **Named steps** -- like `windows8` above.
+- **Named steps** -- like the four sizes above.
 - **A number** -- one `number` field, e.g. 0–100, mapped to richness however
   you like.
 - **Nothing** -- ship no `instance-settings.json`, no size field appears,
@@ -2728,27 +2728,33 @@ with its data.
 
 ---
 
-## 11. The `windows8` theme, as a worked example
+## 11. Tessera, as a worked example
 
-It is currently the only theme, and the only implementation of the theme
-agreement, so it is worth knowing how it satisfies each part.
+Tessera (id `mindoms8`, in the Omnia-Essentials repo) is the theme
+OmniCore is built alongside, so it is worth knowing how it satisfies each
+part of the theme agreement. Live tiles in four sizes sit column by column
+on a belt that runs across the screen.
 
 **Its size vocabulary** (`instance-settings.json`) is four named steps plus
 Hidden, with `hiddenValue: "Hidden"`. **Its richness mapping** is hardcoded
 in `index.html`, because it is a theme author's design judgement rather
-than something to configure:
+than something to configure. Every size above Small asks for everything,
+because a tile can page through however much arrives; Small asks for
+little, because one item is all it ever shows:
 
-| Size   | Asks for | Blocks per face |
-| ------ | -------- | --------------- |
-| Small  | 10       | 1               |
-| Medium | 35       | 3               |
-| Wide   | 65       | 5               |
-| Large  | 95       | 10              |
+| Size   | Room on the belt | Asks for | Items per page |
+| ------ | ---------------- | -------- | -------------- |
+| Small  | 1 x 1            | 10       | 1              |
+| Medium | 2 x 2            | 100      | 3              |
+| Wide   | 4 x 2            | 100      | 5              |
+| Large  | 4 x 4            | 100      | 10             |
 
-**Its own settings** include accent colour, tile size, background
-(solid/gradient/wallpaper), and two motion controls: _Gentle motion_ (on by
-default; off halves every duration) and _Simplify animation_ (off by
-default; swaps the 3D motion for a flat sliding card).
+**Its own settings** (`settings.json`, in grouped boxes on the theme page):
+the tile colour, how many rows the belt has, the background (none, a
+colour, a gradient with a direction, or a wallpaper from a widget or a
+picture of your own, with its brightness), and motion: _Auto Scroll
+Speed_, _Gentle motion_ and _Simplify animation_ (which swaps the 3D motion
+for a flat sliding card).
 
 ### The animations
 
@@ -2789,7 +2795,7 @@ accident:
 
 Faces, themes, modules, instances. The full settings system, including
 `priority` fields. Location service. Image proxying. Live push updates.
-Admin login. The setup wizard. The `windows8` theme with three animations.
+Admin login. The setup wizard.
 
 The **marketplace**: browse, one-click install from a reviewed registry,
 and the module API split (`omni`) that made modules independent of

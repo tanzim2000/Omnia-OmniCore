@@ -24,12 +24,13 @@
 // admin face, which edits directly -- a wizard is good at setting
 // things up and bad at changing one thing afterwards.
 //
-// STYLING: deliberately still its own stylesheet rather than the shared
-// Default UI in ui-theme.js. The wizard has a two-segment layout unlike
-// anything else in OmniCore, and rebuilding it on the shared components
-// is its own task; this split is about routing, not appearance. It
-// looks exactly as it did on 4000. See
-// docs/planning/default-ui-architecture.md.
+// STYLING: like every page in OmniCore, it's drawn from the central
+// theme (core/ui-theme.js, body.wizard-page) and has no looks of its own;
+// test/central-theme.test.js checks that.
+//
+// Each step is drawn afresh (draw()), so draw() keeps every list where it
+// was scrolled to while the step stays the same kind, and on a module's
+// settings scrolls On this face to the one being set up.
 
 const { attachBackdropRoute } = require("./backdrop");
 const { ICON_LINK, attachIconRoute } = require("./icon");
@@ -603,8 +604,33 @@ function renderWizard(data) {
 			return ["Configure", "Set up each module in turn."];
 		}
 
+		// Which kind of step this is. Steps of the same kind have the same
+		// lists in the same places (every module's settings step has On
+		// this face on the left), so their scroll can carry over.
+		function stepKind() {
+			if (step === 0) return "name";
+			if (step === 1) return "pick";
+			if (step === lastStep()) return "review";
+			if (hasThemeStep() && step === themeStep()) return "theme";
+			return "settings";
+		}
+
+		// Where each list on the page is scrolled to, by its place on the
+		// page. draw() builds the step afresh, which would put every list
+		// back at its top each time something was added or picked.
+		const SCROLLERS = ".list-fill, .segment-scroll";
+		let drawnKind = null;
+
+		function scrollsNow() {
+			return Array.prototype.map.call(document.querySelectorAll("#content " + SCROLLERS), function (box) {
+				return box.scrollTop;
+			});
+		}
+
 		function draw() {
 			const heading = headingFor();
+			const kind = stepKind();
+			const kept = kind === drawnKind ? scrollsNow() : [];
 
 			// Every step gets its height from #content, which is sized
 			// by CSS from the first paint. Nothing here needs to set a
@@ -622,6 +648,19 @@ function renderWizard(data) {
 
 			document.getElementById("content").innerHTML = content;
 			document.getElementById("status").textContent = "";
+
+			// The same kind of step again (a module added or removed, a
+			// theme picked, on to the next module's settings): each list
+			// stays where it was scrolled to
+			document.querySelectorAll("#content " + SCROLLERS).forEach(function (box, index) {
+				if (index < kept.length) box.scrollTop = kept[index];
+			});
+			drawnKind = kind;
+
+			// A module's settings: On this face scrolls just enough to show
+			// the one being set up, so it follows the steps down the list
+			const current = document.querySelector("#content .picked.current");
+			if (current) current.scrollIntoView({ block: "nearest" });
 
 			// Fields that depend on others, choices that ask first, the
 			// widget types, Info order and the city search

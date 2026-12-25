@@ -124,7 +124,7 @@ if (richness >= 80) {
 The theme side of this is symmetrical to yours. A theme has its own
 vocabulary for sizes -- named steps, a number, or no concept of size at all --
 and _it_ decides which richness number to ask for, based on how much room
-a given size actually has. `windows8`, for example, hardcodes:
+a given size actually has. A theme with four tile sizes might hardcode:
 
 | Its size | Asks your module for |
 | -------- | -------------------- |

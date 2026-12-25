@@ -395,8 +395,8 @@ offers, how much you're willing to ask for.
 ### Deciding your own numbers
 
 This is a design decision you make once per size, hardcoded in your theme
--- not something the user configures. Here's the actual mapping from
-`windows8`, as a starting point:
+-- not something the user configures. Here's a mapping a theme with four
+tile sizes might start from:
 
 ```js
 const SIZES = {
@@ -806,8 +806,8 @@ shouldn't hold up tiles that have nothing to do with it. Five seconds is a
 reasonable interval; there's no requirement to match it exactly.
 
 **Handle a fetch failing.** A module can be down, or an instance can have
-been removed from the face entirely. Show something -- the `windows8`
-theme renders a plain "Not responding" tile rather than leaving a gap.
+been removed from the face entirely. Show something -- Tessera renders a
+plain "Not responding" tile rather than leaving a gap.
 
 ---
 

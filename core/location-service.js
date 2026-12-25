@@ -35,7 +35,12 @@ const LOOKUP_URL = "https://ipwho.is/";
 
 // Where OmniCore believes it is. Returns null when location services are
 // off, or when the lookup failed and nothing manual was set.
-async function getLocation() {
+//
+// options:
+//   fresh   ask the lookup service again now, instead of using its answer
+//           from the last six hours (the Location page's Look again). The
+//           new answer is kept for everyone else too.
+async function getLocation(options = {}) {
 	const settings = readSettings();
 
 	if (!settings.locationEnabled) {
@@ -57,7 +62,7 @@ async function getLocation() {
 
 	// Automatic: work it out from the server's public IP
 	const { data } = await fetchCached(LOOKUP_URL, {
-		cacheSeconds: LOOKUP_CACHE_SECONDS,
+		cacheSeconds: options.fresh ? 0 : LOOKUP_CACHE_SECONDS,
 		timeoutSeconds: 5
 	});
 

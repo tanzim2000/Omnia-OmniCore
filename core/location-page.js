@@ -28,6 +28,12 @@
 // the globe's own map, or "Out at sea". A place set by hand can be renamed
 // from its card.
 //
+// Nothing on the page reloads it. Look again asks the lookup service
+// afresh (POST /location/worked-out with fresh) and the globe turns to the
+// answer, or pings the same place again, the button saying "Same place".
+// Automatically does the same. The switch folds the rest of the box away,
+// or grows it back.
+//
 // Everything it's drawn from is the central theme's (ui-theme.js, "The
 // Location page" and "The globe"); this file only puts the page together.
 
@@ -186,18 +192,60 @@ function locationPage(settings, current, places, escape) {
 			}
 		}
 
-		// The card, and which button is under it
-		function card() {
+		// Show or hide part of the page. With animate, it grows in or folds
+		// away (omniReveal, in the central theme's CONTROLS_SCRIPT)
+		function reveal(id, show, animate) {
+			var element = document.getElementById(id);
+			if (window.omniReveal) omniReveal(element, show, animate);
+			else element.hidden = !show;
+		}
+
+		// The card, and which button is under it. Everything but the switch
+		// folds away while location is off.
+		function card(animate) {
 			var place = savedPlace();
+			var on = DATA.enabled;
 			document.getElementById("place-kind").textContent = mode === "manual" ? "SET BY YOU" : "WORKED OUT";
 			document.getElementById("place-name").textContent = place ? place.name : mode === "manual" ? "Not set yet" : "Couldn't work it out";
 			document.getElementById("place-coords").textContent = numbers(place);
 			document.getElementById("rename-place").hidden = !(mode === "manual" && DATA.manual);
-			document.getElementById("change-place").hidden = mode !== "manual";
-			document.getElementById("look-again").hidden = mode === "manual";
+			reveal("location-mode-tabs", on, animate);
+			reveal("place-card", on, animate);
+			reveal("change-place", on && mode === "manual", animate);
+			reveal("look-again", on && mode !== "manual", animate);
 			document.querySelectorAll("#location-mode-tabs .tab-btn").forEach(function (tab) {
 				tab.classList.toggle("active", tab.dataset.value === mode);
 			});
+		}
+
+		// The two places are the same when they're within about 50 m
+		function samePlace(a, b) {
+			return Boolean(a && b && Math.abs(a.latitude - b.latitude) < 0.0005 && Math.abs(a.longitude - b.longitude) < 0.0005);
+		}
+
+		// Where OmniCore works out it is (POST /location/worked-out). Fresh
+		// asks the lookup service again, rather than using the answer it got
+		// a little while ago. Resolves to the place, or null.
+		function workOut(fresh) {
+			return fetch("/location/worked-out", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ fresh: Boolean(fresh) })
+			}).then(function (response) {
+				if (!response.ok) throw new Error("Couldn't look");
+				return response.json();
+			}).then(function (answer) {
+				return answer && answer.place ? answer.place : null;
+			});
+		}
+
+		// A button's words for a moment, then its own again
+		function flash(button, words, own) {
+			button.textContent = words;
+			setTimeout(function () {
+				button.textContent = own;
+				button.disabled = false;
+			}, 1600);
 		}
 
 		// Everything POST /location keeps, with what's changing
@@ -401,14 +449,69 @@ function locationPage(settings, current, places, escape) {
 			});
 		});
 
-		document.getElementById("look-again").addEventListener("click", function () {
-			this.disabled = true;
-			this.textContent = "Looking…";
-			post({ locationMode: "auto" }).then(function () { location.reload(); });
+		// Look again: asks the lookup service afresh, and the globe turns to
+		// what it says. The same place pings again, and the button says so.
+		// Nothing on the page reloads.
+		var lookAgain = document.getElementById("look-again");
+		lookAgain.addEventListener("click", function () {
+			var before = DATA.detected;
+			lookAgain.disabled = true;
+			lookAgain.textContent = "Looking…";
+			workOut(true)
+				.then(function (place) {
+					DATA.detected = place;
+					card(true);
+					showSaved();
+					flash(lookAgain, !place ? "Couldn't work it out" : samePlace(before, place) ? "Same place" : "Found it", "Look again");
+				})
+				.catch(function () {
+					flash(lookAgain, "Couldn't look", "Look again");
+				});
 		});
 
+		// Automatically: saved, then worked out afresh, the globe turning to
+		// it. No reload.
+		function toAutomatic() {
+			mode = "auto";
+			card(true);
+			lookAgain.disabled = true;
+			lookAgain.textContent = "Looking…";
+			post({ locationMode: "auto" })
+				.then(function () { return workOut(true); })
+				.then(function (place) {
+					DATA.detected = place;
+					card(true);
+					showSaved();
+					lookAgain.textContent = "Look again";
+					lookAgain.disabled = false;
+				})
+				.catch(function () {
+					flash(lookAgain, "Couldn't look", "Look again");
+				});
+		}
+
+		// The switch: saved, and the rest of the box folds away or grows
+		// back in place. Turned on while worked out, it works the place out
+		// first (the answer from a little while ago will do).
 		enabled.addEventListener("change", function () {
-			post({ locationEnabled: enabled.checked }).then(function () { location.reload(); });
+			var on = enabled.checked;
+			enabled.disabled = true;
+			post({ locationEnabled: on })
+				.then(function () {
+					DATA.enabled = on;
+					if (on && mode === "auto") {
+						return workOut(false).then(function (place) { DATA.detected = place; });
+					}
+				})
+				.then(function () {
+					card(true);
+					showSaved();
+				})
+				.catch(function () {
+					// Not saved: the switch goes back to how it was
+					enabled.checked = !on;
+				})
+				.then(function () { enabled.disabled = false; });
 		});
 
 		document.querySelectorAll("#location-mode-tabs .tab-btn").forEach(function (tab) {
@@ -417,9 +520,7 @@ function locationPage(settings, current, places, escape) {
 				if (wanted === mode) return;
 
 				if (wanted === "auto") {
-					mode = "auto";
-					card();
-					post({ locationMode: "auto" }).then(function () { location.reload(); });
+					toAutomatic();
 					return;
 				}
 

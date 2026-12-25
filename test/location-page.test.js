@@ -16,6 +16,8 @@
 //   - Typed coordinates are named by Nominatim, sent only the two numbers;
 //     nothing usable sent, or no answer, is no name (the page then uses
 //     its map), and an answer is kept
+//   - Nothing on the page reloads it: Look again, Automatically and the
+//     switch change it in place, and Look again really asks again
 
 const helpers = require("./helpers");
 
@@ -191,4 +193,74 @@ test("typed coordinates: nothing usable, nothing there, or no answer is no name"
 	// The page then names it from its own map
 	const page = (await get("/location")).text;
 	assert.ok(page.includes('"Somewhere in " + country : "Out at sea"'));
+});
+
+// --- Nothing reloads the page ------------------------------------------------
+
+// The page's own script, as it's sent
+async function pageScript() {
+	const text = (await get("/location")).text;
+	const scripts = [...text.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+	return scripts.find((script) => script.includes("look-again")) || "";
+}
+
+test("Look again, Automatically and the switch change the page in place, never reloading it", async () => {
+	writeSettings({ locationEnabled: true, locationMode: "auto" });
+	const script = await pageScript();
+	assert.ok(script, "the page has its script");
+	assert.ok(!/location\.reload|location\.href\s*=|location\.assign|location\.replace/.test(script), "nothing on the Location page reloads it");
+	assert.ok(script.includes('fetch("/location/worked-out"'), "the worked-out place is asked for instead");
+	assert.ok(script.includes('"Same place"'), "Look again says when nothing changed");
+	assert.ok(script.includes('omniReveal(element, show, animate)'), "the box folds away and grows back");
+});
+
+test("POST /location/worked-out: fresh asks the lookup service again, and it's never asked while off or set by hand", async () => {
+	// The lookup service, faked: a different city each time it's asked
+	const real = globalThis.fetch;
+	let asked = 0;
+	globalThis.fetch = (url, options) => {
+		if (String(url).startsWith("https://ipwho.is/")) {
+			asked++;
+			const body = asked === 1
+				? { success: true, latitude: 47.234, longitude: -119.853, city: "Quincy", region: "Washington" }
+				: { success: true, latitude: 50.445, longitude: -104.619, city: "Regina", region: "Saskatchewan" };
+			return Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
+		}
+		return real(url, options);
+	};
+
+	const post = async (body) => {
+		const response = await real(`http://127.0.0.1:${ADMIN}/location/worked-out`, {
+			method: "POST",
+			headers: { cookie, "Content-Type": "application/json" },
+			body: JSON.stringify(body)
+		});
+		assert.strictEqual(response.status, 200);
+		return response.json();
+	};
+
+	try {
+		writeSettings({ locationEnabled: false, locationMode: "auto" });
+		assert.deepStrictEqual(await post({ fresh: true }), { place: null }, "off: nothing is looked up");
+		writeSettings({ locationEnabled: true, locationMode: "manual", latitude: 45.411, longitude: -75.698 });
+		assert.deepStrictEqual(await post({ fresh: true }), { place: null }, "set by hand: nothing is looked up");
+		assert.strictEqual(asked, 0, "the lookup service wasn't asked");
+
+		writeSettings({ locationEnabled: true, locationMode: "auto" });
+		const first = await post({ fresh: true });
+		assert.deepStrictEqual(first.place, { name: "Quincy, Washington", latitude: 47.234, longitude: -119.853 });
+
+		// Not fresh: the answer from a moment ago
+		const kept = await post({});
+		assert.strictEqual(kept.place.name, "Quincy, Washington");
+		assert.strictEqual(asked, 1, "a kept answer doesn't ask again");
+
+		// Fresh: asked again, and the new answer is kept for the rest
+		const again = await post({ fresh: true });
+		assert.strictEqual(again.place.name, "Regina, Saskatchewan");
+		assert.strictEqual(asked, 2);
+		assert.strictEqual((await post({})).place.name, "Regina, Saskatchewan");
+	} finally {
+		globalThis.fetch = real;
+	}
 });

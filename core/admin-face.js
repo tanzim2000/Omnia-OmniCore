@@ -4356,6 +4356,23 @@ function startAdminFace() {
 		res.send(page("Location", location.body, PLACE_SEARCH_SCRIPT + places.script + location.script, "location-page", "/#general"));
 	});
 
+	// Where OmniCore works out it is now, for the Location page's Look
+	// again, Automatically and switch, which change the page in place
+	// instead of reloading it. { fresh: true } asks the lookup service
+	// again. { place: { name, latitude, longitude } }, or { place: null }
+	// when location is off, set by hand or couldn't be worked out.
+	app.post("/location/worked-out", async (req, res) => {
+		const settings = readSettings();
+		if (!settings.locationEnabled || settings.locationMode === "manual") {
+			res.json({ place: null });
+			return;
+		}
+		const found = await getLocation({ fresh: Boolean((req.body || {}).fresh) }).catch(() => null);
+		res.json({
+			place: found ? { name: found.label || "Unnamed", latitude: found.latitude, longitude: found.longitude } : null
+		});
+	});
+
 	// The town at two coordinates, for Enter coordinates: Nominatim, sent
 	// only the two numbers (place-search.js). { name: null } when there's
 	// none, and the page names it from its own map.
