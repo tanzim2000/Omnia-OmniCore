@@ -72,11 +72,12 @@ function writeMessyTheme() {
 	writeJson(path.join(dir, "settings.json"), {
 		settings: [null, { key: "accent", label: "Accent", type: "text", default: "red" }]
 	});
-	writeJson(path.join(dir, "instance-settings.json"), {
-		settings: [
-			null,
-			{ key: "size", label: "Size", type: "select", options: ["small", null, "large"], default: "small" }
-		]
+	// Its per-widget settings, as messy: no key, not an object
+	writeJson(path.join(dir, "editor.json"), {
+		layout: "tiles",
+		tiles: { flow: "columns", rows: 4 },
+		sizes: [{ name: "small", span: [1, 1], fits: 1 }, { name: "large", span: [2, 2], fits: 3 }],
+		perWidget: [null, { label: "No key" }, 7]
 	});
 	fs.writeFileSync(path.join(dir, "index.html"), "<html><body>messy</body></html>");
 }

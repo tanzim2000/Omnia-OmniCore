@@ -66,8 +66,13 @@ function writeFixtures() {
 	fs.writeFileSync(path.join(themeDir, "theme.json"), JSON.stringify({ name: "PF Theme" }));
 	fs.writeFileSync(path.join(themeDir, "settings.json"), JSON.stringify({ settings: SETTINGS }));
 	fs.writeFileSync(
-		path.join(themeDir, "instance-settings.json"),
-		JSON.stringify({ settings: [{ key: "own", type: "picture", label: "Not here" }] })
+		path.join(themeDir, "editor.json"),
+		JSON.stringify({
+			layout: "tiles",
+			tiles: { flow: "columns", rows: 4 },
+			sizes: [{ name: "Small", span: [1, 1], fits: 1 }],
+			perWidget: [{ key: "own", type: "picture", label: "Not here" }]
+		})
 	);
 }
 
@@ -104,7 +109,7 @@ test("only a theme's own settings can have a picture", () => {
 
 	writeFixtures();
 	assert.ok(themeLoader.readSchema(THEME).some((field) => field.type === "picture"), "settings.json");
-	assert.deepEqual(themeLoader.readInstanceSchema(THEME), [], "instance-settings.json: skipped");
+	assert.deepEqual(themeLoader.readInstanceSchema(THEME).map((field) => field.key), ["size"], "editor.json's perWidget: skipped");
 });
 
 test("an instance setting's picture has to name one of the list's pictures", () => {

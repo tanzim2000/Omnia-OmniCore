@@ -91,8 +91,12 @@ module.exports.label = function () { throw new Error("nope"); };
 	fs.writeFileSync(path.join(themeDir, "index.html"), "<html><body></body></html>");
 	fs.writeFileSync(path.join(themeDir, "theme.json"), JSON.stringify({ name: "WS Theme" }));
 	fs.writeFileSync(
-		path.join(themeDir, "instance-settings.json"),
-		JSON.stringify({ settings: [{ key: "size", type: "select", label: "Tile size", options: ["Small", "Large"], default: "Small" }] })
+		path.join(themeDir, "editor.json"),
+		JSON.stringify({
+			layout: "tiles",
+			tiles: { flow: "columns", rows: 4 },
+			sizes: [{ name: "Small", span: [1, 1], fits: 1 }, { name: "Large", span: [2, 2], fits: 3 }]
+		})
 	);
 }
 

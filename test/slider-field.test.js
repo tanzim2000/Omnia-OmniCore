@@ -68,8 +68,13 @@ function writeFixtures() {
 		JSON.stringify({ settings: [{ key: "speed", type: "slider", label: "Auto Scroll Speed", labels: WORDS }] })
 	);
 	fs.writeFileSync(
-		path.join(themeDir, "instance-settings.json"),
-		JSON.stringify({ settings: [{ key: "spin", type: "slider", label: "Spin", labels: ["Less", "More"], default: 80 }] })
+		path.join(themeDir, "editor.json"),
+		JSON.stringify({
+			layout: "tiles",
+			tiles: { flow: "columns", rows: 4 },
+			sizes: [{ name: "One", span: [1, 1], fits: 1 }],
+			perWidget: [{ key: "spin", type: "slider", label: "Spin", labels: ["Less", "More"], default: 80 }]
+		})
 	);
 }
 
@@ -136,7 +141,7 @@ test("a theme: the face's settings and each widget's, the same", () => {
 	assert.deepEqual(themeLoader.cleanConfig(THEME, { speed: "101" }), { speed: 100 });
 	assert.deepEqual(themeLoader.cleanConfig(THEME, { speed: "slow" }), {});
 
-	assert.deepEqual(themeLoader.applyInstanceDefaults(THEME, {}), { spin: 80 });
+	assert.deepEqual(themeLoader.applyInstanceDefaults(THEME, {}), { size: "One", spin: 80 });
 	assert.deepEqual(themeLoader.cleanInstanceConfig(THEME, { spin: "7" }), { spin: 7 });
 });
 

@@ -191,7 +191,8 @@ until the Marketplace puts something in them.
 | `picture-field.js`         | The `picture` field type (unreleased, after 2.0.2), for a theme's own settings: takes an uploaded JPEG, PNG or WebP (`receive`), keeps it in data/theme-pictures under a new random name, hands the theme its address (`pictureValue`, `/theme-picture/<name>`, served by every face and Settings: `attachPictureRoute`), deletes it once no face uses it (`removeUnused`) and draws it on a face's theme page (`pictureFieldHtml`). |
 | `widget-form.js`           | A widget's settings and a theme's, as a form in the browser (`WIDGET_FORM_SCRIPT`, `widgetForm(context)`), with the modules and themes it's drawn from (`formModules`, `formThemes`): one copy for Create Dashboard and Getting Started's first dashboard. Everything it does stays inside the element it's drawn in, so a page can hold several (`data-widget-form`). |
 | `widget-types.js`          | Widget types: a module offering more than one shape for its data. Reads and checks the declarations, the `widgets` tags, and draws the picker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `theme-loader.js`          | Finds themes, reads their manifest and both settings schemas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `theme-loader.js`          | Finds themes, reads their manifest, settings and `editor.json` (through `editor-file.js`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `editor-file.js`           | A theme's `editor.json`: checked (a wrong file is logged and counts as none), turned into each widget's settings, and each widget's count worked out from its size. |
 | `envelope.js`              | Normalises whatever a module returned into content blocks. Swaps image URLs for proxy paths.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `icon.js`                  | The browser tab's icon, the same on every page and port: `ICON_LINK` in every page's head, `attachIconRoute` on every server (`/favicon.svg`, and `/favicon.ico` for pages that name none). The picture is `core/favicon.svg`, a stand-in until OmniCore has its own. |
 | `image-proxy.js`           | Fetches images on the display's behalf so a display only ever talks to your server.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -1180,14 +1181,14 @@ can reach is what a face hands it.
 | `index.html`             | yes      | The page itself.                                              |
 | `theme.json`             | no       | `{ name, description, coreFade, curtainWaits }`. Falls back to folder name; `coreFade: false` turns off Core's fade in, `curtainWaits: true` holds the curtain until the theme calls `omniReady()` (3 s at most) (§6 of Building theme.md). |
 | `settings.json`          | no       | Settings for the whole face.                                  |
-| `instance-settings.json` | no       | Settings the theme needs **per instance** -- sizing, usually. |
+| `editor.json`            | no       | What can be changed about each widget (its size, hiding, the theme's per-widget settings) and how the theme lays them out (since 2.1.0, in place of `instance-settings.json`). |
 
 ### What a theme fetches
 
 | Endpoint                           | Gives you                                                                                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /identity`                    | The face: `id`, `name`, `title`, `theme`, `themeConfig`, and `instances[]` each with their own `themeConfig`. Never a module's own `config`. |
-| `GET /api/<instanceId>?count=N`    | That instance's envelope: `{ title, content, updated }`, with its first N pieces (`count=all`, or none, for everything).                     |
+| `GET /api/<instanceId>`            | That instance's envelope: `{ title, content, updated }`. With an `editor.json`, as many pieces as the widget's size `fetches`; without one, `?count=N` (or `all`, or none, for everything). |
 | `GET /events`                      | Server-Sent Events. OmniCore pushes `face-changed` when anything about the face changes.                                                     |
 
 A theme **only ever sees blocks.** OmniCore converts anything a module
@@ -1216,51 +1217,51 @@ function renderBlock(block) {
 `background` blocks are **page-level** and should never be drawn inside a
 tile.
 
-### Sizing, and asking for a count
+### Sizing, and the count
 
-A theme declares its own size vocabulary in `instance-settings.json`:
+A theme declares what can be changed about each widget, and how it lays
+them out, in `editor.json` (since 2.1.0; `core/editor-file.js`):
 
 ```json
 {
-  "settings": [
-    {
-      "key": "size",
-      "label": "Tile size",
-      "type": "select",
-      "options": ["Hidden", "Small", "Medium", "Wide", "Large"],
-      "default": "Wide",
-      "hiddenValue": "Hidden"
-    }
-  ]
+  "layout": "tiles",
+  "tiles": { "flow": "columns", "rows": { "fromSetting": "rows" } },
+  "sizes": [
+    { "name": "Small", "span": [1, 1], "fits": 1 },
+    { "name": "Medium", "span": [2, 2], "fits": 3, "fetches": "all" }
+  ],
+  "defaultSize": "Medium",
+  "hide": true,
+  "order": true,
+  "perWidget": []
 }
 ```
 
-OmniCore adds these fields to every instance's settings form, in the wizard
-and the admin face. The chosen value comes back through `/identity` as that
-instance's `themeConfig`.
+The theme says what can be edited; OmniCore draws every control for it,
+the same in every theme. Until the face editor exists those controls are
+the "In <theme>" part of every widget's settings form, in the wizards and
+the admin face: Tile size (the sizes' names), Hidden when the theme offers
+hiding, then its per-widget settings. They come back through `/identity`
+as each instance's `themeConfig`: `size`, `hidden` and the theme's keys.
 
-**The mapping from your sizes to a count of pieces is yours to hardcode.**
-It is a design decision by the theme author, not something users configure:
+**OmniCore works out each widget's count from its size**: the size's
+`fetches` (`"all"` is everything), or everything for a hidden widget, which
+a theme may still use off screen. An editable theme never says a count,
+and a `?count=` it sends is ignored. Each size's `fits` is how many pieces
+show at once, for the theme's own paging and, later, the editor's labels.
+The theme's page should read the same `editor.json` for its spans and
+counts, so the editor and the face can't disagree.
 
-```js
-const SIZES = {
-  small: { count: 1 },
-  medium: { count: 3 },
-  wide: { count: 5 },
-  large: { count: "all" },
-};
-```
+- **No `editor.json`**: the theme isn't editable. No size field appears,
+  it lays everything out itself, and it asks with `?count=`.
+- **A wrong one** (a layout OmniCore doesn't know, a size without a span,
+  `tiles.rows` naming a setting the theme doesn't have, a `defaultSize`
+  that isn't a size) counts as none, with one line in the log saying what's
+  wrong. A theme is never half editable.
 
-Three shapes of theme all work:
-
-- **Named steps** -- like the four sizes above.
-- **A number** -- one `number` field, mapped to a count however you like.
-- **Nothing** -- ship no `instance-settings.json`, no size field appears,
-  and you size everything yourself.
-
-`hiddenValue` marks which of your values means "don't show this". A module
-declaring `tile: false` starts new instances at that value, so a module's
-hint survives without OmniCore or the module knowing your vocabulary.
+A module declaring `tile: false` starts new instances hidden, when the
+theme offers hiding. A size the theme no longer has (renamed, or "Hidden"
+from before 2.1.0, when hiding was a size) becomes its default.
 
 ### Themes must not write
 
@@ -2739,14 +2740,14 @@ OmniCore is built alongside, so it is worth knowing how it satisfies each
 part of the theme agreement. Live tiles in four sizes sit column by column
 on a belt that runs across the screen.
 
-**Its size vocabulary** (`instance-settings.json`) is four named steps plus
-Hidden, with `hiddenValue: "Hidden"`. **Its counts** are hardcoded in
-`index.html`, because they are a theme author's design judgement rather
-than something to configure. Every size above Small asks for everything,
-because a tile can page through however much arrives; Small asks for one
-piece, because one is all it ever shows:
+**Its `editor.json`** declares tiles flowing by columns, as many rows as
+its Rows setting, four sizes, hiding and rearranging. Its `layout.js`
+takes each size's room from that file and its page takes each size's
+`fits`, so nothing about a size is written twice. Every size above Small
+fetches everything, because a tile can page through however much arrives;
+Small fetches one piece, because one is all it ever shows:
 
-| Size   | Room on the belt | Asks for | Items per page |
+| Size   | Room on the belt | Fetches  | Items per page |
 | ------ | ---------------- | -------- | -------------- |
 | Small  | 1 x 1            | 1        | 1              |
 | Medium | 2 x 2            | all      | 3              |

@@ -115,9 +115,11 @@ function writeTheme() {
 			{ key: "accent", label: "Accent", type: "text", default: "", widgets: ['x" autofocus onfocus="alert(1)'] }
 		]
 	});
-	writeJson(path.join(dir, "instance-settings.json"), {
-		settings: [
-			{ key: "size", label: "Size", type: "select", options: ["small", "large"], default: "small" },
+	writeJson(path.join(dir, "editor.json"), {
+		layout: "tiles",
+		tiles: { flow: "columns", rows: 4 },
+		sizes: [{ name: "small", span: [1, 1], fits: 1 }, { name: "large", span: [2, 2], fits: 3 }],
+		perWidget: [
 			{ key: "monthSize", label: "Month grid size", type: "select", options: ["4x4", "6x6"], default: "4x4", widgets: ["month-view"] },
 			{ key: "broken", label: "Broken tag", type: "text", default: "b", widgets: 7 }
 		]

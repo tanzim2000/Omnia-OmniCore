@@ -3,17 +3,18 @@
 //
 // A theme is a folder of static files. It may contain:
 //
-//   theme.json               name and description
-//   settings.json            what the THEME can be configured with
-//   instance-settings.json   what the theme wants configured PER INSTANCE
-//   index.html               the page itself
+//   theme.json      name and description
+//   settings.json   what the THEME can be configured with
+//   editor.json     what can be changed about each widget, and how the
+//                   theme lays them out (since 2.1.0; see editor-file.js)
+//   index.html      the page itself
 //
-// The two schemas answer different questions. settings.json is "how should
-// this dashboard look" — one answer per face. instance-settings.json is
-// "how should this particular tile be shown" — one answer per module
-// instance. A theme that sizes things in named steps declares one kind of
-// field there; a theme that uses a number declares another; a theme that
-// works it out for itself declares nothing and the control never appears.
+// The two answer different questions. settings.json is "how should this
+// dashboard look" — one answer per face. editor.json is "how should this
+// particular tile be shown" — its size, whether it's hidden, anything else
+// the theme offers per widget — one answer per widget. A theme that works
+// it out for itself has no editor.json and the controls never appear.
+// (instance-settings.json held the per-widget part until 2.1.0.)
 //
 // Themes declare their settings exactly the way modules do, and OmniCore
 // renders the form. A theme never ships a settings UI — that's what keeps
@@ -28,6 +29,7 @@ const { sliderNumber, sliderValue } = require("./slider-field");
 const { brightnessNumber, brightnessValue } = require("./brightness-field");
 const { directionNumber, directionValue } = require("./direction-field");
 const { pictureName, pictureValue } = require("./picture-field");
+const editorFile = require("./editor-file");
 
 function themesDir() {
 	return paths.themesDir();
@@ -293,67 +295,54 @@ function cleanConfig(themeId, values) {
 	return tidy(readSchema(themeId), values);
 }
 
-// What a theme wants configured for each module instance — its size,
-// usually. Empty list if the theme sizes things for itself. The same
-// fields for every instance, whatever module it runs and whichever
-// widget type that module is showing: a theme gives a tile room, says how
-// many pieces fit in it (a count), and the module decides what its pieces
-// are.
-function readInstanceSchema(themeId) {
-	// No theme, nothing to configure (see readManifest above)
-	if (!themeId) {
-		return [];
-	}
-
-	const schemaPath = path.join(themeDir(themeId), "instance-settings.json");
-
-	if (!fs.existsSync(schemaPath)) {
-		return [];
-	}
-
-	let fields;
-
-	try {
-		const parsed = JSON.parse(fs.readFileSync(schemaPath, "utf-8"));
-		fields = usableFields(`Theme "${themeId}" instance-settings.json`, parsed.settings);
-	} catch (error) {
-		console.log(`  Unreadable instance-settings.json in theme: ${themeId}`);
-		return [];
-	}
-
-	return withoutWidgetTags(fields);
+// The theme's editor.json, checked (editor-file.js), or null when the theme
+// isn't editable
+function readEditor(themeId) {
+	if (!themeId) return null;
+	return editorFile.readEditor(themeId, readSchema(themeId).map((field) => field.key));
 }
 
-// Layer an instance's stored theme settings over that schema's defaults
-// The settings a new instance should start with.
+// What a theme wants configured for each widget: its size, whether it's
+// hidden, and the theme's per-widget settings, all from editor.json. Empty
+// list if the theme lays things out for itself. The same fields for every
+// widget, whatever module it runs and whichever widget type that module is
+// showing: a theme gives a tile room, says how many pieces fit in it (a
+// count), and the module decides what its pieces are.
+function readInstanceSchema(themeId) {
+	return withoutWidgetTags(editorFile.widgetFields(readEditor(themeId)));
+}
+
+// The settings a new widget should start with.
 //
 // A module can say in its manifest that it doesn't want a tile — a
-// wallpaper source has nothing useful to show. But "hidden" is spelled
-// differently by every theme: one has a Hidden option, another uses zero,
-// a third sizes everything itself. So a theme marks which of its own
-// values means hidden, and OmniCore uses that. No theme has to know about
-// modules, and OmniCore doesn't have to understand any theme's scale.
+// wallpaper source has nothing useful to show. So it starts hidden, when
+// the theme offers hiding; a theme that doesn't decides for itself.
 function instanceDefaults(themeId, wantsTile) {
-	const schema = readInstanceSchema(themeId);
 	const config = {};
 
-	for (const field of schema) {
-		config[field.key] =
-			wantsTile === false && field.hiddenValue !== undefined
-				? field.hiddenValue
-				: field.default;
+	for (const field of readInstanceSchema(themeId)) {
+		config[field.key] = field.key === "hidden" ? wantsTile === false : field.default;
 	}
 
 	return config;
 }
 
-// An instance's stored theme settings, with the schema's defaults filling
-// any gap
+// A widget's stored theme settings, with the defaults filling any gap. A
+// size the theme no longer has (renamed, or "Hidden" from before 2.1.0)
+// becomes its default size.
 function applyInstanceDefaults(themeId, stored) {
-	return fill(readInstanceSchema(themeId), stored);
+	const schema = readInstanceSchema(themeId);
+	const config = fill(schema, stored);
+	const size = schema.find((field) => field.key === "size");
+
+	if (size && !size.options.includes(config.size)) {
+		config.size = size.default;
+	}
+
+	return config;
 }
 
-// Tidy values from an instance's theme settings form
+// Tidy values from a widget's theme settings form
 function cleanInstanceConfig(themeId, values) {
 	return tidy(readInstanceSchema(themeId), values);
 }
@@ -364,6 +353,7 @@ module.exports = {
 	readSchema,
 	applyDefaults,
 	cleanConfig,
+	readEditor,
 	readInstanceSchema,
 	instanceDefaults,
 	applyInstanceDefaults,

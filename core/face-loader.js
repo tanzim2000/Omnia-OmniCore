@@ -18,6 +18,7 @@ const { loadModule } = require("./module-loader");
 const { makeModuleApi } = require("./module-api");
 const { applyDefaults } = require("./module-config");
 const { countOf } = require("./priority");
+const { countFor } = require("./editor-file");
 const { resolveLocations } = require("./location-service");
 const { ownLabel, suggestedLabel } = require("./instance-label");
 const { readSystemTime } = require("./time-service");
@@ -272,10 +273,12 @@ function startFace(face) {
 
 					return {
 						...instanceRest,
-						// This theme's settings for this instance — its size,
-						// mostly. Resolved against the theme's own defaults,
-						// and only ever this theme's: another theme's choices
-						// aren't exposed here.
+						// This theme's settings for this instance: its size,
+						// whether it's hidden (both from the theme's
+						// editor.json, since 2.1.0) and anything else the
+						// theme offers per widget. Resolved against the
+						// theme's own defaults, and only ever this theme's:
+						// another theme's choices aren't exposed here.
 						themeConfig: themeLoader.applyInstanceDefaults(
 							face.theme,
 							(perTheme || {})[face.theme]
@@ -335,10 +338,18 @@ function startFace(face) {
 				await resolveLocations(instance.module, config);
 
 				// How many pieces the tile has room for (since 2.1.0, in
-				// place of richness): a whole number, or "all". The module
-				// sends its first `count` pieces in the user's order, so
-				// position is importance. See countOf().
-				const count = countOf(req.query.count);
+				// place of richness). The module sends its first `count`
+				// pieces in the user's order, so position is importance.
+				//
+				// An editable theme (one with an editor.json) never says
+				// it: OmniCore knows the widget's size and asks for that
+				// size's `fetches` (editor-file.js), so the theme's own
+				// `?count=` is ignored. A theme that lays itself out says
+				// it in its request, a whole number or "all" (countOf()).
+				const editor = themeLoader.readEditor(face.theme);
+				const count = editor
+					? countFor(editor, themeLoader.applyInstanceDefaults(face.theme, (instance.themeConfigs || {})[face.theme]))
+					: countOf(req.query.count);
 
 				// Everything the module is allowed to use, handed to it
 				// rather than reached for. See core/module-api.js. Scoped to

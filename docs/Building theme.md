@@ -26,7 +26,7 @@ wall, not to make your life harder.
 themes/my-theme/
 ├── theme.json               name, description, coreFade, curtainWaits   (optional)
 ├── settings.json            face-wide settings            (optional)
-├── instance-settings.json   per-tile settings              (optional)
+├── editor.json              what can be changed per tile   (optional)
 └── index.html                the page itself                (required)
 ```
 
@@ -79,8 +79,9 @@ A few things worth knowing about this shape:
   You never see another theme's settings, and you never see the raw
   stored values, only the resolved ones.
 - **Each instance's `themeConfig` is separately resolved**, against
-  whatever you declared in `instance-settings.json` (§5). This is where a
-  tile's size lives, if your theme has a size concept at all.
+  your `editor.json` (§5): its `size`, `hidden` (when you offer hiding)
+  and your per-widget settings. This is where a tile's size lives, if
+  your theme has a size concept at all.
 - **You never see a module's own settings.** How a module was set up --
   including, for a module that can show its data in more than one shape,
   which shape it's showing -- is the module's business. You give a tile
@@ -382,7 +383,9 @@ tile. **The count is the number your theme sends to close that gap**
 (since OmniCore 2.1.0, in place of the 1--100 "richness").
 
 It's how many pieces the tile has room for, a whole number of 1 or more,
-or `all`:
+or `all`. **With an `editor.json` (§5) you never send it**: OmniCore knows
+each tile's size and asks the module for that size's `fetches`, so you just
+call `/api/<instanceId>`. A theme without one says it in the request:
 
 ```
 GET /api/weather-3f2a91bc?count=3
@@ -399,30 +402,20 @@ module sends everything.
 
 ### Deciding your own numbers
 
-This is a design decision you make once per size, hardcoded in your theme
--- not something the user configures. Here's a mapping a theme with four
-tile sizes might start from:
-
-```js
-const SIZES = {
-  small: { count: 1 },
-  medium: { count: 3 },
-  wide: { count: 5 },
-  large: { count: 10 },
-};
-```
-
-A theme that pages through a tile's content (shows a few pieces, then the
-next few) can ask for `all` and do the paging itself; one that shows a
-fixed number asks for exactly that many.
+This is a design decision you make once per size -- not something the
+user configures -- and it lives in your `editor.json`: each size's `fits`
+(how many pieces show at once) and `fetches` (how many OmniCore asks the
+module for). A theme that pages through a tile's content (shows a few
+pieces, then the next few) fetches `"all"` and does the paging itself; one
+that shows a fixed number leaves `fetches` out, and it's the same as
+`fits`.
 
 ### If your theme has no size concept at all
 
 Perfectly valid -- some layouts don't have this notion. Just pick one
-count, or `all`, and always send it. Don't ship `instance-settings.json`
-at all in that case (§5); OmniCore will simply not offer a size field for
-your theme, and modules will get one consistent count regardless of
-anything else.
+count, or `all`, and always send it with `?count=`. Don't ship an
+`editor.json` at all in that case (§5): your theme isn't editable,
+OmniCore offers no size field for it, and modules get the count you send.
 
 ---
 
@@ -543,7 +536,7 @@ face's own server (`"/theme-picture/picture-1a2b3c4d5e6f.jpg"`), ready for
 an `<img>` or a CSS `url()`, or `""` when none has been picked. OmniCore
 keeps the file, and deletes it once nothing uses it (the setting cleared or
 given another picture, or the face deleted). Only your own settings.json
-can have one, for now: in `instance-settings.json` it's skipped.
+can have one, for now: in `editor.json`'s `perWidget` it's skipped.
 
 **On the face's theme page** (unreleased, after 2.0.2) your settings sit
 beside a live copy of the face, in boxes. Two things in settings.json shape
@@ -644,37 +637,57 @@ one, or `"picture"` when none can. Show the picture setting only with it:
 The values you get back arrive in `themeConfig` from `/identity`, already
 resolved against your `default`s.
 
-### `instance-settings.json` -- one set, per module instance
+### `editor.json` -- what can be changed about each tile
 
-This is entirely optional, and it's how sizing (§4) actually reaches the
-user without your theme ever writing anything:
+This is entirely optional (OmniCore 2.1.0, in place of
+`instance-settings.json`). It's how sizing (§4) reaches the user without
+your theme ever writing anything, and it's what OmniCore will draw the face
+editor from:
 
 ```json
 {
-  "settings": [
-    {
-      "key": "size",
-      "label": "Tile size",
-      "type": "select",
-      "options": ["Hidden", "Small", "Medium", "Wide", "Large"],
-      "default": "Wide",
-      "hiddenValue": "Hidden"
-    }
-  ]
+  "layout": "tiles",
+  "tiles": { "flow": "columns", "rows": { "fromSetting": "rows" } },
+  "sizes": [
+    { "name": "Small", "span": [1, 1], "fits": 1 },
+    { "name": "Medium", "span": [2, 2], "fits": 3, "fetches": "all" },
+    { "name": "Wide", "span": [4, 2], "fits": 5, "fetches": "all" },
+    { "name": "Large", "span": [4, 4], "fits": 10, "fetches": "all" }
+  ],
+  "defaultSize": "Wide",
+  "hide": true,
+  "order": true,
+  "perWidget": []
 }
 ```
 
-If you declare this, OmniCore adds these fields to _every module
-instance's_ settings form -- under a heading naming your theme, so it's
-clear where the field came from. Each instance gets its own value, which
-arrives as `instance.themeConfig.size` in `/identity`, per instance.
+| Key           | What it says                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `layout`      | Which kind of layout OmniCore draws in the editor. Only `"tiles"` so far: a grid.                                               |
+| `tiles.flow`  | Which way tiles fill the grid: `"columns"` or `"rows"`.                                                                        |
+| `tiles.rows`  | How many rows tall the grid is: a whole number, or `{ "fromSetting": "<key>" }` naming one of your own settings.                |
+| `sizes`       | Each size's `name`, its room in grid cells (`span`: wide, tall), how many pieces show at once (`fits`) and how many to fetch (`fetches`, a number or `"all"`; left out, the same as `fits`). |
+| `defaultSize` | The size a new tile starts at. Left out, the first.                                                                            |
+| `hide`        | `true` when your theme offers a way to hide a tile (it keeps running, off the screen). Without it you decide what to show.     |
+| `order`       | `true` when people may rearrange the tiles.                                                                                    |
+| `perWidget`   | Settings you offer on every tile, declared like any setting (a colour, say). They can't be called `size` or `hidden`.          |
 
-**`hiddenValue`** marks which of your own values means "don't show a tile
-for this." When a module declares it doesn't want a tile by default (a
-wallpaper source, say), OmniCore starts new instances of it at whatever
-value you named here -- your vocabulary, not a hardcoded concept OmniCore
-understands on its own. If your theme has no notion of hiding a tile,
-just don't include this key.
+OmniCore adds a field per thing you offer to _every module instance's_
+settings form, under a heading naming your theme: Tile size, Hidden when
+you offer hiding, then your per-widget settings. Each instance gets its own
+values, which arrive as `instance.themeConfig` in `/identity`: `size` (one
+of your names), `hidden` (`true` or `false`) and your keys. A module that
+doesn't want a tile by default (a wallpaper source, say) starts hidden when
+you offer hiding; a size you no longer have becomes your default.
+
+**Read the same file in your page.** Your spans and counts should come from
+`editor.json`, fetched before you lay anything out, so what the editor
+shows and what your face draws can never disagree.
+
+**A file that's there but wrong counts as no file at all**: your theme
+isn't editable, and OmniCore's log says what's wrong (a layout it doesn't
+know, a size without a span, a `tiles.rows` naming a setting you don't
+have). It's never half editable.
 
 **None of this is theme-wide.** A face using two instances of the same
 module -- two weather tiles, say -- can have completely different sizes for
@@ -948,13 +961,15 @@ Everything in §4 and §5 is additive on top of this.
 
 - [ ] Fetches `/identity` once, and reads `title` (not `name`) for any
       on-screen heading
-- [ ] Fetches every instance's data with an explicit `count` (a number, or `all`)
+- [ ] Fetches every instance's data from `/api/<instanceId>`, with an explicit
+      `count` (a number, or `all`) only when it has no `editor.json`
 - [ ] Has a real fallback for block types it doesn't specifically handle
 - [ ] Never renders a `background` block inside a tile
-- [ ] Settings are declared in `settings.json` / `instance-settings.json`,
-      never built as custom UI
-- [ ] If it has a size concept, `instance-settings.json` declares it and
-      `hiddenValue` is set if hiding a tile is possible
+- [ ] Settings are declared in `settings.json` / `editor.json`, never built
+      as custom UI
+- [ ] If it has a size concept, `editor.json` declares it (with `hide` if
+      hiding a tile is possible), and the page reads its spans and counts
+      from that same file
 - [ ] Handles a failed instance fetch without breaking the rest of the page
 - [ ] Handles zero instances without breaking
 - [ ] Doesn't attempt to write anything, and doesn't try to reimplement the

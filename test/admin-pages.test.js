@@ -51,8 +51,10 @@ test("setup: a face with a module and a theme that both have settings", async ()
 	writeJson(path.join(themeDir, "settings.json"), {
 		settings: [{ key: "accent", label: "Accent", type: "text", default: "blue" }]
 	});
-	writeJson(path.join(themeDir, "instance-settings.json"), {
-		settings: [{ key: "size", label: "Size", type: "select", options: ["small", "large"], default: "small" }]
+	writeJson(path.join(themeDir, "editor.json"), {
+		layout: "tiles",
+		tiles: { flow: "columns", rows: 4 },
+		sizes: [{ name: "small", span: [1, 1], fits: 1 }, { name: "large", span: [2, 2], fits: 3 }]
 	});
 	fs.writeFileSync(path.join(themeDir, "index.html"), "<html><body>tiles</body></html>");
 
@@ -127,7 +129,7 @@ test("a module's settings page: its own segment, the theme's segment, and Save |
 });
 
 test("a theme without per-module settings leaves the module's segment the whole row", async () => {
-	fs.unlinkSync(path.join(themesDir, "tiles", "instance-settings.json"));
+	fs.unlinkSync(path.join(themesDir, "tiles", "editor.json"));
 
 	const page = (await html(`/faces/${face.id}/modules/${encodeURIComponent(instanceId)}`)).text;
 
