@@ -364,7 +364,53 @@ function updateThemeConfig(faceId, themeId, config) {
 	return face;
 }
 
+// A face's widgets in the order they go in for one theme: the order the
+// face editor saved for that theme (face.orders[themeId], since 2.1.0),
+// then any widget it doesn't name (added since) in the order they were
+// added. Each theme keeps its own order, so switching themes and back
+// finds it as it was.
+function instancesInOrder(face, themeId) {
+	const instances = face.instances || [];
+	const saved = ((face.orders || {})[themeId] || []).filter((id) =>
+		instances.some((instance) => instance.id === id)
+	);
+
+	return saved
+		.map((id) => instances.find((instance) => instance.id === id))
+		.concat(instances.filter((instance) => !saved.includes(instance.id)));
+}
+
+// What the face editor saves, all at once: each widget's settings in one
+// theme (widgets: { instanceId: themeConfig }, already tidied) and, when
+// given, the order for that theme (instance ids). Ids that aren't this
+// face's are left out.
+function updateLayout(faceId, themeId, widgets, order) {
+	const faces = readFaces();
+	const face = faces.find((candidate) => candidate.id === faceId);
+
+	if (!face) {
+		return null;
+	}
+
+	for (const instance of face.instances) {
+		if (!widgets || widgets[instance.id] === undefined) continue;
+		if (!instance.themeConfigs) instance.themeConfigs = {};
+		instance.themeConfigs[themeId] = widgets[instance.id];
+	}
+
+	if (Array.isArray(order)) {
+		const known = face.instances.map((instance) => instance.id);
+		if (!face.orders) face.orders = {};
+		face.orders[themeId] = order.filter((id, index) => known.includes(id) && order.indexOf(id) === index);
+	}
+
+	writeFaces(faces);
+	return face;
+}
+
 module.exports = {
+	instancesInOrder,
+	updateLayout,
 	readFaces,
 	findFace,
 	nextDashboardPort,

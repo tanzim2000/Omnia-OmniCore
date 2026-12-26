@@ -672,11 +672,16 @@ editor from:
 | `order`       | `true` when people may rearrange the tiles.                                                                                    |
 | `perWidget`   | Settings you offer on every tile, declared like any setting (a colour, say). They can't be called `size` or `hidden`.          |
 
-OmniCore adds a field per thing you offer to _every module instance's_
-settings form, under a heading naming your theme: Tile size, Hidden when
-you offer hiding, then your per-widget settings. Each instance gets its own
-values, which arrive as `instance.themeConfig` in `/identity`: `size` (one
-of your names), `hidden` (`true` or `false`) and your keys. A module that
+OmniCore draws the controls for what you offer. In Settings they're the
+**face editor** (Arrange the face, on the face's theme page): a plan of the
+face on your grid, every widget a box at its size, where a person picks a
+widget to size it, hide it or set your per-widget settings, and drags it to
+a new place when you allow `order`. In the setup wizards, for now, they're
+a part of each widget's settings under a heading naming your theme. Each
+instance gets its own values, which arrive as `instance.themeConfig` in
+`/identity`: `size` (one of your names), `hidden` (`true` or `false`) and
+your keys. **`/identity` lists the instances in the face's order** for your
+theme, as the editor saved it, so draw them in the order you're given. A module that
 doesn't want a tile by default (a wallpaper source, say) starts hidden when
 you offer hiding; a size you no longer have becomes your default.
 

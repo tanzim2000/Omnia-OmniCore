@@ -1837,6 +1837,156 @@ function settingsPagesCss() {
 
 
 	/* ---------------------------------------------------------------
+	   The view window (unreleased, 2.1.0): a framed pane onto something
+	   OmniCore draws for you, with the same thin frame, inner shadow and
+	   glare across the glass as the globe's window. Its inside is dark and
+	   its own, never the wallpaper. The face editor's plan of a face sits
+	   in one.
+
+	   The face editor (editor-page.js): .editor-layout puts the page's
+	   heading, the picked widget's settings (one .editor-panel per
+	   widget, only the picked one shown) and the hidden
+	   widgets (.editor-tray, .editor-chip) on the left, and the window on
+	   the right, as wide as the face is (16 : 9). Inside it .editor-grid
+	   is the theme's grid (--rows rows of square cells, filling by columns
+	   or rows), each shown widget an .editor-tile spanning its size's
+	   cells (--span-w, --span-h), saying its name, the pieces it would show
+	   and its size. The
+	   picked one is lit (aria-pressed); while one is dragged it's dimmed
+	   (.lifted) and the box it would go before or after is marked
+	   (.drop-before, .drop-after). Full screen (.editor-full) sits in the
+	   window's corner. Narrow screens stack the two.
+	   --------------------------------------------------------------- */
+	.view-window {
+		position: relative;
+		min-height: 0;
+		overflow: hidden;
+		border-radius: var(--radius);
+		background: radial-gradient(ellipse at 50% 80%, #1b2130 0%, #10141d 50%, #07090e 100%);
+		border: 1px solid rgba(255, 255, 255, 0.28);
+		box-shadow:
+			inset 0 0 0 6px rgba(255, 255, 255, 0.05),
+			inset 0 0 60px rgba(0, 0, 0, 0.7),
+			0 14px 40px rgba(0, 0, 0, 0.35);
+		color: #eef3ff;
+	}
+
+	.view-window::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		border-radius: inherit;
+		background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.05) 100%);
+	}
+
+	.editor-layout {
+		width: 100%;
+		max-width: 110em;
+		display: grid;
+		grid-template-columns: minmax(18em, 1fr) minmax(0, 3fr);
+		gap: 14px;
+		align-items: start;
+		padding-bottom: 4.5em;
+	}
+	.editor-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+	.editor-side .segment { margin: 0; }
+	.editor-none { margin: 0; color: var(--fg-muted); }
+	.editor-picked { display: flex; align-items: baseline; gap: 0.6em; flex-wrap: wrap; margin-bottom: 0.6em; }
+	.editor-picked h2 { margin: 0; }
+	.editor-module { color: var(--fg-muted); font-size: 0.85em; }
+	.editor-move { margin: 0 0 0.9em; }
+	.editor-panel .field:last-child { margin-bottom: 0; }
+	.editor-tray { display: flex; flex-wrap: wrap; gap: 0.5em; }
+	.editor-chip { padding: 0.4em 0.9em; font-size: 0.9em; }
+	.editor-chip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg), var(--glow); }
+	.editor-empty { margin: 0; color: var(--fg-muted); font-size: 0.9em; }
+
+	.editor-window {
+		aspect-ratio: 16 / 9;
+		container-type: size;
+		position: sticky;
+		top: 0.75em;
+	}
+	.editor-window:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; border: none; }
+	.editor-stage { position: absolute; inset: 0; overflow: auto; padding: 1.5em; }
+	.editor-full {
+		position: absolute;
+		top: 0.75em;
+		right: 0.75em;
+		z-index: 2;
+		padding: 0.45em 1em;
+		font-size: 0.85em;
+	}
+
+	.editor-grid {
+		--gap: 0.6em;
+		--cell: calc((100cqh - 3em - (var(--rows) - 1) * var(--gap)) / var(--rows));
+		display: grid;
+		gap: var(--gap);
+		width: max-content;
+		min-height: 100%;
+	}
+	.editor-grid.flow-columns {
+		grid-template-rows: repeat(var(--rows), var(--cell));
+		grid-auto-columns: var(--cell);
+		grid-auto-flow: column dense;
+	}
+	.editor-grid.flow-rows {
+		width: auto;
+		grid-template-columns: repeat(auto-fill, var(--cell));
+		grid-auto-rows: var(--cell);
+		grid-auto-flow: row dense;
+	}
+
+	.editor-tile {
+		grid-column: span var(--span-w, 1);
+		grid-row: span var(--span-h, 1);
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: flex-start;
+		gap: 0.25em;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+		padding: 0.6em 0.7em;
+		border-radius: 0.375em;
+		border: 1px solid rgba(255, 255, 255, 0.18);
+		background: rgba(255, 255, 255, 0.08);
+		color: inherit;
+		font: inherit;
+		font-size: clamp(0.65em, calc(var(--cell) / 7), 1em);
+		text-align: left;
+		cursor: pointer;
+		touch-action: none;
+		transition: background 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+	}
+	.editor-tile:hover { background: rgba(255, 255, 255, 0.14); }
+	.editor-tile strong { font-weight: 600; line-height: 1.2; }
+	.editor-pieces { opacity: 0.75; font-size: 0.85em; line-height: 1.3; }
+	.editor-size { margin-top: auto; opacity: 0.55; font-size: 0.8em; }
+	.editor-tile[aria-pressed="true"] {
+		background: rgba(255, 255, 255, 0.2);
+		box-shadow: 0 0 0 2px #fff, 0 0 18px rgba(255, 255, 255, 0.35);
+	}
+	.editor-grid.dragging .editor-tile { cursor: grabbing; }
+	.editor-tile.lifted { opacity: 0.4; }
+	.editor-tile.drop-before { box-shadow: inset 0 3px 0 #fff; }
+	.editor-tile.drop-after { box-shadow: inset 0 -3px 0 #fff; }
+	.flow-rows .editor-tile.drop-before { box-shadow: inset 3px 0 0 #fff; }
+	.flow-rows .editor-tile.drop-after { box-shadow: inset -3px 0 0 #fff; }
+
+	@media (max-width: 900px), (orientation: portrait) {
+		.editor-layout { grid-template-columns: minmax(0, 1fr); }
+		.editor-window { position: relative; top: 0; order: -1; }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.editor-tile { transition: none; }
+	}
+
+	/* ---------------------------------------------------------------
 	   Marketplace.
 
 	   Every Marketplace page is a column of segments, like Settings, only

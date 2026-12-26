@@ -112,7 +112,11 @@ test("a module's settings page: its own segment, the theme's segment, and Save |
 	assert.ok(page.includes("<h2 class=\"spaced\">Settings</h2>"));
 	assert.ok(page.includes("In Tiles Theme"), "the theme's own segment");
 	assert.ok(page.includes('data-key="city"'), "the module's field");
-	assert.ok(page.includes('data-key="size"') && page.includes('data-scope="theme"'), "the theme's field");
+	// The theme's part is set in the face editor (2.1.0): the box says so and goes there
+	assert.ok(page.includes(`href="/faces/${face.id}/editor"`), "the theme's segment goes to the editor");
+	assert.ok(!page.includes('data-scope="theme"'), "and holds no theme fields of its own");
+	const editor = (await html(`/faces/${face.id}/editor`)).text;
+	assert.ok(editor.includes('data-key="size"') && editor.includes('data-scope="theme"'), "the theme's field, in the editor");
 
 	// Save | Remove in one capsule (the wizard's .dock) under the
 	// segments, Remove in red (v1.19.4)

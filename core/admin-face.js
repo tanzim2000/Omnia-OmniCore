@@ -53,6 +53,7 @@ const brightnessField = require("./brightness-field");
 const directionField = require("./direction-field");
 const pictureField = require("./picture-field");
 const { locationPage } = require("./location-page");
+const { editorPage } = require("./editor-page");
 const widgetTypes = require("./widget-types");
 const marketplace = require("./marketplace");
 const imageProxy = require("./image-proxy");
@@ -602,6 +603,38 @@ const CHOICES_SCRIPT = `
 // row of buttons (or colour chips, when the settings file gives its
 // choices `swatches`). Otherwise every setting has its name above it and
 // its help under it, as on a widget's page.
+// One line about a widget's part in its theme, for its own page: "Wide",
+// "Hidden", "Wide, Tile colour #0078d7"
+function themeSummary(schema, config) {
+	if (config.hidden === true) return "Hidden";
+	const parts = [];
+	for (const field of schema) {
+		if (field.key === "hidden") continue;
+		const value = config[field.key];
+		if (value === undefined || value === "") continue;
+		parts.push(field.key === "size" ? String(value) : `${field.label || field.key} ${value}`);
+	}
+	return parts.join(", ") || "Shown";
+}
+
+// A widget's pieces, most important first, for the face editor's boxes:
+// its Info order (the module's priority setting shown for its settings
+// and widget type, in the order it's set to), or [] when it has none
+function piecesOf(instance) {
+	const config = applyDefaults(instance.module, instance.config);
+	const type = config[widgetTypes.KEY];
+
+	const field = readSchema(instance.module).find((candidate) => {
+		if (candidate.type !== "priority") return false;
+		const tag = candidate.widgets;
+		if (tag && tag !== "all" && !(Array.isArray(tag) && tag.includes(type))) return false;
+		const when = candidate.showWhen;
+		return !when || [].concat(when.equals).includes(config[when.key]);
+	});
+
+	return field && Array.isArray(config[field.key]) ? config[field.key].map(String) : [];
+}
+
 function renderFields(schema, config, context, scope, look) {
 	const owner = scope || "module";
 	const compact = look === "compact";
@@ -6207,6 +6240,14 @@ function startAdminFace() {
 						<strong>${face.theme ? "Change theme" : "Choose a theme"}</strong>
 						<span>${face.theme ? "Use a different theme on this face" : "Pick the theme this face shows"}</span>
 					</a>
+					${
+						themeLoader.readEditor(face.theme)
+							? `<a class="row glass" href="/faces/${face.id}/editor">
+						<strong>Arrange the face</strong>
+						<span>Size, hide and move its widgets</span>
+					</a>`
+							: ""
+					}
 				</div>
 				</div>
 				<div class="theme-main">
@@ -6396,6 +6437,90 @@ function startAdminFace() {
 		// The page scrolls as any page does; the copy of the face, the
 		// theme's name and Save float in place over it (see .theme-layout)
 		res.send(page(manifest.name, body, script, "", `/faces/${face.id}`));
+	});
+
+	// THE FACE EDITOR (editor-page.js): the face's widgets on a plan of
+	// the face, drawn from the theme's editor.json, to size, hide and
+	// rearrange them
+	app.get("/faces/:id/editor", async (req, res) => {
+		const face = faceStore.findFace(Number(req.params.id));
+
+		if (!face) {
+			res.status(404).send(notFound("No such face", "/faces", "Faces"));
+			return;
+		}
+
+		const themeName = themeLoader.readManifest(face.theme).name;
+		const editor = themeLoader.readEditor(face.theme);
+		const fields = themeLoader.readInstanceSchema(face.theme);
+		const labels = await labelsFor(face.instances);
+
+		// How many rows tall the grid is: a number, or the face's own value
+		// of the theme setting editor.json names (4 when it isn't one)
+		let rows = 4;
+		if (editor) {
+			const from = editor.tiles.rows;
+			const wanted = typeof from === "number"
+				? from
+				: Math.floor(Number(themeLoader.applyDefaults(face.theme, (face.themeConfigs || {})[face.theme], face.instances)[from.fromSetting]));
+			if (Number.isInteger(wanted) && wanted >= 1) rows = Math.min(wanted, 24);
+		}
+
+		const widgets = editor
+			? faceStore.instancesInOrder(face, face.theme).map((instance, index) => {
+				const config = themeLoader.applyInstanceDefaults(face.theme, (instance.themeConfigs || {})[face.theme]);
+				const module = readManifest(instance.module);
+
+				// Its settings, drawn as on any page; each widget's ids made
+				// its own, since every panel is on the one page
+				const panel = renderFields(fields, config, { instances: face.instances, labels }, "theme", "compact")
+					.replace(/(id|for)="setting-/g, `$1="w${index}-setting-`);
+
+				return {
+					id: instance.id,
+					name: labels[instance.id] || module.name || instance.module,
+					module: module.name || instance.module,
+					size: config.size,
+					hidden: config.hidden === true,
+					pieces: piecesOf(instance),
+					panel
+				};
+			})
+			: [];
+
+		const { body, script } = editorPage({ face, themeName, editor, rows, widgets, escape: escapeHtml });
+
+		res.send(page("Arrange", body, editor ? `${CHOICES_SCRIPT}${script}` : "", "", `/faces/${face.id}/theme`));
+	});
+
+	// What the face editor saves: every widget's settings in the face's
+	// theme, tidied as a widget's page tidies them, and the order (when the
+	// theme lets widgets be rearranged)
+	app.post("/faces/:id/editor", (req, res) => {
+		const id = Number(req.params.id);
+		const face = faceStore.findFace(id);
+
+		if (!face) {
+			res.status(404).json({ error: "No such face" });
+			return;
+		}
+
+		const editor = themeLoader.readEditor(face.theme);
+		if (!editor) {
+			res.status(409).json({ error: "This face's theme lays its widgets out itself" });
+			return;
+		}
+
+		const sent = (req.body && req.body.widgets) || {};
+		const widgets = {};
+		for (const instance of face.instances) {
+			if (sent[instance.id] && typeof sent[instance.id] === "object") {
+				widgets[instance.id] = themeLoader.cleanInstanceConfig(face.theme, sent[instance.id]);
+			}
+		}
+
+		faceStore.updateLayout(id, face.theme, widgets, editor.order && Array.isArray(req.body.order) ? req.body.order : null);
+		res.json(refresh(id));
 	});
 
 	// What a face's theme settings would be, tidied exactly as Save tidies
@@ -6803,16 +6928,18 @@ function startAdminFace() {
 		// decides how often OmniCore calls out to the internet for this
 		// widget, so it looks the same for every module and authors don't
 		// have to do anything to get it. See module-config.js.
+		// The theme's part (since 2.1.0): this widget's size, whether it's
+		// hidden, its place and anything else the theme offers on each
+		// widget are set in the face editor, with the rest of the face, so
+		// they're seen together. This box only says so and goes there.
 		const themeSegment = themeSchema.length
 			? `<div class="segment">
 					<h2>In ${escapeHtml(themeName)}</h2>
-					<p class="lede">How the face's theme shows this module.</p>
-					${renderFields(
-						themeSchema,
-						themeConfig,
-						{ instances: face.instances, labels: labels },
-						"theme"
-					)}
+					<p class="lede">${escapeHtml(themeSummary(themeSchema, themeConfig))}. Its size and its place on the face are set in the editor, with the rest of the face.</p>
+					<a class="row glass" href="/faces/${face.id}/editor">
+						<strong>Arrange the face</strong>
+						<span>Size, hide and move this face's widgets</span>
+					</a>
 				</div>`
 			: "";
 
@@ -7017,14 +7144,10 @@ function startAdminFace() {
 		const updated = faceStore.updateInstance(id, instance.id, {
 			label: req.body.label,
 			// Keep only what the module declared, converted to its real types
-			config: cleanConfig(instance.module, req.body.config),
-			// And separately, what the face's theme declared for this
-			// instance — stored under that theme's key
-			themeId: face.theme,
-			themeConfig: themeLoader.cleanInstanceConfig(
-				face.theme,
-				req.body.themeConfig
-			)
+			config: cleanConfig(instance.module, req.body.config)
+			// The theme's part isn't on this page any more (since 2.1.0):
+			// the face editor saves it (POST /faces/:id/editor), so it's
+			// left as it is here
 		});
 
 		// A background instance was started with its old settings. If they

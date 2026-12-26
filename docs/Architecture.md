@@ -193,6 +193,7 @@ until the Marketplace puts something in them.
 | `widget-types.js`          | Widget types: a module offering more than one shape for its data. Reads and checks the declarations, the `widgets` tags, and draws the picker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `theme-loader.js`          | Finds themes, reads their manifest, settings and `editor.json` (through `editor-file.js`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `editor-file.js`           | A theme's `editor.json`: checked (a wrong file is logged and counts as none), turned into each widget's settings, and each widget's count worked out from its size. |
+| `editor-page.js`           | The face editor's page: a plan of the face in a view window, drawn from the theme's `editor.json`, to size, hide and rearrange its widgets. |
 | `envelope.js`              | Normalises whatever a module returned into content blocks. Swaps image URLs for proxy paths.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `icon.js`                  | The browser tab's icon, the same on every page and port: `ICON_LINK` in every page's head, `attachIconRoute` on every server (`/favicon.svg`, and `/favicon.ico` for pages that name none). The picture is `core/favicon.svg`, a stand-in until OmniCore has its own. |
 | `image-proxy.js`           | Fetches images on the display's behalf so a display only ever talks to your server.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -1238,11 +1239,22 @@ them out, in `editor.json` (since 2.1.0; `core/editor-file.js`):
 ```
 
 The theme says what can be edited; OmniCore draws every control for it,
-the same in every theme. Until the face editor exists those controls are
-the "In <theme>" part of every widget's settings form, in the wizards and
-the admin face: Tile size (the sizes' names), Hidden when the theme offers
-hiding, then its per-widget settings. They come back through `/identity`
-as each instance's `themeConfig`: `size`, `hidden` and the theme's keys.
+the same in every theme. In Settings that's **the face editor**
+(`/faces/:id/editor`, `core/editor-page.js`, reached from the face's theme
+page): a plan of the face in a view window, the theme's grid with every
+shown widget a box at its size's span, saying the pieces it would show
+(the first `fits` of its Info order), and the hidden ones in a tray. Pick a
+widget and its controls show beside the window: Tile size (the sizes'
+names), Hidden when the theme offers hiding, then its per-widget settings,
+drawn as any settings are; drag a box, or Move earlier and Move later, when
+the theme allows `order`. Save stores every widget's values under the
+theme's key and the order in `face.orders[themeId]`, so each theme keeps its
+own. A widget's own page says what it is in the theme and goes to the
+editor; it no longer saves the theme's part. In the setup wizards the
+controls are, for now, the "In <theme>" part of each widget's step. They
+come back through `/identity` as each instance's `themeConfig` (`size`,
+`hidden` and the theme's keys), with the instances in the face's order for
+that theme (`instancesInOrder` in `face-store.js`).
 
 **OmniCore works out each widget's count from its size**: the size's
 `fetches` (`"all"` is everything), or everything for a hidden widget, which

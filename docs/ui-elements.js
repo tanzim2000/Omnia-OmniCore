@@ -615,6 +615,22 @@ const sections = [
 				code: '<script src="/omni-ui/globe-lib.js"></script>\n<div class="globe-column">\n\t<div class="globe-window">\n\t\t<canvas class="globe-canvas" aria-hidden="true"></canvas>\n\t\t<div class="globe-tag" aria-live="polite"><div class="globe-city"></div><div class="globe-country"></div></div>\n\t</div>\n\t<div class="segment globe-coords slide-in" inert>\n\t\t<h2>Enter coordinates</h2>\n\t\t<div class="coords-row">…</div>\n\t</div>\n</div>\n\n<script>\n\tvar globe = OmniGlobe.mount(document.querySelector(".globe-window"));\n\tglobe.show({ name: "Regina", latitude: 50.445, longitude: -104.619 });\n</script>'
 			},
 			{
+				id: "view-window",
+				title: "View window",
+				sel: ".view-window",
+				desc: "Unreleased, 2.1.0. A framed pane onto something OmniCore draws for you: a thin frame, an inner shadow and a glare across the glass, the same as the globe's window, with a dark inside of its own that never shows the wallpaper. The face editor's plan of a face sits in one.",
+				demo: `<div class="view-window" style="height:9em;max-width:26em"></div>`,
+				code: '<div class="view-window">\n\t…\n</div>'
+			},
+			{
+				id: "face-editor",
+				title: "The face editor",
+				sel: ".editor-layout · .editor-side · .editor-none · .editor-panel · .editor-picked · .editor-module · .editor-move · .editor-tray · .editor-chip · .editor-empty · .editor-window · .editor-stage · .editor-full · .editor-grid (.flow-columns, .flow-rows, .dragging) · .editor-tile (.lifted, .drop-before, .drop-after; aria-pressed) · .editor-pieces · .editor-size",
+				desc: "Unreleased, 2.1.0. Where a face's widgets are sized, hidden and rearranged, drawn by OmniCore from the theme's <code>editor.json</code> (editor-page.js). On the left (<b>.editor-side</b>): the page's heading; the picked widget's settings (one <b>.editor-panel</b> per widget with its name in <b>.editor-picked</b>, its module beside it in <b>.editor-module</b>, Move earlier and Move later in <b>.editor-move</b>, then OmniCore's own fields: Tile size as buttons, Hidden as a switch, the theme's per-widget settings), or <b>.editor-none</b> until one is picked; and the hidden widgets as <b>.editor-chip</b>s in <b>.editor-tray</b> (<b>.editor-empty</b> when there are none). On the right, a <b>.view-window</b> as wide as the face (<b>.editor-window</b>, 16 : 9) with Full screen in its corner (<b>.editor-full</b>), holding <b>.editor-stage</b>, which scrolls, and <b>.editor-grid</b>: the theme's grid, <code>--rows</code> rows of square cells, filling by columns or rows. Each shown widget is an <b>.editor-tile</b> spanning <code>--span-w</code> by <code>--span-h</code> cells, with its name, the pieces it would show at its size (<b>.editor-pieces</b>) and the size (<b>.editor-size</b>). The picked one is lit (<code>aria-pressed=\"true\"</code>, the hidden ones' chips too); while one is dragged (<b>.dragging</b>) it's dimmed (<b>.lifted</b>) and the box it would land beside is marked (<b>.drop-before</b>, <b>.drop-after</b>). Narrow or portrait screens put the window on top.",
+				demo: `<div class="view-window editor-window" style="max-width:26em;position:relative"><div class="editor-stage"><div class="editor-grid flow-columns" style="--rows:4"><button class="editor-tile" style="--span-w:2;--span-h:2"><strong>Weather</strong><span class="editor-pieces">Temperature, Condition, Humidity</span><span class="editor-size">Medium</span></button><button class="editor-tile" aria-pressed="true" style="--span-w:1;--span-h:1"><strong>CPU</strong><span class="editor-size">Small</span></button><button class="editor-tile" style="--span-w:4;--span-h:2"><strong>Clock</strong><span class="editor-size">Wide</span></button></div></div></div>`,
+				code: '<div class="editor-layout">\n\t<div class="editor-side">…</div>\n\t<div class="view-window editor-window">\n\t\t<button class="glass editor-full">Full screen</button>\n\t\t<div class="editor-stage">\n\t\t\t<div class="editor-grid flow-columns" style="--rows: 5">\n\t\t\t\t<button class="editor-tile" style="--span-w: 2; --span-h: 2">…</button>\n\t\t\t</div>\n\t\t</div>\n\t</div>\n</div>'
+			},
+			{
 				id: "saved-key",
 				title: "Saved key row",
 				sel: ".saved-key (.saved-key-text, .saved-key-buttons)",

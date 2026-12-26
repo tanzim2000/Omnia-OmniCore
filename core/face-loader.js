@@ -247,7 +247,7 @@ function startFace(face) {
 		app.get("/identity", (req, res) => {
 			// A theme gets its OWN settings and state, resolved against its
 			// defaults — not the raw store, and not other themes'
-			const { themeConfigs, instances, ...rest } = face;
+			const { themeConfigs, instances, orders, ...rest } = face;
 
 			res.json({
 				...rest,
@@ -258,7 +258,10 @@ function startFace(face) {
 					(themeConfigs || {})[face.theme],
 					instances
 				),
-				instances: instances.map((instance) => {
+				// In the order the face editor saved for this theme
+				// (face-store.js instancesInOrder): a theme draws its
+				// widgets in the order it's given them
+				instances: faceStore.instancesInOrder(face, face.theme).map((instance) => {
 					// The module's own settings (`config`) are left out on
 					// purpose. They're the module's business, not the theme's:
 					// which widget type it's showing, and things no display
