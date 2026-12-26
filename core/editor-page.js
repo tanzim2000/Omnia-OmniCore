@@ -1,5 +1,6 @@
 // core/editor-page.js
-// The face editor (unreleased, 2.1.0): a window on a simplified copy of the
+// The Advanced Editor (unreleased, 2.1.0), opened by clicking the copy of
+// the face on a face's theme page: a window on a simplified copy of the
 // face, drawn by OmniCore from the theme's editor.json, where a person
 // sizes, hides and rearranges the face's widgets and sets anything else
 // the theme offers on each one.
@@ -25,7 +26,7 @@
 // The controls themselves are OmniCore's ordinary settings fields
 // (renderFields, compact), so a size is a row of buttons and Hidden a
 // switch, whatever the theme. Everything it's drawn from is the central
-// theme's (ui-theme.js, "The face editor"); this file only puts the page
+// theme's (ui-theme.js, "The Advanced Editor"); this file only puts the page
 // together.
 
 // The page's body and its script.
@@ -45,7 +46,7 @@ function editorPage({ face, themeName, editor, rows, widgets, escape }) {
 			body: `
 			<div class="bento narrow">
 				<div class="segment">
-					<h1>Arrange</h1>
+					<h1>Advanced Editor</h1>
 					<p class="lede">${escape(themeName)} lays its widgets out itself, so there's nothing to arrange here.</p>
 				</div>
 			</div>`,
@@ -81,7 +82,7 @@ function editorPage({ face, themeName, editor, rows, widgets, escape }) {
 		<div class="editor-layout">
 			<div class="editor-side">
 				<div class="segment">
-					<h1>Arrange</h1>
+					<h1>Advanced Editor</h1>
 					<p class="lede">How ${escape(themeName)} lays out this face. Pick a widget to change it${editor.order ? ", or drag it to a new place" : ""}.</p>
 				</div>
 				<div class="segment">

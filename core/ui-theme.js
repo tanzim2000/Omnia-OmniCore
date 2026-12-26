@@ -554,6 +554,20 @@ function settingsPagesCss() {
 		flex-shrink: 0;
 	}
 
+	/* A copy of a face whose theme can be edited is a link into the
+	   Advanced Editor: it dims on hover (or keyboard focus) and says so,
+	   with the same .change-label as Settings' Background box ("Edit" in
+	   its corner on a touch screen) */
+	.face-preview.editable { display: block; cursor: pointer; color: inherit; text-decoration: none; }
+	.face-preview.editable:focus-visible { outline: 2px solid var(--glow-strong); outline-offset: 2px; }
+	.face-preview .change-label { inset: 0; border-radius: inherit; z-index: 1; }
+	.face-preview.editable:hover .change-label,
+	.face-preview.editable:focus-visible .change-label { opacity: 1; }
+	@media (hover: none) {
+		.face-preview .change-label { inset: 0.6em 0.6em auto auto; }
+		.face-preview .change-label::before { content: "Edit"; }
+	}
+
 	.face-preview iframe {
 		position: absolute;
 		top: 0;
@@ -1840,10 +1854,10 @@ function settingsPagesCss() {
 	   The view window (unreleased, 2.1.0): a framed pane onto something
 	   OmniCore draws for you, with the same thin frame, inner shadow and
 	   glare across the glass as the globe's window. Its inside is dark and
-	   its own, never the wallpaper. The face editor's plan of a face sits
+	   its own, never the wallpaper. The Advanced Editor's plan of a face sits
 	   in one.
 
-	   The face editor (editor-page.js): .editor-layout puts the page's
+	   The Advanced Editor (editor-page.js): .editor-layout puts the page's
 	   heading, the picked widget's settings (one .editor-panel per
 	   widget, only the picked one shown) and the hidden
 	   widgets (.editor-tray, .editor-chip) on the left, and the window on

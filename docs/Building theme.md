@@ -673,7 +673,7 @@ editor from:
 | `perWidget`   | Settings you offer on every tile, declared like any setting (a colour, say). They can't be called `size` or `hidden`.          |
 
 OmniCore draws the controls for what you offer. In Settings they're the
-**face editor** (Arrange the face, on the face's theme page): a plan of the
+**Advanced Editor** (click the copy of the face on its theme page): a plan of the
 face on your grid, every widget a box at its size, where a person picks a
 widget to size it, hide it or set your per-widget settings, and drags it to
 a new place when you allow `order`. In the setup wizards, for now, they're

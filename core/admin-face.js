@@ -617,7 +617,7 @@ function themeSummary(schema, config) {
 	return parts.join(", ") || "Shown";
 }
 
-// A widget's pieces, most important first, for the face editor's boxes:
+// A widget's pieces, most important first, for the Advanced Editor's boxes:
 // its Info order (the module's priority setting shown for its settings
 // and widget type, in the order it's set to), or [] when it has none
 function piecesOf(instance) {
@@ -6223,11 +6223,20 @@ function startAdminFace() {
 			<div class="theme-layout">
 				<div class="theme-side">
 				${
-					face.theme
-						? `<div class="segment face-preview" id="preview" data-port="${face.id}">
+					// The copy of the face. When the theme can be edited
+					// (editor.json), it's the way into the Advanced Editor:
+					// it dims on hover or focus and says so, the same as
+					// Settings' Background box
+					!face.theme
+						? ""
+						: themeLoader.readEditor(face.theme)
+						? `<a class="segment face-preview editable" id="preview" data-port="${face.id}" href="/faces/${face.id}/editor" aria-label="Advanced Editor">
+					<iframe aria-hidden="true" tabindex="-1"></iframe>
+					<span class="change-label" aria-hidden="true">Advanced Editor</span>
+				</a>`
+						: `<div class="segment face-preview" id="preview" data-port="${face.id}">
 					<iframe aria-hidden="true" tabindex="-1"></iframe>
 				</div>`
-						: ""
 				}
 				<div class="segment">
 					<h1>${escapeHtml(manifest.name)}</h1>
@@ -6240,14 +6249,6 @@ function startAdminFace() {
 						<strong>${face.theme ? "Change theme" : "Choose a theme"}</strong>
 						<span>${face.theme ? "Use a different theme on this face" : "Pick the theme this face shows"}</span>
 					</a>
-					${
-						themeLoader.readEditor(face.theme)
-							? `<a class="row glass" href="/faces/${face.id}/editor">
-						<strong>Arrange the face</strong>
-						<span>Size, hide and move its widgets</span>
-					</a>`
-							: ""
-					}
 				</div>
 				</div>
 				<div class="theme-main">
@@ -6439,7 +6440,7 @@ function startAdminFace() {
 		res.send(page(manifest.name, body, script, "", `/faces/${face.id}`));
 	});
 
-	// THE FACE EDITOR (editor-page.js): the face's widgets on a plan of
+	// THE ADVANCED EDITOR (editor-page.js): the face's widgets on a plan of
 	// the face, drawn from the theme's editor.json, to size, hide and
 	// rearrange them
 	app.get("/faces/:id/editor", async (req, res) => {
@@ -6490,10 +6491,10 @@ function startAdminFace() {
 
 		const { body, script } = editorPage({ face, themeName, editor, rows, widgets, escape: escapeHtml });
 
-		res.send(page("Arrange", body, editor ? `${CHOICES_SCRIPT}${script}` : "", "", `/faces/${face.id}/theme`));
+		res.send(page("Advanced Editor", body, editor ? `${CHOICES_SCRIPT}${script}` : "", "", `/faces/${face.id}/theme`));
 	});
 
-	// What the face editor saves: every widget's settings in the face's
+	// What the Advanced Editor saves: every widget's settings in the face's
 	// theme, tidied as a widget's page tidies them, and the order (when the
 	// theme lets widgets be rearranged)
 	app.post("/faces/:id/editor", (req, res) => {
@@ -6930,14 +6931,14 @@ function startAdminFace() {
 		// have to do anything to get it. See module-config.js.
 		// The theme's part (since 2.1.0): this widget's size, whether it's
 		// hidden, its place and anything else the theme offers on each
-		// widget are set in the face editor, with the rest of the face, so
-		// they're seen together. This box only says so and goes there.
+		// widget are set in the Advanced Editor, with the rest of the face,
+		// so they're seen together. This box only says so and goes there.
 		const themeSegment = themeSchema.length
 			? `<div class="segment">
 					<h2>In ${escapeHtml(themeName)}</h2>
-					<p class="lede">${escapeHtml(themeSummary(themeSchema, themeConfig))}. Its size and its place on the face are set in the editor, with the rest of the face.</p>
+					<p class="lede">${escapeHtml(themeSummary(themeSchema, themeConfig))}. Its size and its place on the face are set in the Advanced Editor, with the rest of the face.</p>
 					<a class="row glass" href="/faces/${face.id}/editor">
-						<strong>Arrange the face</strong>
+						<strong>Open the Advanced Editor</strong>
 						<span>Size, hide and move this face's widgets</span>
 					</a>
 				</div>`
@@ -7146,7 +7147,7 @@ function startAdminFace() {
 			// Keep only what the module declared, converted to its real types
 			config: cleanConfig(instance.module, req.body.config)
 			// The theme's part isn't on this page any more (since 2.1.0):
-			// the face editor saves it (POST /faces/:id/editor), so it's
+			// the Advanced Editor saves it (POST /faces/:id/editor), so it's
 			// left as it is here
 		});
 

@@ -3,9 +3,9 @@
 // widget on a face, and how the theme lays its widgets out.
 //
 // The theme says what can be edited; OmniCore draws every control for it,
-// the same way in every theme (like a browser drawing a page). Until the
-// face editor exists, the controls are the "In <theme>" part of a widget's
-// settings; the same file will drive the editor itself.
+// the same way in every theme (like a browser drawing a page): the
+// Advanced Editor in Settings (editor-page.js) and, for now, the
+// "In <theme>" part of each widget's step in the setup wizards.
 //
 //     {
 //       "layout": "tiles",

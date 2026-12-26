@@ -1,7 +1,7 @@
 // test/face-editor.test.js
-// In short: The face editor: a plan of the face, to size, hide and move
+// In short: The Advanced Editor: a plan of the face, to size, hide, move
 //
-// The face editor (core/editor-page.js, /faces/:id/editor) draws a face's
+// The Advanced Editor (core/editor-page.js, /faces/:id/editor) draws a face's
 // widgets on a plan of the face, from the theme's editor.json, and saves
 // their sizes, whether they're hidden, the theme's per-widget settings and
 // their order.
@@ -13,8 +13,9 @@
 //     per theme, and /identity hands it to the theme
 //   - The order is only kept when the theme lets widgets be rearranged
 //   - A theme that lays itself out: the page says so and nothing is saved
-//   - The theme page goes to it; a widget's page says where its size is
-//     set, and saving that page leaves the theme's part alone
+//   - The theme page's copy of the face opens it (no button of its own);
+//     a widget's page says where its size is set, and saving that page
+//     leaves the theme's part alone
 
 const helpers = require("./helpers");
 
@@ -192,18 +193,25 @@ test("a theme that lays itself out: the page says so, and nothing is saved", asy
 	const page = await get(`/faces/${plainFace.id}/editor`);
 	assert.equal(page.status, 200);
 	assert.ok(page.html.includes("Plain Theme lays its widgets out itself"));
+	assert.ok(page.html.includes("<h1>Advanced Editor</h1>"));
 	assert.ok(!page.html.includes('id="save"'));
 	assert.equal((await post(`/faces/${plainFace.id}/editor`, { widgets: {} })).status, 409);
-	assert.ok(!(await get(`/faces/${plainFace.id}/theme`)).html.includes(`href="/faces/${plainFace.id}/editor"`), "and the theme page doesn't offer it");
+	const plainTheme = (await get(`/faces/${plainFace.id}/theme`)).html;
+	assert.ok(!plainTheme.includes(`href="/faces/${plainFace.id}/editor"`), "and the theme page doesn't offer it");
+	assert.ok(plainTheme.includes(`<div class="segment face-preview" id="preview" data-port="${plainFace.id}">`), "its copy of the face is just a picture");
 });
 
 test("the theme page goes to it; a widget's page says where its size is set and leaves it alone", async () => {
-	assert.ok((await get(`/faces/${face.id}/theme`)).html.includes(`href="/faces/${face.id}/editor"`), "Arrange the face");
+	const themePage = (await get(`/faces/${face.id}/theme`)).html;
+	assert.ok(themePage.includes(`<a class="segment face-preview editable" id="preview" data-port="${face.id}" href="/faces/${face.id}/editor" aria-label="Advanced Editor">`), "the copy of the face opens the Advanced Editor");
+	assert.ok(themePage.includes('<span class="change-label" aria-hidden="true">Advanced Editor</span>'), "and says so on hover");
+	assert.ok(!themePage.includes("Arrange the face"), "no button of its own");
 
 	const one = faceStore.findFace(face.id).instances.find((i) => i.label === "One");
 	const widget = await get(`/faces/${face.id}/modules/${encodeURIComponent(one.id)}`);
 	assert.ok(widget.html.includes("In FE Theme"));
-	assert.ok(widget.html.includes("Wide, Glow true. Its size and its place on the face are set in the editor"), "what it is now, in a line");
+	assert.ok(widget.html.includes("Wide, Glow true. Its size and its place on the face are set in the Advanced Editor"), "what it is now, in a line");
+	assert.ok(widget.html.includes("Open the Advanced Editor"));
 	assert.ok(widget.html.includes(`href="/faces/${face.id}/editor"`));
 	assert.ok(!widget.html.includes('data-scope="theme"'), "no theme fields here");
 

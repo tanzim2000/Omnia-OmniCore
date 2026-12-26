@@ -258,7 +258,7 @@ function startFace(face) {
 					(themeConfigs || {})[face.theme],
 					instances
 				),
-				// In the order the face editor saved for this theme
+				// In the order the Advanced Editor saved for this theme
 				// (face-store.js instancesInOrder): a theme draws its
 				// widgets in the order it's given them
 				instances: faceStore.instancesInOrder(face, face.theme).map((instance) => {

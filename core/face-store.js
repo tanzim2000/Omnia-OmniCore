@@ -365,7 +365,7 @@ function updateThemeConfig(faceId, themeId, config) {
 }
 
 // A face's widgets in the order they go in for one theme: the order the
-// face editor saved for that theme (face.orders[themeId], since 2.1.0),
+// Advanced Editor saved for that theme (face.orders[themeId], since 2.1.0),
 // then any widget it doesn't name (added since) in the order they were
 // added. Each theme keeps its own order, so switching themes and back
 // finds it as it was.
@@ -380,7 +380,7 @@ function instancesInOrder(face, themeId) {
 		.concat(instances.filter((instance) => !saved.includes(instance.id)));
 }
 
-// What the face editor saves, all at once: each widget's settings in one
+// What the Advanced Editor saves, all at once: each widget's settings in one
 // theme (widgets: { instanceId: themeConfig }, already tidied) and, when
 // given, the order for that theme (instance ids). Ids that aren't this
 // face's are left out.
