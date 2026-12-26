@@ -12,7 +12,7 @@ don't need to. If you're also writing modules, `docs/BUILDING_MODULES.md`
 covers the other half of the split this guide keeps referring to.
 
 By the end of this you'll understand the two things that actually matter --
-blocks and richness -- well enough to build a real theme, plus the handful
+blocks and the count -- well enough to build a real theme, plus the handful
 of rules that exist to protect the person looking at your theme on their
 wall, not to make your life harder.
 
@@ -84,12 +84,12 @@ A few things worth knowing about this shape:
 - **You never see a module's own settings.** How a module was set up --
   including, for a module that can show its data in more than one shape,
   which shape it's showing -- is the module's business. You give a tile
-  room and ask for content at a richness that fits it; the module decides
-  what that content is. (Before OmniCore 1.18.1 each instance also
+  room and ask for as many pieces as fit in it; the module decides
+  what those pieces are. (Before OmniCore 1.18.1 each instance also
   carried the module's `config` here. Nothing should have been reading
   it, and it's gone.)
 
-### `GET /api/<instanceId>?richness=N`
+### `GET /api/<instanceId>?count=N`
 
 Call this once per instance, every time you refresh. This is where the
 actual content comes from.
@@ -114,7 +114,7 @@ of a flipped tile); some services allow their data to be shown only with
 credit, so a theme that has room for it should show it. A change of source
 changes the ETag, the same as a change of content.
 
-`richness` is the one parameter you control, and it's the most important
+`count` is the one parameter you control, and it's the most important
 decision your theme makes -- the whole of §4 is about it. `title` here is
 already the resolved one (the instance's label if it has one, otherwise
 whatever the module called itself) -- you don't need to reconcile it with
@@ -130,7 +130,7 @@ a fresh timestamp on every single call and would otherwise make the tag
 useless):
 
 ```js
-const response = await fetch(`/api/${instance.id}?richness=${richness}`);
+const response = await fetch(`/api/${instance.id}?count=${count}`);
 const tag = response.headers.get("ETag");
 
 if (tag === lastTag[instance.id]) {
@@ -281,7 +281,7 @@ Re-anchor quietly on every subsequent poll rather than jumping the
 displayed time -- that's what keeps small clock drift invisible instead
 of visibly correcting itself once a minute. Polling every second instead
 of ticking locally still works, it's just wasteful -- nothing enforces
-this the way nothing enforces honouring richness.
+this the way nothing enforces honouring the count.
 
 **`graphdata` hands you raw points; how they become a chart is entirely
 your call** -- bars, a line, dots, whatever fits your theme. There's no
@@ -371,26 +371,31 @@ equal to `start`.
 
 ---
 
-## 4. Richness -- the sizing mechanism
+## 4. The count -- the sizing mechanism
 
 ### What it is
 
 Every tile has some amount of space. A module can produce more content
 than fits, less content than a large tile could show, or anything in
 between -- and it has no idea, on its own, which is true for any given
-tile. **Richness is the number your theme sends to close that gap.**
+tile. **The count is the number your theme sends to close that gap**
+(since OmniCore 2.1.0, in place of the 1--100 "richness").
 
-It's a plain integer, 1 to 100, that you attach to your fetch:
+It's how many pieces the tile has room for, a whole number of 1 or more,
+or `all`:
 
 ```
-GET /api/weather-3f2a91bc?richness=65
+GET /api/weather-3f2a91bc?count=3
+GET /api/weather-3f2a91bc?count=all
 ```
 
-**The scale belongs to the module, not to you.** You never learn what a
-particular number means to a particular module -- only that a higher
-number asks for more. A module might have two steps or twenty; that's
-entirely its call. Your job is just to decide, for each size your theme
-offers, how much you're willing to ask for.
+**What a piece is belongs to the module, not to you.** A weather module's
+pieces are its readings, a world clock's are its clocks, a calendar may
+send its whole date range as one. You never learn what a piece means --
+only that the module sends its most important first, so the first one is
+the one to show biggest. Your job is just to decide, for each size your
+theme offers, how many pieces it has room for. Leave `count` out and the
+module sends everything.
 
 ### Deciding your own numbers
 
@@ -400,25 +405,23 @@ tile sizes might start from:
 
 ```js
 const SIZES = {
-  small: { richness: 10 },
-  medium: { richness: 35 },
-  wide: { richness: 65 },
-  large: { richness: 95 },
+  small: { count: 1 },
+  medium: { count: 3 },
+  wide: { count: 5 },
+  large: { count: 10 },
 };
 ```
 
-There's no formula for picking these -- they came from looking at what
-modules actually returned at each level and adjusting until it looked
-right. Expect to do the same. A tile with barely any room shouldn't ask
-for much; your largest tile should ask for close to 100, since that's
-your best chance of getting the full picture a module has to offer.
+A theme that pages through a tile's content (shows a few pieces, then the
+next few) can ask for `all` and do the paging itself; one that shows a
+fixed number asks for exactly that many.
 
 ### If your theme has no size concept at all
 
 Perfectly valid -- some layouts don't have this notion. Just pick one
-richness number and always send it. Don't ship `instance-settings.json`
+count, or `all`, and always send it. Don't ship `instance-settings.json`
 at all in that case (§5); OmniCore will simply not offer a size field for
-your theme, and modules will get one consistent number regardless of
+your theme, and modules will get one consistent count regardless of
 anything else.
 
 ---
@@ -680,7 +683,7 @@ each, because the values live per instance, not per theme.
 **Every field applies to every tile.** Some modules can show their data
 in more than one shape (a calendar's month grid and agenda list, say),
 but you never learn which one a tile is showing, and you don't need to:
-size the tile, and the module fits its content to the richness you ask
+size the tile, and the module fits its content to the count you ask
 for. A month grid in a small tile is the module's job to make sense of.
 A `widgets` key on one of your fields means nothing and is ignored.
 
@@ -789,8 +792,8 @@ A simple approach:
 async function refresh() {
   const results = await Promise.all(
     identity.instances.map(async (instance) => {
-      const richness = sizeToRichness(instance);
-      const response = await fetch(`/api/${instance.id}?richness=${richness}`);
+      const count = sizeToCount(instance);
+      const response = await fetch(`/api/${instance.id}?count=${count}`);
       return { instance, data: await response.json() };
     }),
   );
@@ -903,7 +906,7 @@ with a plain fallback:
       async function refresh(identity) {
         const results = await Promise.all(
           identity.instances.map(async (instance) => {
-            const response = await fetch(`/api/${instance.id}?richness=50`);
+            const response = await fetch(`/api/${instance.id}?count=all`);
             return { instance, data: await response.json() };
           }),
         );
@@ -934,7 +937,7 @@ with a plain fallback:
 </html>
 ```
 
-One richness value, no settings, no size vocabulary -- but it satisfies the
+One count, no settings, no size vocabulary -- but it satisfies the
 full theme contract: it fetches `/identity`, fetches every instance, falls
 back gracefully on unknown block types, and never writes anything.
 Everything in §4 and §5 is additive on top of this.
@@ -945,7 +948,7 @@ Everything in §4 and §5 is additive on top of this.
 
 - [ ] Fetches `/identity` once, and reads `title` (not `name`) for any
       on-screen heading
-- [ ] Fetches every instance's data with an explicit `richness` value
+- [ ] Fetches every instance's data with an explicit `count` (a number, or `all`)
 - [ ] Has a real fallback for block types it doesn't specifically handle
 - [ ] Never renders a `background` block inside a tile
 - [ ] Settings are declared in `settings.json` / `instance-settings.json`,

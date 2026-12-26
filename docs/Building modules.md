@@ -10,7 +10,7 @@ behind the design rather than instructions for using it, read
 `docs/ARCHITECTURE.md` first -- this guide assumes you've either read that or
 don't need to.
 
-By the end of this you'll have a working module, understand richness well
+By the end of this you'll have a working module, understand the count well
 enough to use it properly, and know the handful of rules that keep a module
 playing fairly with themes it's never seen.
 
@@ -28,7 +28,7 @@ modules/my-module/
 `index.js` exports exactly one function:
 
 ```js
-module.exports = async function (config, richness, omni) {
+module.exports = async function (config, count, omni) {
   return {
     title: "My Module",
     content: [
@@ -48,13 +48,13 @@ displaying it.
 already resolved against your schema's defaults (§4). If you declared no
 settings, this is `{}`.
 
-**`richness`** is a number from 1 to 100, always present, telling you how
-much room there is to fill. This is the part most guides for tile-based
-systems skip, and it's the part that matters most here -- §2 is entirely
-about it.
+**`count`** is how many pieces the tile has room for: a whole number of 1 or
+more, or `Infinity` when the theme wants everything. This is the part most
+guides for tile-based systems skip, and it's the part that matters most
+here -- §2 is entirely about it.
 
 **`omni`** is the only way to reach anything OmniCore provides -- network
-fetching, the richness helpers, whatever gets added later. Never
+fetching, storage, whatever gets added later. Never
 `require("../../core/...")`; a module that reaches for core files by
 relative path breaks the moment it's installed anywhere other than
 exactly where OmniCore's own layout expects, which after installation
@@ -66,91 +66,97 @@ timestamp.
 
 ---
 
-## 2. Richness -- the one thing to actually understand
+## 2. The count -- the one thing to actually understand
 
 ### The problem it solves
 
 A dashboard has tiles of different sizes. A naive design would let each
 theme trim your content to fit -- cut rows until it stops overflowing. That
-sort of worked for the first few modules built here, and it produces bad
-results: information gets sliced off arbitrarily, "wide" and "large" tiles
-end up looking the same because trimming can't tell the difference between
-"a little too much" and "a lot too much," and every theme has to reimplement
-the same guesswork.
+produces bad results: information gets sliced off arbitrarily, and the theme
+has no idea which of your pieces matter most.
 
 ### The actual design
 
-**You decide what your module shows at any given size. Not the theme.**
+**You decide what your pieces are, and which matter most. The theme decides
+how many fit.**
 
-Every time OmniCore calls your function, it also tells you a number from 1
-to 100 -- how much room the tile asking has. **What that number means is
-entirely up to you.** You define your own scale, with as many steps as
-actually make sense for your content. Two is fine. Twenty is fine, if you
-genuinely have that much to say. More steps is not automatically better --
-pick steps around what's actually useful to see, not evenly-spaced filler.
+Every time OmniCore calls your function, it tells you `count`: how many
+pieces the tile asking has room for. You send your first `count` pieces,
+most important first. **What a piece is, is up to you** -- a field, a
+clock, a container's row, a whole list -- and so is the order: the user's
+own, when you offer a `priority` setting (§4), your own when you don't.
+Position is importance: the first piece is the one worth reading from
+across a room, and it survives even the smallest tile.
 
-Here's `modules/prayer-times`, in full, as the reference example -- it has
-exactly four steps:
+`count` is a whole number of 1 or more, or `Infinity` when the theme wants
+everything (it pages through what you send). Both work with
+`list.slice(0, count)` and `Math.min(total, count)`, so most modules need
+nothing more.
 
-| Richness | Returns                                   |
-| -------- | ----------------------------------------- |
-| 1–24     | The next prayer's time. Nothing else.     |
-| 25–49    | That time, plus which prayer it is.       |
-| 50–79    | The above, plus the two prayers after it. |
-| 80–100   | The above, plus the entire day.           |
+Here's `modules/prayer-times` as the reference example. Its pieces, in
+order:
+
+| Piece | What it is                              |
+| ----- | --------------------------------------- |
+| 1     | The next prayer's time.                 |
+| 2     | Which prayer it is.                     |
+| 3--6  | One more prayer each, in the order they come. |
 
 ```js
 const content = [
   { type: "text", emphasis: "primary", value: formatTime(next) },
 ];
 
-if (richness >= 25) {
+if (count >= 2) {
   content.push({ type: "text", emphasis: "secondary", value: nextName });
 }
 
-if (richness >= 80) {
-  for (const prayer of ALL_FIVE) {
-    content.push({ type: "pair", label: prayer, value: formatTime(prayer) });
-  }
-} else if (richness >= 50) {
-  for (const prayer of NEXT_TWO) {
-    content.push({ type: "pair", label: prayer, value: formatTime(prayer) });
-  }
+// Whatever the count leaves after the time and its name, up to four more
+for (const prayer of comingUp.slice(0, Math.max(0, count - 2))) {
+  content.push({ type: "pair", label: prayer, value: formatTime(prayer) });
 }
 ```
+
+A long list is yours to cap. `Infinity` means "everything you have", not
+"everything in the feed": a calendar with 400 events still sends only as
+far ahead as its own settings say.
 
 ### Why this split works across themes with nothing in common
 
 The theme side of this is symmetrical to yours. A theme has its own
 vocabulary for sizes -- named steps, a number, or no concept of size at all --
-and _it_ decides which richness number to ask for, based on how much room
-a given size actually has. A theme with four tile sizes might hardcode:
+and _it_ decides how many pieces each one has room for. A theme with four
+tile sizes might ask:
 
 | Its size | Asks your module for |
 | -------- | -------------------- |
-| Small    | 10                   |
-| Medium   | 35                   |
-| Wide     | 65                   |
-| Large    | 95                   |
+| Small    | 1                    |
+| Medium   | 3                    |
+| Wide     | 5                    |
+| Large    | all                  |
 
 **Neither side ever learns the other's vocabulary.** You never find out
-whether "65" came from a tile called "Wide," a slider at 65%, or a theme
-that just always asks for 65. The theme never finds out what your numbers
-mean, only that a higher one gets more content. That's what lets one module
-work correctly in a theme with four named sizes and another theme with a
-0–100 slider and a third theme with no size concept at all -- they can't
-break each other because there's no shared vocabulary to disagree about.
+whether "3" came from a tile called "Medium" or a theme that always asks
+for 3. The theme never finds out what your pieces mean, only that you send
+the most important first. That's what lets one module work correctly in a
+theme with four named sizes and another with no size concept at all.
 
 ### What if you ignore it?
 
 Nothing stops you -- a module that always returns everything regardless of
-`richness` still runs. But it will overflow small tiles (themes trim as a
+`count` still runs. But it will overflow small tiles (themes trim as a
 safety net, so nothing actually breaks the layout, but the trimming is
 blind and will cut your content wherever it happens to run out of room,
-which usually isn't where you'd choose). Honoring richness is the module
+which usually isn't where you'd choose). Honouring the count is the module
 contract, not something OmniCore enforces at the code level -- same as
 nothing stops a module from returning malformed data. It's the standard
 your module will be judged against.
+
+(Until OmniCore 2.1.0 the theme sent a 1--100 "richness" instead, and
+every module turned it into a count its own way, through `omni.share()`
+and `omni.visible()`. All three are gone, so a module written for the
+count needs OmniCore 2.1.0 or later: say `minOmniCore: 2.1.0` in its
+Registry entry.)
 
 ---
 
@@ -241,8 +247,9 @@ Don't count events, don't trim the list to what you think will fit, and
 don't write strings like `"in 3 days"`. You can't know whether the theme
 is drawing a month grid, a week strip, or a list -- and it already knows
 the device's own date. Return everything in whatever window you read.
-This is one of the few block types where honouring richness usually
-means ignoring it: the theme is better placed to decide what's shown.
+This is one of the few block types where honouring the count usually
+means treating the whole list as one piece: the theme is better placed to
+decide what's shown.
 
 **A timed event uses a full ISO instant; an all-day event uses a bare
 `YYYY-MM-DD`.** The shape of the string is how you say which it is --
@@ -308,8 +315,8 @@ return {
 };
 ```
 
-This is a fine way to get started, but it has no way to express richness,
-images, or anything beyond one number and a list of pairs. Move to `content`
+This is a fine way to get started, but it has no way to express which
+piece matters most, images, or anything beyond one number and a list of pairs. Move to `content`
 blocks once you want more than that.
 
 ### Saying where the data came from
@@ -509,15 +516,15 @@ reconciled against your `options` -- names you no longer declare are dropped,
 and ones you have since added are appended. You never have to handle a stale
 order yourself.
 
-Pair it with the shared helper:
+Send the top of it, as many as the count allows:
 
 ```js
-const showing = omni.visible(config.fieldOrder, richness);
+const showing = config.fieldOrder.slice(0, count);
 ```
 
-`visible` spreads the 1-100 scale across however many items there are and
-returns the ones to show, **in the user's order**. Whatever they put at the
-top survives the smallest tile. `modules/weather` is the worked example.
+That's the pieces to show, **in the user's order**. Whatever they put at
+the top survives the smallest tile. `modules/weather` is the worked
+example.
 
 How OmniCore draws it depends on how many `options` you declare. Four or
 fewer: the rows, right there to drag, in a box of their own on the widget's
@@ -529,17 +536,18 @@ shown with it.
 **This is not right for every module.** If every row you emit is the same
 kind of thing -- one event, one container, one message -- there is nothing
 meaningful to reorder, and a priority setting would be a second way to do a
-job richness already does. Use `share` instead:
+job the count already does. Make each row a piece and send as many as fit:
 
 ```js
-// How many rows this tile has earned. minimum: 0 because a tile with room
-// only for the summary should show only the summary.
-const room = omni.share(rows.length, richness, { minimum: 0 });
+// The summary first, then as many rows as the count leaves room for. A
+// tile with room only for the summary shows only the summary.
+const room = Math.max(0, count - 1);
+content.push(...rows.slice(0, room).map(toPair));
 ```
 
-`modules/calendar` and `modules/docker-status` both do
-this. Neither helper is compulsory -- a module is free to hardcode its own
-steps, as `prayer-times` does.
+`modules/docker-status` does this. Whether a list is one piece or a piece
+per row is your call: `modules/calendar` sends its whole date range as one,
+because the theme draws it as a month or an agenda.
 
 ### The `location` type
 
@@ -649,26 +657,26 @@ The settings:
 And the function:
 
 ```js
-module.exports = async function (config, richness, omni) {
+module.exports = async function (config, count, omni) {
   // Always one of the ids in module.json -- the first one if nothing
   // has been picked. On an OmniCore older than 1.18.0 it's missing,
   // and this falls through to the first type too.
   if (config.widgetType === "agenda-view") {
-    return agenda(config, richness, omni);
+    return agenda(config, count, omni);
   }
 
-  return month(config, richness, omni);
+  return month(config, count, omni);
 };
 ```
 
 Widget types are your module's business alone. Your output is still
 blocks, and a theme draws them without ever learning which widget type
 made them. That includes size: the theme gives a tile whatever room the
-user set and sends a richness number, the same as for any module. So
-**every widget type has to cope with every richness**. A Month View asked
-for richness 10 can't draw a month; it should show what does fit (today's
+user set and asks for a count of pieces, the same as for any module. So
+**every widget type has to cope with every count**. A Month View asked
+for 1 piece can't draw a month; it should show what does fit (today's
 date and the next event, say) rather than a cramped grid. Each widget type
-reads richness its own way, and that's yours to decide.
+decides what its pieces are, and that's yours to decide.
 
 Widget types need **OmniCore 1.18.0** or later. On anything older the
 picker never appears and `config.widgetType` is never set, so either set
@@ -685,7 +693,7 @@ Hang a `label` function on your main one to suggest a better name, worked
 out from the widget's settings:
 
 ```js
-module.exports = async function (config, richness, omni) { ... };
+module.exports = async function (config, count, omni) { ... };
 
 // "Regina", or nothing (and then the module's name is used)
 module.exports.label = function (config) {
@@ -780,7 +788,7 @@ A tap reaches you through a second export, alongside the one you already
 have:
 
 ```js
-module.exports = async function (config, richness, omni) { ... }; // display
+module.exports = async function (config, count, omni) { ... }; // display
 module.exports.onInput = async function (payload, omni) { ... }; // NEW
 ```
 
@@ -820,7 +828,7 @@ and add a `start`, plus a `stop` if you need one, next to your usual
 function -- the same way `onInput` sits next to it:
 
 ```js
-module.exports = async function (config, richness, omni) { ... }; // the tile, as always
+module.exports = async function (config, count, omni) { ... }; // the tile, as always
 module.exports.start = async function (config, omni) { ... };     // NEW
 module.exports.stop = async function (handle) { ... };            // NEW, optional
 ```
@@ -909,7 +917,7 @@ same instance:
 ```js
 // The tile function first -- assigning module.exports replaces it, so
 // anything attached before this line would be thrown away
-module.exports = async function (config, richness, omni) {
+module.exports = async function (config, count, omni) {
   const { messages = [] } = omni.memory.read();
   // ...turn them into blocks
 };
@@ -1160,13 +1168,13 @@ distributed from.
 
 ## 10. A complete example
 
-A module reporting a countdown to some event, showing progressively more
-detail at higher richness, with a configurable target date:
+A module reporting a countdown to some event, showing more pieces as the
+count allows, with a configurable target date:
 
 ```js
 // modules/countdown/index.js
 
-module.exports = async function countdown(config, richness, omni) {
+module.exports = async function countdown(config, count, omni) {
   if (!config.targetDate) {
     return {
       title: "Countdown",
@@ -1194,8 +1202,8 @@ module.exports = async function countdown(config, richness, omni) {
 
   const content = [{ type: "text", emphasis: "primary", value: days + "d" }];
 
-  // 25+: say what it's counting down to
-  if (richness >= 25) {
+  // Piece 2: say what it's counting down to
+  if (count >= 2) {
     content.push({
       type: "text",
       emphasis: "secondary",
@@ -1203,14 +1211,14 @@ module.exports = async function countdown(config, richness, omni) {
     });
   }
 
-  // 60+: break it down further
-  if (richness >= 60) {
+  // Piece 3: break it down further
+  if (count >= 3) {
     const hours = Math.floor((msRemaining / (1000 * 60 * 60)) % 24);
     content.push({ type: "pair", label: "Hours", value: String(hours) });
   }
 
-  // 85+: the exact target date
-  if (richness >= 85) {
+  // Piece 4: the exact target date
+  if (count >= 4) {
     content.push({
       type: "pair",
       label: "Target",
@@ -1255,20 +1263,21 @@ module.exports = async function countdown(config, richness, omni) {
 }
 ```
 
-Three richness tiers, no network calls, no location, nothing exotic -- just
+Four pieces, most important first, no network calls, no location, nothing exotic -- just
 the pattern applied.
 
 ---
 
 ## 11. Checklist before you call it done
 
-- [ ] Function signature is `(config, richness, omni)`
+- [ ] Function signature is `(config, count, omni)`
 - [ ] Nothing in the file does `require("../../core/...")` -- everything
       comes through `omni`
-- [ ] `richness` actually changes what you return, at more than one point
+- [ ] You send your first `count` pieces, most important first, and cope
+      with `Infinity` (everything) and with 1
 - [ ] If your module has distinct fields, you considered a `priority`
-      setting so the user can order them; if it emits like rows, you scaled
-      the row count instead
+      setting so the user can order them; if it emits like rows, each row
+      is a piece (or the whole list is one, by your choice)
 - [ ] Every path returns a valid envelope, including failure cases --
       nothing relies on throwing
 - [ ] Outbound HTTP goes through `omni.fetch`, with a `cacheSeconds` that
@@ -1290,7 +1299,7 @@ the pattern applied.
 - [ ] If you offer widget types: at least two in `module.json`, a
       `widgets` tag on every field in `settings.json`, your function
       branching on `config.widgetType`, every widget type still making
-      sense at low richness, and `minOmniCore` at least `1.18.0` (or a
+      sense with a count of 1, and `minOmniCore` at least `1.18.0` (or a
       missing `widgetType` handled as your first type)
 
 ---

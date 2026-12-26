@@ -176,14 +176,14 @@ until the Marketplace puts something in them.
 | `module-config.js`         | Reads a module's `module.json` and `settings.json` (through `schema-fields.js`). Applies defaults, cleans submitted values. Spots the refresh setting (`refreshMinutes`) and holds it to a floor of a minute.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `instance-label.js`        | What a widget is called: the label the user typed, else the module's suggestion from its settings (`module.exports.label`), else the module's name. Used by the tile's title and every page that names a widget.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `module-fetch.js`          | Shared HTTP helper for modules: caching (at most 500 answers, the least recently used forgotten first), timeouts, stale fallback, in-flight deduplication, request headers (an OmniCore User-Agent by default), and the status of a failed call.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `module-api.js`            | Builds the object a module actually receives: `fetch`/`visible`/`share`/`storage`/`time`/`memory`. The one seam a module reaches OmniCore through.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `module-api.js`            | Builds the object a module actually receives: `fetch`/`storage`/`time`/`memory`. The one seam a module reaches OmniCore through.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `background.js`            | Starts and stops the modules that keep running between requests, one run per instance, kept in line with the faces on disk. See §5d.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `shared-connections.js`    | One live connection per server, shared by every instance of a module that needs it. Owns opening, closing and reconnecting; knows no protocol. §5d.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `module-storage.js`        | Read/write for one module instance's own persisted data. See §5c.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `input-face-loader.js`     | Starts/stops one server per instance that declares an `input.json` -- one instance, one port, unlike `face-loader.js`. See §5c.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `input-face-page.js`       | Renders an Inport's default page. Not a theme, and not meant to be one -- OmniCore's own UI, same as `fallback-page.js`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `marketplace.js`           | Fetches the registry, downloads a pinned commit, verifies it, places it. Never executes anything it downloads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `priority.js`              | The `priority` field type's reconciliation and reveal math (`normalize`, `visible`, `share`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `priority.js`              | The `priority` field type's reconciliation (`normalize`) and reading the count a theme asked for (`countOf`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `priority-ui.js`           | How a `priority` setting is drawn and moved, on a widget's page and in the wizard: rows to drag, or a button and a pop-up for more than four.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `slider-field.js`          | The `slider` field type: holds its value to 0..100 (`sliderValue`) and draws it, with its words under the track, for the admin face and the wizards (`sliderFieldHtml`). |
 | `brightness-field.js`      | The `brightness` field type: holds its value to -50..50 (`brightnessValue`), says it in words (`brightnessWords`: Original, or how much darker or brighter) and draws it like Picture brightness on the Appearance tab, for the admin face and the wizards (`brightnessFieldHtml`). The backdrop's Picture brightness takes its range from here. |
@@ -274,7 +274,7 @@ modules to.**
 ### The function
 
 ```js
-module.exports = async function (config, richness, omni) {
+module.exports = async function (config, count, omni) {
   return {
     title: "Weather",
     content: [
@@ -288,7 +288,8 @@ module.exports = async function (config, richness, omni) {
 - `config` -- this instance's settings, already resolved against the
   defaults declared in `settings.json`. Location fields arrive as real
   coordinates.
-- `richness` -- a number **1–100**. See below. **Mandatory to honour.**
+- `count` -- how many pieces the tile has room for: a whole number of 1
+  or more, or `Infinity` for everything. See below. **Mandatory to honour.**
 - `omni` -- the only way to reach OmniCore. See §5a; never `require("../../core/...")`.
 - Returns an envelope. `title` may be overridden by the instance's label:
   the one the user typed, or else the module's own suggestion
@@ -301,26 +302,32 @@ module.exports = async function (config, richness, omni) {
   and leaves it out entirely when there's none. Showing it is the theme's
   job; a service that asks for credit gets it there.
 
-### Richness
+### The count
 
-**The scale belongs to the module.** A module decides for itself what 10
-means versus 90, and how many steps it has between them.
+**A module decides what its pieces are, and sends the first `count` of
+them, most important first.** Position is importance: the first piece is
+the one worth reading from across a room, and it survives even the
+smallest tile.
 
-- A clock might have two steps: the time, or the time and date.
-- A calendar might have twenty: one per extra event shown.
-- `prayer-times` has four: bare time → time and name → plus next two →
-  the whole day.
+- A clock might have two pieces: the time, then the date.
+- A world clock's pieces are its clocks.
+- `prayer-times` has six: the next time, its name, then each prayer after.
+- A calendar may send its whole date range as one piece.
 
-**The theme decides which number to ask for**, based on how much room it
-has. So a module never learns what theme is asking or what that theme calls
-its sizes, and a theme never learns what any module's content means. Both
-sides only ever deal in one number.
+The order is the user's when the module offers a `priority` setting (an
+Info order), the module's own when it doesn't. **The theme decides how
+many pieces each of its sizes has room for**, so a module never learns
+what theme is asking or what that theme calls its sizes, and a theme never
+learns what any module's content means. Both sides only ever deal in one
+number, and it means the same to both.
 
-More steps means more flexibility for a theme, not a better module -- two
-well-chosen steps beat twenty arbitrary ones.
+OmniCore reads `?count=` from the theme's request (`core/priority.js`,
+`countOf`): a whole number of 1 or more, or `all`. Missing or unreadable
+means `Infinity`, everything; a module still caps a long list itself.
 
-OmniCore clamps whatever arrives to 1–100 and defaults to 50 if absent or
-unparseable. A module can trust the number.
+Until 2.1.0 the theme sent a 1--100 **richness** instead and each module
+turned it into a count its own way, through `omni.share()` and
+`omni.visible()`. All three are gone; `omni.version` went from 1 to 2.
 
 ### The Content Contract (TCC)
 
@@ -733,8 +740,6 @@ object, built fresh per call in `core/module-api.js`:
 | --------------------------------- | ------------------------------------------------------------------------------------------- |
 | `version`                         | Which shape of this object a module was written against.                                    |
 | `fetch(url, options)`             | The shared HTTP helper -- caching, timeouts, stale fallback. See "Using the network" above. |
-| `visible(order, richness)`        | Which of a `priority`-ordered list to show.                                                 |
-| `share(count, richness)`          | How many of a list of like rows to show.                                                    |
 | `storage.read()` / `.write(data)` | This instance's own persisted data. See §5c.                                                |
 | `time()`                          | `{ timestamp, timezone }` -- what time OmniCore thinks it is right now. See §5c.            |
 | `memory.read()` / `.write(data)`  | This instance's in-memory scratch space, shared by its tile and its background run. §5d.    |
@@ -969,7 +974,7 @@ A tap reaches the module through a second export, alongside the display
 function every module already has:
 
 ```js
-module.exports = async function (config, richness, omni) { ... }; // existing
+module.exports = async function (config, count, omni) { ... }; // existing
 module.exports.onInput = async function (payload, omni) { ... }; // new
 ```
 
@@ -1008,7 +1013,7 @@ manifest means it can be read without running any of the module's code,
 and shown to someone before they install it.
 
 ```js
-module.exports = async function (config, richness, omni) { ... }; // the tile
+module.exports = async function (config, count, omni) { ... }; // the tile
 module.exports.start = async function (config, omni) { ... };     // returns a handle
 module.exports.stop = async function (handle) { ... };            // optional
 ```
@@ -1182,7 +1187,7 @@ can reach is what a face hands it.
 | Endpoint                           | Gives you                                                                                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /identity`                    | The face: `id`, `name`, `title`, `theme`, `themeConfig`, and `instances[]` each with their own `themeConfig`. Never a module's own `config`. |
-| `GET /api/<instanceId>?richness=N` | That instance's envelope: `{ title, content, updated }`.                                                                                     |
+| `GET /api/<instanceId>?count=N`    | That instance's envelope: `{ title, content, updated }`, with its first N pieces (`count=all`, or none, for everything).                     |
 | `GET /events`                      | Server-Sent Events. OmniCore pushes `face-changed` when anything about the face changes.                                                     |
 
 A theme **only ever sees blocks.** OmniCore converts anything a module
@@ -1211,7 +1216,7 @@ function renderBlock(block) {
 `background` blocks are **page-level** and should never be drawn inside a
 tile.
 
-### Sizing, and asking for richness
+### Sizing, and asking for a count
 
 A theme declares its own size vocabulary in `instance-settings.json`:
 
@@ -1234,23 +1239,22 @@ OmniCore adds these fields to every instance's settings form, in the wizard
 and the admin face. The chosen value comes back through `/identity` as that
 instance's `themeConfig`.
 
-**The mapping from your sizes to a richness number is yours to hardcode.**
+**The mapping from your sizes to a count of pieces is yours to hardcode.**
 It is a design decision by the theme author, not something users configure:
 
 ```js
 const SIZES = {
-  small: { richness: 10 },
-  medium: { richness: 35 },
-  wide: { richness: 65 },
-  large: { richness: 95 },
+  small: { count: 1 },
+  medium: { count: 3 },
+  wide: { count: 5 },
+  large: { count: "all" },
 };
 ```
 
 Three shapes of theme all work:
 
 - **Named steps** -- like the four sizes above.
-- **A number** -- one `number` field, e.g. 0–100, mapped to richness however
-  you like.
+- **A number** -- one `number` field, mapped to a count however you like.
 - **Nothing** -- ship no `instance-settings.json`, no size field appears,
   and you size everything yourself.
 
@@ -1548,7 +1552,7 @@ Either way the chosen order lives in a hidden input, so every existing save
 handler collects it the same way it collects a text box -- there is no
 special case in the collection code.
 
-**This does not change the richness contract.** A theme still sends one
+**This does not change the count contract.** A theme still sends one
 number and learns nothing about what it buys; a module still decides what
 its own content means. The user simply gets a say in which parts of it are
 worth the smallest tile.
@@ -1580,9 +1584,9 @@ nothing below applies to it. `core/widget-types.js` holds all of it.
   one a tile shows: not through `/identity` (which carries no module
   `config` at all, since 1.18.1) and not through its own settings, where
   a `widgets` tag is ignored and taken off. Sizing stays what it always
-  was: the theme gives a tile room and asks for a richness, and each of
-  the module's widget types decides what fits at that richness. That's
-  the module/theme line richness exists to hold. (1.18.0 briefly let a
+  was: the theme gives a tile room and asks for a count, and each of
+  the module's widget types decides what its pieces are. That's
+  the module/theme line the count exists to hold. (1.18.0 briefly let a
   theme tag its instance settings per widget type; it was taken out
   because a theme naming `month-view` is a theme knowing about one
   module.)
@@ -2736,18 +2740,18 @@ part of the theme agreement. Live tiles in four sizes sit column by column
 on a belt that runs across the screen.
 
 **Its size vocabulary** (`instance-settings.json`) is four named steps plus
-Hidden, with `hiddenValue: "Hidden"`. **Its richness mapping** is hardcoded
-in `index.html`, because it is a theme author's design judgement rather
+Hidden, with `hiddenValue: "Hidden"`. **Its counts** are hardcoded in
+`index.html`, because they are a theme author's design judgement rather
 than something to configure. Every size above Small asks for everything,
-because a tile can page through however much arrives; Small asks for
-little, because one item is all it ever shows:
+because a tile can page through however much arrives; Small asks for one
+piece, because one is all it ever shows:
 
 | Size   | Room on the belt | Asks for | Items per page |
 | ------ | ---------------- | -------- | -------------- |
-| Small  | 1 x 1            | 10       | 1              |
-| Medium | 2 x 2            | 100      | 3              |
-| Wide   | 4 x 2            | 100      | 5              |
-| Large  | 4 x 4            | 100      | 10             |
+| Small  | 1 x 1            | 1        | 1              |
+| Medium | 2 x 2            | all      | 3              |
+| Wide   | 4 x 2            | all      | 5              |
+| Large  | 4 x 4            | all      | 10             |
 
 **Its own settings** (`settings.json`, in grouped boxes on the theme page):
 the tile colour, how many rows the belt has, the background (none, a
@@ -2825,15 +2829,15 @@ fades", "Background and glass", "Location" and "Network Management" in §8,
 **Widget types** (v1.18.0): a module can offer more than one shape for
 its data, picked per instance from a row of buttons at the top of its
 settings. Themes never learn which shape a tile shows; each shape copes
-with whatever richness it's given. See "Widget types" in §7. World
+with whatever count it's given. See "Widget types" in §7. World
 Clock (in Omnia-Essentials) is the first module to use them.
 
-All eight of those modules honour richness. Those with distinct fields
-(`weather`, `disk-space`, `system-stats`) let the user order them with a
-`priority` setting; those that emit a list of like rows (`calendar`,
-`docker-status`) scale the number of rows instead, since there is nothing
-meaningful to reorder. `prayer-times`, `bing-wallpaper` and `ntfy` use
-their own fixed steps.
+All of those modules honour the count (since 2.1.0). Those with distinct
+fields (`weather`, `disk-space`, `system-stats`) let the user order them
+with a `priority` setting; `docker-status` makes each container a piece,
+and `calendar` sends its whole date range as one, since there is nothing
+meaningful to reorder. `prayer-times`, `bing-wallpaper`, `ntfy` and
+`world-clock` put their own pieces in their own order.
 
 ### Not built yet
 

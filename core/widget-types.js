@@ -26,11 +26,11 @@
 // stored, so switching back finds them as they were.
 //
 // Widget types are entirely the module's business. A theme never learns
-// which one a tile is showing: it gives the tile room and sends a
-// richness number, and the module decides what fits, the same as for any
+// which one a tile is showing: it gives the tile room and asks for a
+// count of pieces, and the module decides what fits, the same as for any
 // other module. A month grid in a small tile is the module's problem to
 // solve (show less), not the theme's. That's the line between modules
-// and themes richness exists to hold, and widget types don't cross it.
+// and themes, and widget types don't cross it.
 //
 // Everything that's wrong in a declaration is dropped with a warning in
 // the log, never thrown. A module with one broken field still shows up

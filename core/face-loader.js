@@ -17,6 +17,7 @@ const paths = require("./paths");
 const { loadModule } = require("./module-loader");
 const { makeModuleApi } = require("./module-api");
 const { applyDefaults } = require("./module-config");
+const { countOf } = require("./priority");
 const { resolveLocations } = require("./location-service");
 const { ownLabel, suggestedLabel } = require("./instance-label");
 const { readSystemTime } = require("./time-service");
@@ -333,15 +334,11 @@ function startFace(face) {
 				// they just receive it, or receive null if OmniCore has none.
 				await resolveLocations(instance.module, config);
 
-				// How much content the caller has room for, 1 to 100. The
-				// scale belongs to the MODULE — it decides what 10 means
-				// versus 90 — and the theme decides which number to ask for
-				// given the space it has. Neither has to understand the
-				// other's vocabulary.
-				const asked = Number(req.query.richness);
-				const richness = Number.isFinite(asked)
-					? Math.min(100, Math.max(1, Math.round(asked)))
-					: 50;
+				// How many pieces the tile has room for (since 2.1.0, in
+				// place of richness): a whole number, or "all". The module
+				// sends its first `count` pieces in the user's order, so
+				// position is importance. See countOf().
+				const count = countOf(req.query.count);
 
 				// Everything the module is allowed to use, handed to it
 				// rather than reached for. See core/module-api.js. Scoped to
@@ -349,7 +346,7 @@ function startFace(face) {
 				// this instance's own file, never another one's.
 				const envelope = await moduleFn(
 					config,
-					richness,
+					count,
 					makeModuleApi(face.id, instance.id)
 				);
 

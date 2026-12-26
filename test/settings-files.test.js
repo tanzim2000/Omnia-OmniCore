@@ -144,7 +144,7 @@ test("defaults and saving work with the bad entries gone", () => {
 test("the tile still renders", async () => {
 	await waitForPort(face.id);
 
-	const response = await fetch(`http://127.0.0.1:${face.id}/api/${instanceId}?richness=50`);
+	const response = await fetch(`http://127.0.0.1:${face.id}/api/${instanceId}?count=all`);
 	assert.equal(response.status, 200);
 
 	const body = await response.json();

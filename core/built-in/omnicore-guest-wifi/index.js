@@ -8,13 +8,13 @@
 // code's contents, and let go. Core draws the code (qr.js); the theme only
 // places it.
 //
-// WHAT IT SHOWS, BY ROOM (richness)
+// WHAT IT SHOWS: its pieces, in order, as many as the count allows
 //
-//   any       the code
-//   over 33   the network's name under it
-//   over 66   a line saying what to do with it
+//   1         the code
+//   2         the network's name under it
+//   3         a line saying what to do with it
 //   setting   the password as text, only when "Show the password under the
-//             code" is on (off by default)
+//             code" is on (off by default), whatever the count
 //
 // A theme that can't draw a QR code prints the network's name instead of
 // the code's contents (the block's `fallback`), so the password is never
@@ -42,7 +42,7 @@ function words(primary, secondary) {
 	};
 }
 
-module.exports = async function guestWifi(config, richness) {
+module.exports = async function guestWifi(config, count) {
 	const picked = pickedName(config);
 	const ssid = picked === SERVERS_OWN ? await passwords.currentSsid() : picked;
 
@@ -55,7 +55,9 @@ module.exports = async function guestWifi(config, richness) {
 		return words(ssid, "OmniCore has no saved password for this network. Add it on the Network page, in Settings.");
 	}
 
-	const room = Number(richness) || 50;
+	// How many pieces there's room for (see core/priority.js): a number,
+	// or Infinity for everything. Called from a script with none: all.
+	const room = typeof count === "number" && count >= 1 ? count : Infinity;
 	const content = [
 		{
 			type: "qr",
@@ -67,8 +69,8 @@ module.exports = async function guestWifi(config, richness) {
 		}
 	];
 
-	if (room > 33) content.push({ type: "text", emphasis: "primary", value: network.ssid });
-	if (room > 66) {
+	if (room >= 2) content.push({ type: "text", emphasis: "primary", value: network.ssid });
+	if (room >= 3) {
 		content.push({ type: "text", emphasis: "secondary", value: "Point your phone's camera at the code to join." });
 	}
 	if (config && config.showPassword === true) {

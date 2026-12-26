@@ -5,7 +5,7 @@
 //
 // A module is a folder in modules/ whose index.js exports one function:
 //
-//     module.exports = async function (config, richness) {
+//     module.exports = async function (config, count, omni) {
 //         return { title, content: [ ...blocks ], updated };
 //     };
 //
@@ -14,19 +14,16 @@
 // Express, and does not render anything — OmniCore owns the routing, and
 // the theme decides how any of it looks.
 //
-// RICHNESS is a number from 1 to 100, and every module is expected to
-// honour it. The scale belongs to the module: it decides for itself what
-// 10 means versus 90, and how many steps it has in between. A clock might
-// have two — the time, or the time with a date. A calendar might have
-// twenty, one per extra event shown.
+// COUNT (since 2.1.0, in place of richness) is how many pieces the tile has
+// room for: a whole number, or Infinity for everything. The module decides
+// what a piece is (a field, a clock, a container's row) and sends its first
+// `count` pieces, most important first: the user's Info order when it has
+// one, its own order when it doesn't. Every module is expected to honour it.
 //
-// The theme decides which number to ask for, based on how much room it has
-// given that instance. So a module never learns what theme is asking or
-// what that theme calls its sizes, and a theme never learns what any
-// particular module's content means. Both sides only deal in one number.
-//
-// More steps means more room for a theme to work with, not a better
-// module — two well-chosen steps beat twenty arbitrary ones.
+// The theme says the count, from how much room it gave that instance. So a
+// module never learns what theme is asking or what that theme calls its
+// sizes, and a theme never learns what any module's content means. Both
+// sides only deal in one number, now one that means the same to both.
 //
 // Because a module is just a function, the same module can be used many
 // times over on one face with different settings each time. That's what

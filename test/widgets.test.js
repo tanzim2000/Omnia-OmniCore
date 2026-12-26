@@ -423,7 +423,7 @@ test("dashboard: the module gets its widget type, and the theme never learns it"
 	assert.deepEqual(plain.themeConfig, { size: "small", monthSize: "4x4", broken: "b" }, "the same fields on every tile");
 
 	const tile = await (
-		await fetch(`http://127.0.0.1:${face.id}/api/${encodeURIComponent(agenda.id)}?richness=50`)
+		await fetch(`http://127.0.0.1:${face.id}/api/${encodeURIComponent(agenda.id)}?count=all`)
 	).json();
 	const received = JSON.parse(tile.content[0].value);
 
@@ -431,7 +431,7 @@ test("dashboard: the module gets its widget type, and the theme never learns it"
 	assert.equal(received.days, 3);
 
 	const inventedTile = await (
-		await fetch(`http://127.0.0.1:${face.id}/api/${encodeURIComponent(invented.id)}?richness=50`)
+		await fetch(`http://127.0.0.1:${face.id}/api/${encodeURIComponent(invented.id)}?count=all`)
 	).json();
 	assert.equal(JSON.parse(inventedTile.content[0].value).place, null, "no location, rather than the Atlantic");
 });

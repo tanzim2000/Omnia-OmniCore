@@ -124,7 +124,7 @@ function listThemes() {
 //
 // Widget types belong to modules. A theme never learns which one a tile
 // is showing, any more than it learns what a module's content means --
-// that's the line richness exists to hold. So a theme has nothing to tag,
+// that's the line between modules and themes. So a theme has nothing to tag,
 // and a tag found in a theme's file is simply ignored. Taken off here,
 // rather than left lying there, so the settings pages can't mistake it
 // for a module's tag and hide the field when a widget type is picked.
@@ -296,8 +296,9 @@ function cleanConfig(themeId, values) {
 // What a theme wants configured for each module instance — its size,
 // usually. Empty list if the theme sizes things for itself. The same
 // fields for every instance, whatever module it runs and whichever
-// widget type that module is showing: a theme gives a tile room, and the
-// module decides what fits in it, through richness.
+// widget type that module is showing: a theme gives a tile room, says how
+// many pieces fit in it (a count), and the module decides what its pieces
+// are.
 function readInstanceSchema(themeId) {
 	// No theme, nothing to configure (see readManifest above)
 	if (!themeId) {

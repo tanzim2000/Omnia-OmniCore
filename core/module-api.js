@@ -4,7 +4,11 @@
 // A module never reaches into OmniCore. It receives everything it may use
 // as one object:
 //
-//     module.exports = async function (config, richness, omni) { ... }
+//     module.exports = async function (config, count, omni) { ... }
+//
+// `count` (since 2.1.0, in place of richness) is how many pieces the tile
+// has room for: a whole number, or Infinity for everything. See
+// core/priority.js.
 //
 // This is deliberately the opposite of letting a module `require` its way
 // into core/. Three things follow from it, and all three matter once
@@ -37,7 +41,6 @@
 // rather than something it has to trust modules not to defeat.
 
 const { fetchCached } = require("./module-fetch");
-const priority = require("./priority");
 const moduleStorage = require("./module-storage");
 const { readSystemTime } = require("./time-service");
 
@@ -67,7 +70,11 @@ function forgetRemovedMemories(faceId, keepIds) {
 // Bumped when the shape below changes in a way modules would notice, so a
 // module can say what it was written against. Additions don't count —
 // only changes that could break somebody.
-const API_VERSION = 1;
+//
+//   1   the first version
+//   2   2.1.0: a module is called with a count, not a richness, and
+//       visible() and share() are gone
+const API_VERSION = 2;
 
 // Build the object handed to one module call.
 //
@@ -94,16 +101,6 @@ function makeModuleApi(faceId, instanceId) {
 		//
 		//   fetch(url, { cacheSeconds })  ->  { data, stale }
 		fetch: fetchCached,
-
-		// Which of an ordered list a given richness should reveal, in the
-		// user's own order. For a module whose content is distinct named
-		// fields the user can reorder.
-		visible: priority.visible,
-
-		// How many of a list a given richness is worth. For a module whose
-		// content is a list of like rows, where there is nothing to
-		// reorder and only the count changes.
-		share: priority.share,
 
 		// This instance's own persisted data — the first capability a
 		// module can WRITE through, not just read. Every module using this

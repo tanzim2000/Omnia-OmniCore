@@ -85,7 +85,7 @@ test("a face passes the source to its theme, only when there is one", async () =
 	await waitForPort(face.id);
 
 	const read = async (instance) =>
-		(await fetch(`http://127.0.0.1:${face.id}/api/${instance.id}?richness=50`)).json();
+		(await fetch(`http://127.0.0.1:${face.id}/api/${instance.id}?count=all`)).json();
 
 	const [withSource, without, blank] = face.instances;
 

@@ -1,31 +1,25 @@
 // core/priority.js
-// Support for `priority` settings: a named list of the things a module can
-// show, which the user can reorder to say what matters to them.
+// Support for `priority` settings (an "Info order"): a named list of the
+// things a module can show, which the user reorders to say what matters to
+// them, and the count a module is asked for.
 //
-// WHY THIS EXISTS
+// HOW CONTENT IS CUT, SINCE 2.1.0
 //
-// Richness tells a module how much room a tile has, on a 1-100 scale. The
-// module then decides what to show at that size. Until now each module made
-// that decision entirely on its own — weather led with the temperature,
-// then the condition, then humidity, and so on, hardcoded in that order.
-//
-// That's a reasonable default, but it is the module author's taste rather
-// than the user's. Somebody who mainly cares about wind shouldn't have to
-// give up a Large tile just to see it. A `priority` setting hands the
-// ordering over: whatever sits at the top survives even the smallest tile,
-// and the rest appear as the tile gets bigger.
-//
-// Note what has NOT changed. A module still decides what its own content
-// means and how many pieces it has; a theme still only sends one number.
-// Neither side learns anything new about the other. The user simply gets a
-// say in what that number buys them first.
+// A module declares its pieces (a `priority` setting's options), sorts
+// them by the user's order, and sends the first `count` of them. Position
+// is importance: the first piece is the one worth reading from across a
+// room, and it survives even the smallest tile. How many pieces a tile has
+// room for is the theme's to know, so the theme says it, as a plain count
+// of pieces. (Until 2.1.0 the theme sent a 1-100 "richness" and every
+// module turned it into a count its own way, through share() and
+// visible(); both are gone.)
 //
 // Two small jobs live here:
 //
 //   normalize()  keeps a stored order sane. Used by OmniCore when loading
 //                and saving settings.
-//   visible()    turns an order plus a richness number into "show these".
-//                Used by modules.
+//   countOf()    reads the count a theme asked for. Used by OmniCore before
+//                a module is called.
 
 // A value coming back from a settings form is text, not an array — the
 // browser has no notion of an array in an input. Accept either shape and
@@ -89,51 +83,28 @@ function normalize(value, options) {
 	return kept;
 }
 
-// How many of a list a given richness is worth.
+// The count a theme asked for (`?count=` on /api), as a module gets it:
 //
-// Richness is spread evenly across however many items there are, so the
-// first survives the smallest tile and the last needs a richness close to
-// 100. Pulled out on its own because two kinds of module want it:
+//   a whole number of 1 or more   that many pieces ("3", or 3)
+//   "all", missing or unreadable  Infinity: everything the module has
 //
-//   - a module with distinct fields asks which fields to show
-//   - a module with a list of rows asks how many rows to show
-//
-//   options.minimum   fewest to show whatever the richness. Defaults to 1,
-//                     because an empty tile is worse than a cramped one.
-//                     Pass 0 where showing none is genuinely right — a
-//                     summary count with no room for the rows beneath it.
-function share(total, richness, options) {
-	const settings = options || {};
-	const count = Math.max(0, Number(total) || 0);
-
-	if (count === 0) {
-		return 0;
+// Infinity rather than a big number, so `list.slice(0, count)` and
+// `Math.min(total, count)` just work in a module, and a module that caps a
+// long list itself ("the next 20 events") can tell "all" apart. Fractions
+// round down; nothing under 1 asks for nothing, because an empty tile is
+// worse than a cramped one.
+function countOf(value) {
+	if (value === undefined || value === null || value === "" || value === "all") {
+		return Infinity;
 	}
 
-	// OmniCore clamps richness before a module sees it, but a module can be
-	// called from a test or a script, so don't assume
-	const level = Number(richness);
-	const safe = Number.isFinite(level) ? Math.min(100, Math.max(1, level)) : 50;
+	const number = Math.floor(Number(value));
 
-	const minimum =
-		settings.minimum === undefined
-			? 1
-			: Math.max(0, Number(settings.minimum) || 0);
+	if (!Number.isFinite(number)) {
+		return Infinity;
+	}
 
-	const wanted = Math.round((safe / 100) * count);
-
-	return Math.max(Math.min(minimum, count), Math.min(count, wanted));
+	return Math.max(1, number);
 }
 
-// Which items a given richness should reveal, in the user's own order.
-//
-// The scale still belongs to the module — this is only the arithmetic most
-// modules would otherwise write for themselves. A module is free to ignore
-// it and work out its own steps; nothing here is enforced.
-function visible(order, richness, options) {
-	const list = toArray(order);
-
-	return list.slice(0, share(list.length, richness, options));
-}
-
-module.exports = { normalize, visible, share };
+module.exports = { normalize, countOf };

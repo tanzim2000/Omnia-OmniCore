@@ -9,7 +9,7 @@
 //     stand in for it
 //   - Its settings list the saved networks as they are when the form is
 //     drawn; a module from a Registry never has code run for its form
-//   - What it shows: the code, then the name and a line as there's room,
+//   - What it shows: the code, then the name and a line as the count allows,
 //     the password as text only when asked for
 //   - A theme that can't draw the code prints the network's name, never
 //     the code's contents
@@ -95,19 +95,19 @@ test("its settings list the saved networks as they are right now", () => {
 
 test("the code, then the name, then a line, as there's room; the password only when asked", async () => {
 	const widget = moduleLoader.loadModule(ID);
-	const small = await widget({ network: "Home 5G", showPassword: false }, 20);
+	const small = await widget({ network: "Home 5G", showPassword: false }, 1);
 	assert.deepEqual(small.content.map((block) => block.type), ["qr"]);
 	assert.equal(small.content[0].value, "WIFI:T:WPA;S:Home 5G;P:correct horse battery;;");
 
-	const middle = await widget({ network: "Home 5G", showPassword: false }, 50);
+	const middle = await widget({ network: "Home 5G", showPassword: false }, 2);
 	assert.deepEqual(middle.content.map((block) => block.type), ["qr", "text"]);
 	assert.equal(middle.content[1].value, "Home 5G");
 
-	const roomy = await widget({ network: "Home 5G", showPassword: false }, 90);
+	const roomy = await widget({ network: "Home 5G", showPassword: false }, Infinity);
 	assert.deepEqual(roomy.content.map((block) => block.type), ["qr", "text", "text"]);
 	assert.ok(!JSON.stringify(roomy.content.slice(1)).includes("correct horse"), "the password is only inside the code");
 
-	const shown = await widget({ network: "Home 5G", showPassword: true }, 20);
+	const shown = await widget({ network: "Home 5G", showPassword: true }, 1);
 	assert.deepEqual(shown.content.at(-1), { type: "pair", label: "Password", value: "correct horse battery" });
 
 	const open = await widget({ network: "Cafe", showPassword: true }, 20);

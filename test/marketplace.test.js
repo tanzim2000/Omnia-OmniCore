@@ -165,7 +165,7 @@ test("marketplace: an installed module actually runs", async () => {
 
 	const envelope = await moduleFn(
 		{ location: { latitude: 50.45, longitude: -104.6, label: "Regina" } },
-		50,
+		3,
 		makeModuleApi(4001, "weather-smoke-test")
 	);
 

@@ -382,7 +382,7 @@ function writeBackgroundModule() {
 	fs.writeFileSync(
 		path.join(dir, "index.js"),
 		`
-module.exports = async function (config, richness, omni) {
+module.exports = async function (config, count, omni) {
 	const memory = omni.memory.read();
 	return {
 		title: "Background Smoke",

@@ -21,7 +21,7 @@
 // and exports two more functions next to its usual one, the same way an
 // input-taking module adds `onInput`:
 //
-//     module.exports = async function (config, richness, omni) { ... };
+//     module.exports = async function (config, count, omni) { ... };
 //     module.exports.start = async function (config, omni) { ... };
 //     module.exports.stop = async function (handle) { ... };   // optional
 //
