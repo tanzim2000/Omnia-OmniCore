@@ -13,8 +13,10 @@
 //
 //   formModules()   every installed module, with what the form needs: its
 //                   settings (schema), its defaults, its widget types
-//   formThemes()    every installed theme, with its own settings and what
-//                   it wants set for each widget (instanceSchema)
+//   formThemes()    every installed theme, with its own settings, what it
+//                   wants set for each widget (instanceSchema) and, when
+//                   it can be edited, what Create Dashboard's Arrange step
+//                   starts from (editor: editor-page.js editorBase)
 //
 // IN THE BROWSER (WIDGET_FORM_SCRIPT)
 //
@@ -26,10 +28,18 @@
 //
 //   form.settingsHtml(instance, ids)   one widget's form: the widget-type
 //                                      buttons (when the module has a
-//                                      choice), its label, its settings,
-//                                      and the theme's for it. `ids` keeps
-//                                      two forms on one page apart:
-//                                      { label, prefix }
+//                                      choice), its label and its
+//                                      settings. `ids` keeps two forms on
+//                                      one page apart: { label, prefix }.
+//                                      What the theme offers on each
+//                                      widget (its size) isn't here since
+//                                      2.1.0: Create Dashboard's Arrange
+//                                      step has it, and Getting Started
+//                                      starts every widget at the theme's
+//                                      defaults
+//   form.fieldHtml(field, value, owner, prefix)
+//                                      one setting, drawn as the form
+//                                      draws any
 //   form.themeHtml(values)             the theme's own settings
 //   form.wire(root)                    makes a drawn form work: fields that
 //                                      depend on others, choices that ask
@@ -54,6 +64,7 @@ const { PLACE_SEARCH_SCRIPT } = require("./place-search-ui");
 const { listModules } = require("./module-loader");
 const { readManifest, readSchema, applyDefaults, REFRESH_KEY, REFRESH_FLOOR } = require("./module-config");
 const themeLoader = require("./theme-loader");
+const { editorBase } = require("./editor-page");
 
 // Every installed module, with what the form needs
 function formModules() {
@@ -92,7 +103,13 @@ function formThemes() {
 		// for a module that works behind the scenes. The theme decides
 		// what "behind the scenes" means in its own vocabulary.
 		instanceDefaults: themeLoader.instanceDefaults(theme.id, true),
-		hiddenDefaults: themeLoader.instanceDefaults(theme.id, false)
+		hiddenDefaults: themeLoader.instanceDefaults(theme.id, false),
+		// Its editor.json, as the Advanced Editor starts from it, or null
+		// for a theme that lays its widgets out itself
+		editor: (() => {
+			const editor = themeLoader.readEditor(theme.id);
+			return editor ? editorBase(editor, theme.name) : null;
+		})()
 	}));
 }
 
@@ -488,16 +505,6 @@ const WIDGET_FORM_SCRIPT = `
 				return renderField(field, instance.config[field.key], "module", own.prefix);
 			}).join("");
 
-			// The chosen theme may want this instance sized. Those fields
-			// come from the THEME, not the module, and are kept apart. The
-			// same fields whichever widget type is picked.
-			const theme = context.theme();
-			const themeSchema = (theme && theme.instanceSchema) || [];
-
-			const themeFields = themeSchema.map(function (field) {
-				return renderField(field, (instance.themeConfig || {})[field.key], "theme", own.prefix);
-			}).join("");
-
 			return picker +
 				'<div class="field">' +
 					'<label for="' + escapeHtml(labelId) + '">Label</label>' +
@@ -509,10 +516,7 @@ const WIDGET_FORM_SCRIPT = `
 						"offers that (a weather widget is called by its city), or " +
 						"uses the module's name.</div>" +
 				"</div>" +
-				(fields || '<div class="empty">Nothing to configure.</div>') +
-				(themeFields
-					? '<h2 class="part">In ' + escapeHtml(theme.name) + "</h2>" + themeFields
-					: "");
+				(fields || '<div class="empty">Nothing to configure.</div>');
 		}
 
 		// The theme's own settings
@@ -622,6 +626,7 @@ const WIDGET_FORM_SCRIPT = `
 		return {
 			settingsHtml: settingsHtml,
 			themeHtml: themeHtml,
+			fieldHtml: renderField,
 			wire: wire,
 			capture: capture,
 			captureTheme: captureTheme,

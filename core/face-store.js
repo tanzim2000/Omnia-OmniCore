@@ -113,12 +113,28 @@ function findFace(id) {
 	return readFaces().find((face) => face.id === id) || null;
 }
 
-// Find the next free dashboard port (4001, 4002, 4003...)
-function nextDashboardPort() {
+// Ports held for a face before it's made: Create Dashboard's draft of
+// the face it's making (face-drafts.js) shows on the port the face will
+// get. Only in memory: held for as long as the draft is open, and never
+// given to another face meanwhile.
+const heldPorts = new Set();
+
+function holdPort(port) {
+	heldPorts.add(port);
+}
+
+function releasePort(port) {
+	heldPorts.delete(port);
+}
+
+// Find the next free dashboard port (4001, 4002, 4003...), passing over
+// any held for a face still being made. `own` is one the asker holds
+// itself, which counts as free.
+function nextDashboardPort(own) {
 	const usedPorts = readFaces().map((face) => face.id);
 
 	let port = DASHBOARD_PORT_START;
-	while (usedPorts.includes(port)) {
+	while (usedPorts.includes(port) || (heldPorts.has(port) && port !== own)) {
 		port++;
 	}
 	return port;
@@ -414,6 +430,8 @@ module.exports = {
 	readFaces,
 	findFace,
 	nextDashboardPort,
+	holdPort,
+	releasePort,
 	faceIdFromPort,
 	faceNumber,
 	defaultFaceName,

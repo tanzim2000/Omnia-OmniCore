@@ -47,15 +47,13 @@ const {
 } = require("./module-config");
 const themeLoader = require("./theme-loader");
 const priority = require("./priority");
-const pieces = require("./pieces");
-const { toBlocks } = require("./envelope");
 const priorityUi = require("./priority-ui");
 const { sliderFieldHtml } = require("./slider-field");
 const brightnessField = require("./brightness-field");
 const directionField = require("./direction-field");
 const pictureField = require("./picture-field");
 const { locationPage } = require("./location-page");
-const { editorPage, withShapes } = require("./editor-page");
+const { editorPage, widgetPlaceholders } = require("./editor-page");
 const widgetTypes = require("./widget-types");
 const marketplace = require("./marketplace");
 const imageProxy = require("./image-proxy");
@@ -68,7 +66,7 @@ const { PLACE_SEARCH_SCRIPT } = require("./place-search-ui");
 const { ownLabel, suggestedLabel, labelsFor } = require("./instance-label");
 const faceStore = require("./face-store");
 const omnicoreVersion = require("./version");
-const { refresh, stopFace, problemEnvelope, NEEDS_UPDATING } = require("./face-loader");
+const { refresh, stopFace } = require("./face-loader");
 const notifications = require("./notifications");
 const { displayCount } = require("./face-events");
 const {
@@ -6443,38 +6441,28 @@ function startAdminFace() {
 
 		const themeName = themeLoader.readManifest(face.theme).name;
 		const editor = themeLoader.readEditor(face.theme);
-		const fields = themeLoader.readInstanceSchema(face.theme);
 		const labels = await labelsFor(face.instances);
 
 		const widgets = editor
 			? faceStore.instancesInOrder(face, face.theme).map((instance, index) => {
-				const config = themeLoader.applyInstanceDefaults(face.theme, (instance.themeConfigs || {})[face.theme]);
+				const values = themeLoader.applyInstanceDefaults(face.theme, (instance.themeConfigs || {})[face.theme]);
 				const module = readManifest(instance.module);
 				const name = labels[instance.id] || module.name || instance.module;
 
-				// Its settings, drawn as on any page; each widget's ids made
-				// its own, since every panel is on the one page
-				const panel = withShapes(
-					renderFields(fields, config, { instances: face.instances, labels }, "theme", "compact")
-						.replace(/(id|for)="setting-/g, `$1="w${index}-setting-`),
-					editor,
-					escapeHtml
-				);
-
-				// Its pieces as placeholders (pieces.js); a module that
-				// doesn't say what its pieces are shows as needing an update
-				const found = pieces.declaredFor(instance);
-				const content = found
-					? pieces.placeholders(found)
-					: toBlocks(problemEnvelope(name, NEEDS_UPDATING));
+				// The theme's per-widget settings, drawn as on any page
+				// (its Size and Hidden the editor draws itself); each
+				// widget's ids made its own, since every panel is on the
+				// one page
+				const panel = renderFields(editor.perWidget, values, { instances: face.instances, labels }, "theme", "compact")
+					.replace(/(id|for)="setting-/g, `$1="w${index}-setting-`);
 
 				return {
 					id: instance.id,
 					name,
 					module: module.name || instance.module,
 					moduleId: instance.module,
-					total: found ? found.total : content.length,
-					content,
+					...widgetPlaceholders(instance.module, instance.config, name),
+					values,
 					panel
 				};
 			})

@@ -42,6 +42,19 @@ const { attachFontRoute } = require("./font-service");
 // Running faces, keyed by port: { server, face }
 const runningFaces = new Map();
 
+// Running drafts of faces still being made (face-drafts.js), keyed by
+// port: { server, face }. Kept apart, so nothing that works on faces (a
+// refresh, a delete) ever finds one.
+const runningDrafts = new Map();
+
+// When each draft's port was last asked anything, by port, so one left
+// open in a closed tab can be noticed (face-drafts.js)
+const draftAsked = new Map();
+
+function draftAskedAt(port) {
+	return draftAsked.get(port) || 0;
+}
+
 // Where a widget's data came from ("Environment Canada"), as the module
 // said it at the top level of what it returned, next to `title`. Part of
 // the Content Contract since v1.19.8: a theme shows it however it likes,
@@ -77,6 +90,11 @@ function problemEnvelope(label, reason) {
 		],
 		updated: new Date().toISOString()
 	};
+}
+
+// An envelope with its content as blocks, as /api sends one
+function toBlocksEnvelope(envelope) {
+	return { ...envelope, content: toBlocks(envelope) };
 }
 
 // What a widget shows when its module doesn't say what its pieces are
@@ -140,17 +158,35 @@ function sendContent(req, res, payload, tagBlocks) {
 	res.json(payload);
 }
 
-function startFace(face) {
+// A DRAFT (since 2.1.0) is a face Create Dashboard is still making, shown
+// on the port it will get, so its theme can draw it in the wizard's
+// Arrange step (face-drafts.js). It's served like any face, from an
+// object only in memory, with everything that would write or run
+// anything left out: no module is called (/api answers that the face
+// isn't made yet), no theme can be picked, no notification settings.
+// `options.draft` makes one; it resolves to true once it's listening, or
+// false when the port couldn't be had.
+function startFace(face, options) {
+	const draft = Boolean(options && options.draft);
+
 	return new Promise((resolve) => {
-		if (runningFaces.has(face.id)) {
+		if (runningFaces.has(face.id) || runningDrafts.has(face.id)) {
 			console.log(`Face "${face.name}" (${face.id}) already running`);
-			resolve();
+			resolve(draft ? false : undefined);
 			return;
 		}
 
 		const app = express();
 		// The browser tab's icon (core/icon.js)
 		attachIconRoute(app);
+
+		// A draft notes each time it's asked anything (face-drafts.js)
+		if (draft) {
+			app.use((req, res, next) => {
+				draftAsked.set(face.id, Date.now());
+				next();
+			});
+		}
 		// The pictures the central theme's elements are drawn from (the
 		// timer's moon, the island's wood): core/ui-assets.js
 		attachUiAssetsRoute(app);
@@ -178,7 +214,7 @@ function startFace(face) {
 		// The theme's own pictures (picture-field.js)
 		require("./picture-field").attachPictureRoute(app);
 
-		console.log(`Starting face "${face.name}" on port ${face.id}`);
+		if (!draft) console.log(`Starting face "${face.name}" on port ${face.id}`);
 
 		// OmniCore's push channel — the /events stream browsers listen on
 		attachEvents(app, face);
@@ -191,7 +227,8 @@ function startFace(face) {
 		//
 		// Same handshake the /events stream uses: OmniView announces
 		// itself, an ordinary browser doesn't, and never thinks to.
-		app.get("/notifications/settings", (req, res) => {
+		app.get("/notifications/settings", (req, res, next) => {
+			if (draft) return next();
 			if (req.query.client !== "omniview") {
 				res.status(404).json({ error: "Not found" });
 				return;
@@ -210,7 +247,8 @@ function startFace(face) {
 			});
 		});
 
-		app.post("/notifications/settings", (req, res) => {
+		app.post("/notifications/settings", (req, res, next) => {
+			if (draft) return next();
 			if (req.query.client !== "omniview") {
 				res.status(404).json({ error: "Not found" });
 				return;
@@ -324,6 +362,14 @@ function startFace(face) {
 			const instance = face.instances.find(
 				(candidate) => candidate.id === req.params.instanceId
 			);
+
+			// Nothing runs for a face that isn't made yet: a widget of one
+			// says so, as a widget whose module failed would, so a theme
+			// needs nothing of its own for it
+			if (draft && instance) {
+				res.json(toBlocksEnvelope(problemEnvelope(ownLabel(instance) || instance.module, "Shows once the face is made")));
+				return;
+			}
 
 			if (!instance) {
 				res.status(404).json({ error: "No such instance on this face" });
@@ -447,6 +493,11 @@ function startFace(face) {
 		// switched later just because the route still exists. Changing an
 		// already-working face's theme is the admin face's job.
 		app.post("/select-theme", (req, res) => {
+			if (draft) {
+				res.status(404).json({ error: "This face isn't made yet" });
+				return;
+			}
+
 			const themes = themeLoader.listThemes();
 
 			const alreadyHasTheme =
@@ -581,10 +632,47 @@ function startFace(face) {
 
 		// Only resolve once the server is genuinely accepting connections
 		const server = app.listen(face.id, () => {
-			runningFaces.set(face.id, { server, face });
-			resolve();
+			(draft ? runningDrafts : runningFaces).set(face.id, { server, face });
+			resolve(draft ? true : undefined);
 		});
+
+		// A draft's port can be taken (something else on the machine):
+		// then there's no draft, rather than OmniCore stopping
+		if (draft) {
+			server.on("error", () => resolve(false));
+		}
 	});
+}
+
+// A draft (see startFace): start one, stop one. Stopping ends its
+// connections without sending its screen anywhere.
+function startDraft(face) {
+	return startFace(face, { draft: true });
+}
+
+function stopDraft(port) {
+	const running = runningDrafts.get(port);
+
+	closeFace(port, true);
+
+	if (!running) {
+		return Promise.resolve(false);
+	}
+
+	runningDrafts.delete(port);
+	draftAsked.delete(port);
+
+	return new Promise((resolve) => {
+		running.server.close(() => resolve(true));
+		if (typeof running.server.closeAllConnections === "function") {
+			running.server.closeAllConnections();
+		}
+	});
+}
+
+// A draft changed: its one screen reloads to show it
+function refreshDraft(port) {
+	if (runningDrafts.has(port)) pushToFace(port, "face-changed", {});
 }
 
 // Keep a running face in step with what's just been saved, and tell any
@@ -642,4 +730,4 @@ function updateFace(id, changes) {
 	return refresh(id);
 }
 
-module.exports = { startFace, stopFace, updateFace, refresh, dataSourceOf, problemEnvelope, NEEDS_UPDATING };
+module.exports = { startFace, stopFace, updateFace, refresh, startDraft, stopDraft, refreshDraft, draftAskedAt, dataSourceOf, problemEnvelope, NEEDS_UPDATING };

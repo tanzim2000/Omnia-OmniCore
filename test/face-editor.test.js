@@ -7,10 +7,11 @@
 // editor.json. It saves their sizes, whether they're hidden, the theme's
 // per-widget settings and their order.
 //
-//   - The page: the face's frame, the list, every widget's settings drawn
-//     by OmniCore with ids of its own, sizes with their shapes, and each
-//     widget's pieces as placeholders (a module that doesn't say what its
-//     pieces are shows as needing an update)
+//   - The page: its top pane, and the panes its script draws (the face's
+//     frame, the list, every widget's Size with each size's shape and
+//     Hidden, the theme's own settings drawn by the page, ids of their
+//     own), each widget's pieces as placeholders (a module that doesn't
+//     say what its pieces are shows as needing an update)
 //   - Save: sizes, Hidden and per-widget settings tidied; the order kept
 //     per theme, and /identity hands it to the theme
 //   - The order is only kept when the theme lets widgets be rearranged
@@ -131,32 +132,50 @@ function dataOf(html) {
 	return JSON.parse(match[1]);
 }
 
+// The panes the editor's script draws from DATA (editor-page.js
+// advancedEditorHtml), as the browser would get them
+function panesOf(data) {
+	const { EDITOR_SCRIPT } = require("../core/editor-page");
+	return new Function(EDITOR_SCRIPT + "; return advancedEditorHtml;")()(data);
+}
+
 test("the page: the face's frame, the list, and each widget's settings", async () => {
 	const page = await get(`/faces/${face.id}/editor`);
 	assert.equal(page.status, 200);
-	assert.ok(page.html.includes('<body class="settings-page editor-page"') || page.html.includes("editor-page"), "a page that doesn't scroll");
-	assert.ok(page.html.includes('class="view-window editor-window"'), "the window");
-	assert.ok(page.html.includes(`class="editor-frame" id="editor-frame" data-port="${face.id}"`), "the face itself, drawn by its theme");
-	assert.ok(page.html.includes('id="editor-list"'), "the list of widgets");
-	assert.ok(page.html.includes('id="editor-player"'), "Play and Pause, since the theme answers them");
-	assert.ok(page.html.includes('id="editor-full"'), "Full screen");
-	assert.ok(page.html.includes('id="editor-tray"'), "a tray for the hidden ones, since the theme offers hiding");
+	assert.ok(page.html.includes("editor-page"), "a page that doesn't scroll");
+	assert.ok(page.html.includes('<div class="editor-shell" id="editor-shell">'));
+	assert.ok(page.html.includes('<header class="segment editor-top">'), "the top pane");
 	assert.ok(page.html.includes('id="save"') && page.html.includes('id="editor-undo"'));
 
-	// One panel per widget, each with OmniCore's fields and ids of its own
-	// (only the page's markup, not its script)
-	const markup = page.html.slice(page.html.indexOf("<body"), page.html.lastIndexOf("<script>"));
-	assert.equal((markup.match(/class="editor-panel" data-panel="/g) || []).length, 3);
-	assert.equal((markup.match(/data-key="size"/g) || []).length, 3);
-	assert.equal((markup.match(/data-key="hidden"/g) || []).length, 3);
-	assert.equal((markup.match(/data-key="glow"/g) || []).length, 3, "the theme's per-widget setting");
-	assert.equal((markup.match(/class="editor-shape" style="--w: 4; --h: 2"/g) || []).length, 3, "each size's button shows its shape");
-	const ids = [...markup.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
-	assert.equal(new Set(ids).size, ids.length, "no two elements share an id");
-	assert.ok(page.html.includes("Move earlier") && page.html.includes("Move later"), "the theme lets widgets be rearranged");
-
+	// The panes, drawn by the editor's script from what the page hands it
 	const data = dataOf(page.html);
-	assert.deepEqual(data.sizes, { Small: 25, Medium: 50, Wide: 100 }, "each size's percentage");
+	assert.equal(data.port, face.id, "the face itself, drawn by its theme");
+	const panes = panesOf(data);
+	assert.ok(panes.includes('class="view-window editor-window"'), "the window");
+	assert.ok(panes.includes('<iframe class="editor-frame" id="editor-frame"'), "the face, in a frame");
+	assert.ok(panes.includes('id="editor-list"'), "the list of widgets");
+	assert.ok(panes.includes('id="editor-player"'), "Play and Pause, since the theme answers them");
+	assert.ok(panes.includes('id="editor-full"'), "Full screen");
+	assert.ok(panes.includes('id="editor-tray"'), "a tray for the hidden ones, since the theme offers hiding");
+	assert.ok(!panes.includes('class="mini" id="editor-undo"'), "Undo is in the top pane here");
+
+	// One panel per widget: its Size and Hidden drawn by the editor, then
+	// the theme's own settings drawn by the page, with ids of their own
+	assert.equal((panes.match(/class="editor-panel" data-panel="/g) || []).length, 3);
+	assert.equal((panes.match(/data-key="size"/g) || []).length, 3);
+	assert.equal((panes.match(/data-key="hidden"/g) || []).length, 3);
+	assert.equal((panes.match(/data-key="glow"/g) || []).length, 3, "the theme's per-widget setting");
+	assert.equal((panes.match(/data-size="Wide" aria-pressed="(true|false)"><span class="editor-shape" style="--w: 4; --h: 2"/g) || []).length, 3, "each size's button shows its shape");
+	const ids = [...(page.html.slice(page.html.indexOf("<body"), page.html.lastIndexOf("<script>")) + panes).matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
+	assert.equal(new Set(ids).size, ids.length, "no two elements share an id");
+	assert.ok(panes.includes("Move earlier") && panes.includes("Move later"), "the theme lets widgets be rearranged");
+
+	assert.deepEqual(data.sizes, [
+		{ name: "Small", percent: 25, shape: [1, 1] },
+		{ name: "Medium", percent: 50, shape: [2, 2] },
+		{ name: "Wide", percent: 100, shape: [4, 2] }
+	], "each size's percentage and shape");
+	assert.equal(data.widgets[0].values.size, "Small", "each widget's settings, as stored");
 	assert.deepEqual(data.answers, ["play", "pause", "try"]);
 	assert.deepEqual(data.widgets.map((widget) => widget.name), ["One", "Two", "Three"]);
 	assert.deepEqual(data.widgets.map((widget) => widget.moduleId), [MODULE, MODULE, OLD_MODULE]);
@@ -208,15 +227,15 @@ test("the order is only kept when the theme lets widgets be rearranged", async (
 	assert.deepEqual(faceStore.findFace(face.id).orders[THEME], before);
 
 	const page = await get(`/faces/${face.id}/editor`);
-	assert.ok(!page.html.includes("Move earlier"), "no moving when the theme doesn't allow it");
 	assert.equal(dataOf(page.html).canOrder, false);
+	assert.ok(!panesOf(dataOf(page.html)).includes("Move earlier"), "no moving when the theme doesn't allow it");
 	writeFixtures();
 });
 
 test("a theme with no sizes: a Size slider, saved as a number", async () => {
 	writeFixtures({ hide: true, order: true, defaultSize: 40 });
 	const page = await get(`/faces/${face.id}/editor`);
-	const markup = page.html.slice(page.html.indexOf("<body"), page.html.lastIndexOf("<script>"));
+	const markup = panesOf(dataOf(page.html));
 	assert.equal((markup.match(/type="range"[^>]*data-key="size"|data-key="size"[^>]*type="range"/g) || []).length, 3, "a slider on each widget");
 	assert.equal(dataOf(page.html).sizes, null, "the theme takes the percentage itself");
 

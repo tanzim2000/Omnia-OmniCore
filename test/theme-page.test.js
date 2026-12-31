@@ -167,7 +167,9 @@ test("live preview: the settings as they'd be saved, without saving them", async
 
 test("live preview: the copy takes settings only from the page holding it, on its own machine", () => {
 	const script = [...faceEvents.CLIENT_SCRIPT.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("\n");
-	const block = script.slice(script.indexOf("if (isPreview) {"), script.indexOf("let everConnected"));
+	const helper = script.slice(script.indexOf("const sameMachine"), script.indexOf("// THE ADVANCED EDITOR'S LINE"));
+	assert.ok(helper.length > 50, "the same-machine check");
+	const block = helper + script.slice(script.indexOf("if (isPreview) {"), script.indexOf("let everConnected"));
 
 	let listen = null;
 	const heard = [];
@@ -199,6 +201,19 @@ test("live preview: the copy takes settings only from the page holding it, on it
 	message("http://192.168.1.20:3000", parent, { type: "something-else", themeConfig: {} });
 	message("http://192.168.1.20:3000", parent, { type: "omnicore:preview-settings", themeConfig: "nope" });
 	assert.equal(heard.length, 1, "nothing from anywhere else, or anything else");
+
+	// In a Codespace every port has a host of its own: the same Codespace
+	// is the same machine, another one isn't
+	const codespace = { ...page, location: { hostname: "omnia-x1-4001.app.github.dev" }, omniPreviewSettings: undefined };
+	codespace.window = codespace;
+	heard.length = 0;
+	vm.createContext(codespace);
+	vm.runInContext("const isPreview = true;\n" + block, codespace);
+	message("https://omnia-x1-3000.app.github.dev", parent, { type: "omnicore:preview-settings", themeConfig: settings });
+	assert.equal(heard.length, 1, "the Settings page from the same Codespace");
+	message("https://someone-else-3000.app.github.dev", parent, { type: "omnicore:preview-settings", themeConfig: settings });
+	message("https://omnia-x1-3000.app.github.dev.evil.example", parent, { type: "omnicore:preview-settings", themeConfig: settings });
+	assert.equal(heard.length, 1, "nothing from another Codespace or a look-alike");
 });
 
 test("compact: help behind an ⓘ, a switch on its name's line, buttons for a few short choices", async () => {

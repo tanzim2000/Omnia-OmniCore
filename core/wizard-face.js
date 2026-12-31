@@ -31,6 +31,15 @@
 // Each step is drawn afresh (draw()), so draw() keeps every list where it
 // was scrolled to while the step stays the same kind, and on a module's
 // settings scrolls On this face to the one being set up.
+//
+// ARRANGE (since 2.1.0). When the theme can be edited (its editor.json),
+// a step before Review shows the face being made in the Advanced Editor
+// (editor-page.js), drawn by its theme: its widgets' sizes, which are
+// hidden and their order are set there, not on each widget's step. The
+// theme needs a face to draw, so the wizard asks for a draft of it
+// (face-drafts.js): only in memory, on the port the face will get, with
+// nothing run and nothing written. It closes at Finish, at Cancel, when
+// the tab goes, or after a while left alone.
 
 const { attachBackdropRoute } = require("./backdrop");
 const { ICON_LINK, attachIconRoute } = require("./icon");
@@ -51,6 +60,8 @@ const { readSettings } = require("./settings-store");
 const { portLinkScript, escapeHtml, WIZARD_PORT } = require("./face-links");
 const { uiStyles, styleTag, DIALOG_SCRIPT, CONTROLS_SCRIPT } = require("./ui-theme");
 const { ASK_FIRST_SCRIPT } = require("./ask-first");
+const { EDITOR_SCRIPT } = require("./editor-page");
+const faceDrafts = require("./face-drafts");
 
 // Only what's specific to the wizard. Everything else — glass buttons,
 // segments, inputs, the colour variables, the dock, the lists — comes from
@@ -121,11 +132,17 @@ function startWizardFace() {
 	// Dashboard's POST /faces, and Getting Started's First dashboard step
 	// (getting-started-page.js). Resolves to the face, or { error }.
 	async function createDashboard(given) {
-		const { name, title, theme, instances, themeConfig } = given || {};
+		const { name, title, theme, instances, themeConfig, order, draft } = given || {};
 
 		// A face cannot exist without a theme
 		if (!theme) {
 			return { error: "A theme is required" };
+		}
+
+		// The draft of this face (Arrange) goes first: its port is the one
+		// the face is about to get
+		if (typeof draft === "string") {
+			await faceDrafts.closeDraft(draft);
 		}
 
 		const installed = listModules();
@@ -180,6 +197,20 @@ function startWizardFace() {
 			face.themeConfigs = { [theme]: clean };
 		}
 
+		// The order the widgets were arranged in (Arrange), by their
+		// places in the wizard, as the face's order for this theme
+		const editor = themeLoader.readEditor(theme);
+		if (editor && editor.order && Array.isArray(order)) {
+			const ids = order
+				.map((place) => /^wizard-instance-(\d+)$/.exec(String(place)))
+				.map((match) => match && face.instances[Number(match[1])])
+				.filter(Boolean)
+				.map((instance) => instance.id);
+
+			const arranged = faceStore.updateLayout(face.id, theme, null, ids);
+			if (arranged) face.orders = arranged.orders;
+		}
+
 		// Wait until the face's server is genuinely accepting connections
 		// before responding, so the browser never redirects too early
 		await startFace(face);
@@ -195,6 +226,19 @@ function startWizardFace() {
 
 		return face;
 	}
+
+	// Arrange's draft of the face being made (face-drafts.js): opened, or
+	// changed when the wizard already has one, and closed. Closing is a
+	// POST too, so a tab going away can still say so (sendBeacon).
+	app.post("/drafts", async (req, res) => {
+		const draft = await faceDrafts.openDraft(req.body);
+		res.status(draft.error ? 400 : 200).json(draft);
+	});
+
+	app.post("/drafts/:token/close", async (req, res) => {
+		await faceDrafts.closeDraft(req.params.token);
+		res.json({ closed: true });
+	});
 
 	app.post("/faces", async (req, res) => {
 		const face = await createDashboard(req.body);
@@ -306,8 +350,15 @@ function renderWizard(data) {
 		const NEXT_NUMBER = ${JSON.stringify(data.nextNumber)};
 
 		// Everything the wizard is building, held here and only sent to the
-		// server at Finish. Cancel simply throws this away.
-		const face = { name: "", title: "", theme: null, instances: [], themeConfig: {} };
+		// server at Finish. Cancel simply throws this away. \`order\` is the
+		// order Arrange put the widgets in, by their places in the list.
+		const face = { name: "", title: "", theme: null, instances: [], themeConfig: {}, order: null };
+
+		// Arrange's draft of the face (face-drafts.js), once asked for:
+		// { token, port, widgets, asked }, and the editor on it while
+		// Arrange is showing
+		let draft = null;
+		let arranging = null;
 
 		function selectedTheme() {
 			return THEMES.find(function (t) { return t.id === face.theme; });
@@ -323,19 +374,27 @@ function renderWizard(data) {
 			return 2 + face.instances.length;
 		}
 
-		// step 0        name and theme
-		// step 1        pick modules
-		// step 2..n+1   one settings page per picked module
-		// step n+2      review
-		let step = 0;
+		// Arrange only exists for a theme that can be edited, with widgets
+		// to arrange
+		function hasArrangeStep() {
+			const theme = selectedTheme();
+			return Boolean(theme && theme.editor && face.instances.length);
+		}
+
+		function arrangeStep() {
+			return themeStep() + (hasThemeStep() ? 1 : 0);
+		}
 
 		// step 0            name, title, theme
 		// step 1            pick modules
 		// step 2..n+1       one settings page per picked module
 		// step n+2          theme settings, if the theme has any
+		// then              Arrange, if the theme can be edited
 		// last              review
+		let step = 0;
+
 		function lastStep() {
-			return face.instances.length + 2 + (hasThemeStep() ? 1 : 0);
+			return arrangeStep() + (hasArrangeStep() ? 1 : 0);
 		}
 
 		function moduleById(id) {
@@ -352,6 +411,10 @@ function renderWizard(data) {
 		// Getting Started's first dashboard (core/widget-form.js), which
 		// brings the widget types, Info order and the city search with it
 		${WIDGET_FORM_SCRIPT}
+
+		// The Advanced Editor, for Arrange: the same code as in Settings
+		// (core/editor-page.js)
+		${EDITOR_SCRIPT}
 
 		const form = widgetForm({
 			modules: MODULES,
@@ -409,6 +472,8 @@ function renderWizard(data) {
 				const instance = face.instances[step - 2];
 				if (instance) form.capture(document.getElementById("content"), instance);
 			}
+
+			// Arrange keeps everything as it goes (keepArrangement)
 		}
 
 		// ---- the steps ----
@@ -547,6 +612,123 @@ function renderWizard(data) {
 			"</div>";
 		}
 
+		// ---- Arrange ----
+
+		// The widgets' places, in the order Arrange put them: every widget
+		// once, a new one at the end
+		function arrangedOrder() {
+			const count = face.instances.length;
+			const out = [];
+			for (const place of face.order || []) {
+				if (place >= 0 && place < count && out.indexOf(place) === -1) out.push(place);
+			}
+			for (let place = 0; place < count; place++) {
+				if (out.indexOf(place) === -1) out.push(place);
+			}
+			return out;
+		}
+
+		// What the draft is made from; a change to any of it (back on an
+		// earlier step) asks for the draft again
+		function draftAsked() {
+			return JSON.stringify({
+				name: face.name,
+				title: face.title,
+				theme: face.theme,
+				themeConfig: face.themeConfig,
+				instances: face.instances.map(function (instance) {
+					return { module: instance.module, label: instance.label, config: instance.config };
+				})
+			});
+		}
+
+		// Every change in the editor, kept with the rest
+		function keepArrangement(state) {
+			face.order = state.order.map(function (id) { return Number(id.replace("wizard-instance-", "")); });
+			for (const id in state.values) {
+				const instance = face.instances[Number(id.replace("wizard-instance-", ""))];
+				if (instance) instance.themeConfig = Object.assign({}, state.values[id]);
+			}
+		}
+
+		function stopArranging() {
+			if (arranging) arranging.stop();
+			arranging = null;
+		}
+
+		function closeDraft(beacon) {
+			if (!draft) return;
+			const address = "/drafts/" + encodeURIComponent(draft.token) + "/close";
+			draft = null;
+			if (beacon && navigator.sendBeacon) navigator.sendBeacon(address);
+			else fetch(address, { method: "POST", keepalive: true }).catch(function () {});
+		}
+
+		// The panes, with the face being made in the middle once its draft
+		// is ready
+		function renderArrangeStep() {
+			return '<div class="editor-shell wizard-arrange" id="arrange">' +
+				'<main class="view-window editor-window"><p class="editor-wait">Getting the face ready…</p></main>' +
+			"</div>";
+		}
+
+		async function startArranging() {
+			const shown = step;
+			const theme = selectedTheme();
+			const asked = draftAsked();
+
+			if (!draft || draft.asked !== asked) {
+				try {
+					const body = Object.assign({}, face, { token: draft ? draft.token : undefined });
+					const response = await fetch("/drafts", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify(body)
+					});
+					const answer = await response.json();
+					if (!response.ok || answer.error) throw new Error(answer.error);
+					draft = { token: answer.token, port: answer.port, widgets: answer.widgets, asked: asked };
+				} catch (error) {
+					if (step === shown) {
+						document.querySelector(".editor-wait").textContent = "Couldn't show the face. You can still go on and arrange it later.";
+					}
+					return;
+				}
+			}
+
+			// Moved on meanwhile
+			if (step !== shown || stepKind() !== "arrange") return;
+
+			const order = arrangedOrder();
+			const data = Object.assign({}, theme.editor, {
+				port: draft.port,
+				undoInList: true,
+				order: order.map(function (place) { return "wizard-instance-" + place; }),
+				widgets: face.instances.map(function (instance, place) {
+					const module = moduleById(instance.module);
+					const values = Object.assign({}, theme.instanceDefaults, instance.themeConfig);
+					const pieces = draft.widgets[place] || { total: 1, content: [] };
+					return {
+						id: "wizard-instance-" + place,
+						name: shownLabel(instance),
+						module: module.name,
+						moduleId: instance.module,
+						total: pieces.total,
+						content: pieces.content,
+						values: values,
+						panel: (theme.editor.perWidget || []).map(function (field) {
+							return form.fieldHtml(field, values[field.key], "theme", "w" + place + "-");
+						}).join("")
+					};
+				})
+			});
+
+			const root = document.getElementById("arrange");
+			root.innerHTML = advancedEditorHtml(data);
+			form.wire(root);
+			arranging = advancedEditor(data, { changed: keepArrangement });
+		}
+
 		// The review, in Create Dashboard's two boxes: the face itself, and
 		// its modules (side by side on a landscape screen, .wizard-split)
 		function renderReviewStep() {
@@ -600,6 +782,9 @@ function renderWizard(data) {
 			if (hasThemeStep() && step === themeStep()) {
 				return ["Theme", "How this face should look."];
 			}
+			if (hasArrangeStep() && step === arrangeStep()) {
+				return ["Arrange", "Size, hide and arrange the widgets, on the face itself."];
+			}
 
 			return ["Configure", "Set up each module in turn."];
 		}
@@ -612,6 +797,7 @@ function renderWizard(data) {
 			if (step === 1) return "pick";
 			if (step === lastStep()) return "review";
 			if (hasThemeStep() && step === themeStep()) return "theme";
+			if (hasArrangeStep() && step === arrangeStep()) return "arrange";
 			return "settings";
 		}
 
@@ -628,6 +814,9 @@ function renderWizard(data) {
 		}
 
 		function draw() {
+			// Arrange's editor is drawn afresh with its step, like any
+			stopArranging();
+
 			const heading = headingFor();
 			const kind = stepKind();
 			const kept = kind === drawnKind ? scrollsNow() : [];
@@ -644,6 +833,7 @@ function renderWizard(data) {
 			else if (step === 1) content = renderPickStep();
 			else if (step === lastStep()) content = renderReviewStep();
 			else if (hasThemeStep() && step === themeStep()) content = renderThemeStep();
+			else if (kind === "arrange") content = renderArrangeStep();
 			else content = renderSettingsStep();
 
 			document.getElementById("content").innerHTML = content;
@@ -672,6 +862,8 @@ function renderWizard(data) {
 			document.getElementById("back").hidden = step === 0;
 			document.getElementById("next").textContent =
 				step === lastStep() ? "Finish" : "Next";
+
+			if (kind === "arrange") startArranging();
 		}
 
 		window.addInstance = function (moduleId) {
@@ -723,6 +915,13 @@ function renderWizard(data) {
 		window.removeInstance = function (index) {
 			face.instances.splice(index, 1);
 
+			// Arrange's order is by place too: the rest move up one
+			if (face.order) {
+				face.order = face.order
+					.filter(function (place) { return place !== index; })
+					.map(function (place) { return place > index ? place - 1 : place; });
+			}
+
 			// Instances are referred to by position until the face is saved,
 			// so removing one shifts every reference after it. Clearing is
 			// better than silently pointing at the wrong module.
@@ -749,7 +948,11 @@ function renderWizard(data) {
 			omniGo(faceUrl(3000) + "/marketplace");
 		}
 
+		// The tab going (closed, or away to another page) closes the draft
+		window.addEventListener("pagehide", function () { closeDraft(true); });
+
 		document.getElementById("cancel").addEventListener("click", function () {
+			closeDraft(false);
 			// Nothing has been written, so there's nothing to undo. "/"
 			// used to be the target, but that's this face's own root,
 			// which has no route at all -- the wizard only ever
@@ -788,11 +991,18 @@ function renderWizard(data) {
 			this.textContent = "Creating…";
 
 			try {
+				// The draft is closed by the server, just before the face
+				// takes its port
+				const made = Object.assign({}, face, {
+					order: hasArrangeStep() ? arrangedOrder().map(function (place) { return "wizard-instance-" + place; }) : undefined,
+					draft: draft ? draft.token : undefined
+				});
 				const response = await fetch("/faces", {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(face)
+					body: JSON.stringify(made)
 				});
+				draft = null;
 
 				if (!response.ok) throw new Error();
 

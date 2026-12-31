@@ -187,6 +187,9 @@ function readEditor(themeId) {
 	};
 }
 
+// What Hidden says it does, wherever it's drawn
+const HIDDEN_HELP = "Keeps it running without putting it on screen.";
+
 // The settings each widget gets in this theme, as fields OmniCore's forms
 // already draw: its size (its sizes by name, or a Size slider for a
 // percentage), whether it's hidden (when the theme offers hiding), then
@@ -206,7 +209,7 @@ function widgetFields(editor) {
 			label: "Hidden",
 			type: "boolean",
 			default: false,
-			help: "Keeps it running without putting it on screen."
+			help: HIDDEN_HELP
 		});
 	}
 
@@ -231,4 +234,4 @@ function percentFor(editor, themeConfig) {
 	return Number.isFinite(own) ? Math.max(1, Math.min(100, own)) : editor.defaultSize;
 }
 
-module.exports = { readEditor, widgetFields, percentFor, RESERVED, ANSWERS };
+module.exports = { readEditor, widgetFields, percentFor, RESERVED, ANSWERS, HIDDEN_HELP };

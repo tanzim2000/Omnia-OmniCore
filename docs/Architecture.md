@@ -194,7 +194,8 @@ until the Marketplace puts something in them.
 | `widget-types.js`          | Widget types: a module offering more than one shape for its data. Reads and checks the declarations, the `widgets` tags, and draws the picker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `theme-loader.js`          | Finds themes, reads their manifest, settings and `editor.json` (through `editor-file.js`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `editor-file.js`           | A theme's `editor.json`: checked (a wrong file is logged and counts as none), turned into each widget's settings, and each widget's percentage worked out from its size. |
-| `editor-page.js`           | The Advanced Editor's page: the theme's own page drawing the face in a view window, with the list, the picked widget's settings and the hidden ones around it, to size, hide and rearrange its widgets. |
+| `editor-page.js`           | The Advanced Editor: the theme's own page drawing the face in a view window, with the list, the picked widget's settings and the hidden ones around it, to size, hide and rearrange its widgets. One script for Settings' page and Create Dashboard's Arrange step (`EDITOR_SCRIPT`), and each widget's pieces as placeholders (`widgetPlaceholders`). |
+| `face-drafts.js`           | A face before it's made: Create Dashboard's draft of the face for Arrange, held in memory and served on the port the face will get, with nothing run and nothing written. |
 | `envelope.js`              | Normalises whatever a module returned into content blocks. Swaps image URLs for proxy paths.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `icon.js`                  | The browser tab's icon, the same on every page and port: `ICON_LINK` in every page's head, `attachIconRoute` on every server (`/favicon.svg`, and `/favicon.ico` for pages that name none). The picture is `core/favicon.svg`, a stand-in until OmniCore has its own. |
 | `image-proxy.js`           | Fetches images on the display's behalf so a display only ever talks to your server.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -1267,16 +1268,25 @@ its own; without it every widget gets a Size slider, saved as a number from
 lists what the theme's page answers in the editor besides drawing itself.
 
 The theme says what can be edited; OmniCore draws every control for it,
-the same in every theme. In Settings that's **the Advanced Editor**
-(`/faces/:id/editor`, `core/editor-page.js`, reached by clicking the copy
-of the face on its theme page). **The theme draws itself in it**: the
-middle is a view window with the theme's own page, opened with
-`?omnicore-edit` (OmniCore marks it `<html data-omnicore-edit>`). Floating
-panes sit around it: Back, Undo and Save on top; the widgets in their order
-on the left, as Info order rows to drag or move with the arrows (when the
-theme allows `order`); the picked widget's controls on the right (its Size,
-Hidden when the theme offers hiding, then its per-widget settings, drawn as
-any settings are); the hidden ones along the bottom.
+the same in every theme: **the Advanced Editor** (`core/editor-page.js`).
+It's in two places, from the same code (`EDITOR_SCRIPT`: the panes drawn
+from one set of data, `advancedEditorHtml`, and made to work,
+`advancedEditor`):
+
+- **Settings**: `/faces/:id/editor`, reached by clicking the copy of the
+  face on its theme page. Back, Undo and Save sit in a pane on top.
+- **Create Dashboard**: its Arrange step, after the theme's settings and
+  before Review, for a theme with an `editor.json` (below).
+
+**The theme draws itself in it**: the middle is a view window with the
+theme's own page, opened with `?omnicore-edit` (OmniCore marks it
+`<html data-omnicore-edit>`). Floating panes sit around it: the widgets in
+their order on the left, as Info order rows to drag or move with the
+arrows (when the theme allows `order`); the picked widget's controls on
+the right (its Size, the theme's sizes as buttons with their shapes or a
+slider, and Hidden when the theme offers hiding, both drawn by the editor
+itself, then its per-widget settings, drawn by the page as any settings
+are); the hidden ones along the bottom.
 
 OmniCore never models how a theme lays anything out. It talks to the page
 over a `MessageChannel` it hands the frame (`{ type: "omnicore:edit" }`),
@@ -1292,15 +1302,42 @@ which OmniCore's client script turns into `window.omniEdit`
 | `picked`| from theme | A click on an element marked `data-omni-widget="<id>"`; sent by OmniCore's script, not the theme. |
 
 Nothing is called for real data in the editor: each module's pieces arrive
-as placeholders of their types, so a module is never asked for anything.
-Save stores every widget's values under the theme's key and the order in
-`face.orders[themeId]`, so each theme keeps its own. A widget's own page
-says what it is in the theme and goes to the editor; it no longer saves the
-theme's part. In the setup wizards the controls are, for now, the "In
-<theme>" part of each widget's step. They come back through `/identity` as
+as placeholders of their types (`widgetPlaceholders`), so a module is never
+asked for anything. Save stores every widget's values under the theme's key
+and the order in `face.orders[themeId]`, so each theme keeps its own. A
+widget's own page says what it is in the theme and goes to the editor; it
+no longer saves the theme's part. They come back through `/identity` as
 each instance's `themeConfig` (`size`, `hidden` and the theme's keys), with
 the instances in the face's order for that theme (`instancesInOrder` in
 `face-store.js`).
+
+The page's address for the face's port is worked out in the browser, as
+every cross-port link is (`face-links.js`), and the face's page takes the
+line only from the page holding it on the same machine: the same host, or
+in a Codespace, where every port has a host of its own, the same Codespace
+(`sameMachine` in the client script; the theme page's live preview uses it
+too).
+
+**Create Dashboard's Arrange step.** The wizard commits nothing until
+Finish, so there's no face yet for the theme to draw. It asks for a
+**draft** of it (`core/face-drafts.js`, `POST 3999/drafts`): a face object
+held only in memory, served by `face-loader.js` (`startDraft`) on the port
+the face will get, which `face-store.js` holds meanwhile (`holdPort`) so no
+other face is given it. Its widgets are named `wizard-instance-0`,
+`wizard-instance-1`... by their places in the wizard, the names a theme
+setting that names a widget already uses there. Nothing runs and nothing is
+written for it: `/api` answers every widget with "Shows once the face is
+made" without calling its module, and there's no `/select-theme` and no
+notification settings. Coming back to Arrange with something changed asks
+again with the draft's token: the same draft changes on the same port, and
+its frame reloads. Finish sends the token and the arranged order; the draft
+is closed just before the face is made, so the face takes its port, and the
+order is saved as the face's for that theme. Cancel and the tab going
+(`pagehide`, `sendBeacon` to `POST 3999/drafts/:token/close`) close it too,
+and a draft nothing has asked anything of for 20 minutes is closed; at most
+four are open at once. A widget's own step in the wizards has no theme part
+any more; Getting Started's first dashboard starts every widget at the
+theme's defaults.
 
 - **No `editor.json`**: the theme isn't editable. No size field appears,
   it lays everything out itself, and it asks with `?percent=`.

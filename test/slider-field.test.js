@@ -232,7 +232,8 @@ test("the admin face draws it on a widget's page and a face's theme page", async
 	assert.equal(widget.status, 200);
 	assert.ok(widget.html.includes('data-key="speed" data-scope="module" data-type="slider" value="25"'), "the module's, at its default");
 	const editor = await get(ADMIN, `/faces/${face.id}/editor`);
-	assert.ok(editor.html.includes('data-key="spin" data-scope="theme" data-type="slider" value="80"'), "and the theme's for the widget, in the face editor");
+	const data = JSON.parse(editor.html.match(/const DATA = (\{.*\});/)[1]);
+	assert.ok(data.widgets[0].panel.includes('data-key="spin" data-scope="theme" data-type="slider" value="80"'), "and the theme's for the widget, in the Advanced Editor");
 	assert.ok(widget.html.includes('<span style="--at:50%">Slow</span>'));
 
 	const themePage = await get(ADMIN, `/faces/${face.id}/theme`);

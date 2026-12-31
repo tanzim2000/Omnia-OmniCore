@@ -54,6 +54,21 @@ const CLIENT_SCRIPT = `<script>
 			isPreview || isEdit ? "/events?client=preview" : isOmniView ? "/events?client=omniview" : "/events"
 		);
 
+		// A message from the page holding this one, on the same machine:
+		// the same host on another port, or, in a Codespace, where every
+		// port has a host of its own (name-3000.app.github.dev), the same
+		// Codespace
+		const sameMachine = function (event) {
+			let from = null;
+			try { from = new URL(event.origin); } catch (error) { return false; }
+			if (event.source !== window.parent) return false;
+			if (from.hostname === location.hostname) return true;
+			const codespace = /^(.*)-\\d+(\\.app\\.github\\.dev)$/;
+			const theirs = from.hostname.match(codespace);
+			const ours = location.hostname.match(codespace);
+			return Boolean(theirs && ours && theirs[1] === ours[1] && theirs[2] === ours[2]);
+		};
+
 		// THE ADVANCED EDITOR'S LINE TO THE THEME (since 2.1.0). The editor
 		// page hands over a MessagePort once the page has loaded, and
 		// everything between them goes through it. The theme never sees
@@ -128,9 +143,7 @@ const CLIENT_SCRIPT = `<script>
 			};
 
 			window.addEventListener("message", function (event) {
-				let from = null;
-				try { from = new URL(event.origin); } catch (error) { return; }
-				if (event.source !== window.parent || from.hostname !== location.hostname) return;
+				if (!sameMachine(event)) return;
 				if (!event.data || event.data.type !== "omnicore:edit" || !event.ports || !event.ports[0]) return;
 
 				if (port) port.close();
@@ -160,9 +173,7 @@ const CLIENT_SCRIPT = `<script>
 		// kept in window.omniPreviewSettings for a theme that starts late.
 		if (isPreview) {
 			window.addEventListener("message", function (event) {
-				let from = null;
-				try { from = new URL(event.origin); } catch (error) { return; }
-				if (event.source !== window.parent || from.hostname !== location.hostname) return;
+				if (!sameMachine(event)) return;
 
 				const data = event.data;
 				if (!data || data.type !== "omnicore:preview-settings") return;
@@ -273,7 +284,10 @@ function attachEvents(app, face) {
 // The face is being deleted: tell every screen showing it, so each goes
 // to the welcome face, then end their connections. Without ending them,
 // the face's server couldn't close: an open stream keeps it alive.
-function closeFace(faceId) {
+//
+// `quietly` ends them without a word: a draft of a face (face-drafts.js)
+// closing, whose only screen is Create Dashboard's own frame.
+function closeFace(faceId, quietly) {
 	const listeners = connections.get(faceId);
 
 	if (!listeners) {
@@ -283,7 +297,7 @@ function closeFace(faceId) {
 	const count = listeners.size;
 
 	for (const listener of listeners) {
-		listener.res.write("event: face-deleted\ndata: {}\n\n");
+		if (!quietly) listener.res.write("event: face-deleted\ndata: {}\n\n");
 		listener.res.end();
 	}
 

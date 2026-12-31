@@ -477,13 +477,16 @@ test("admin: the picker sits at the top, and fields say which widget types they'
 	assert.ok(fieldTag(html, "days").includes('data-widgets="agenda-view"'));
 	assert.ok(!fieldTag(html, "source").includes("data-widgets"), "an \"all\" field is never hidden");
 
-	// The theme's fields are all there (in the face editor, since 2.1.0),
-	// and none of them can be hidden by a picker: the tag the theme tried
-	// to give one is gone
+	// The theme's per-widget fields are all there (in the Advanced Editor,
+	// since 2.1.0, which draws its Size itself), and none of them can be
+	// hidden by a picker: the tag the theme tried to give one is gone
 	const editor = await adminPage(`/faces/${face.id}/editor`);
-	for (const key of ["size", "monthSize", "broken"]) {
-		assert.ok(fieldTag(editor, key), `the theme's ${key} is in the editor`);
-		assert.ok(!fieldTag(editor, key).includes("data-widgets"), `the theme's ${key} isn't tied to a widget type`);
+	const data = JSON.parse(editor.match(/const DATA = (\{.*\});/)[1]);
+	assert.ok(data.sizes.length, "the sizes, for the editor to draw");
+	for (const key of ["monthSize", "broken"]) {
+		const panel = data.widgets[0].panel;
+		assert.ok(fieldTag(panel, key), `the theme's ${key} is in the editor`);
+		assert.ok(!fieldTag(panel, key).includes("data-widgets"), `the theme's ${key} isn't tied to a widget type`);
 	}
 	assert.ok(!html.includes('data-key="untagged"'), "a dropped module field never reaches the form");
 

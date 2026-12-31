@@ -676,9 +676,8 @@ your theme ever writing anything, and it makes your face editable in the
 | `perWidget`   | Settings you offer on every widget, declared like any setting (a colour, say). They can't be called `size` or `hidden`.      |
 | `answers`     | What your page answers in the Advanced Editor besides drawing itself: `"play"`, `"pause"`, `"show"`, `"try"` (below). Left out: none. |
 
-In the setup wizards, for now, these are part of each widget's settings,
-under a heading naming your theme. Each instance gets its own values, which
-arrive as `instance.themeConfig` in `/identity`: `size` (one of your names, or a number), `hidden` (`true`
+Each instance gets its own values, which arrive as `instance.themeConfig`
+in `/identity`: `size` (one of your names, or a number), `hidden` (`true`
 or `false`) and your keys. **`/identity` lists the instances in the face's
 order** for your theme, as the editor saved it, so draw them in the order
 you're given. A module that doesn't want a widget by default (a wallpaper
@@ -703,8 +702,9 @@ on one of your fields means nothing and is ignored.
 
 ### In the Advanced Editor -- your page draws the face
 
-The Advanced Editor (click the copy of the face on its theme page) shows
-**your own page**, drawing the face, in a window in the middle. Around it
+The Advanced Editor (click the copy of the face on its theme page, or
+Create Dashboard's Arrange step, before Review) shows **your own page**,
+drawing the face, in a window in the middle. Around it
 OmniCore puts the list of widgets (to rearrange, when you allow `order`),
 the picked widget's settings (its size, Hidden and your per-widget
 settings) and the hidden ones. OmniCore never knows how your theme lays
@@ -717,8 +717,8 @@ anything runs:
 const editing = document.documentElement.hasAttribute("data-omnicore-edit");
 ```
 
-In the editor, don't call `/api`. Everything comes from `window.omniEdit`,
-which OmniCore's script gives your page:
+In the editor, don't call `/api` for your widgets. Everything comes from
+`window.omniEdit`, which OmniCore's script gives your page:
 
 ```js
 omniEdit.on("draw", ({ widgets, order, picked }) => {
@@ -762,6 +762,15 @@ A theme that doesn't answer `try` takes everything. An answer that doesn't
 come in a moment counts as yes, so a slow page never holds the editor up.
 Without `play` and `pause` there are no buttons under the face; without
 `show` Previous and Next are left out.
+
+**In Create Dashboard the face isn't made yet.** Your page draws a draft
+of it, on the port the face will get, and nothing about it is saved until
+Finish. `/identity` works as always, with the theme settings picked so far;
+its widgets are called `wizard-instance-0`, `wizard-instance-1`... by their
+places in the wizard, which is also what a setting of yours that names a
+widget holds there. Nothing runs for a draft: `/api` answers each widget
+with a line saying it shows once the face is made. Draw what you can (your
+wallpaper, say) and carry on without the rest.
 
 ---
 

@@ -299,7 +299,12 @@ function cleanConfig(themeId, values) {
 // isn't editable
 function readEditor(themeId) {
 	if (!themeId) return null;
-	return editorFile.readEditor(themeId);
+	const editor = editorFile.readEditor(themeId);
+
+	// The same fields on every widget, whatever widget type its module
+	// shows: a widget-type tag on one of the theme's is dropped
+	if (editor) editor.perWidget = withoutWidgetTags(editor.perWidget);
+	return editor;
 }
 
 // What a theme wants configured for each widget: its size, whether it's

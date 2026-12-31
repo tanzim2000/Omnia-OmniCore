@@ -1866,14 +1866,20 @@ function settingsPagesCss() {
 	   .editor-row-name; .chosen when picked, .off when hidden, and .refused when it's
 	   dragged where the theme won't take it, which says so); on the right
 	   .editor-panel-pane, the picked widget's .editor-panel (.editor-picked,
-	   .editor-module, its settings, a size's button with a box of its shape,
-	   .editor-shape, --w by --h cells, and .editor-move) or .editor-none; along
+	   .editor-module, its Size as .editor-sizes, each size's button with a
+	   box of its shape, .editor-shape, --w by --h cells, its settings, and
+	   .editor-move) or .editor-none; along
 	   the bottom .editor-hidden-pane, the hidden ones (.editor-tray,
 	   .editor-chip, .editor-empty). Under the face, .editor-player: Play or
 	   Pause (.editor-play) between Previous and Next. Full screen
 	   (.editor-full) sits in the window's corner. A rearranged row slides
 	   by --shift; the dragged one follows --drag-y. Narrow screens stack
 	   it all, and the page scrolls.
+
+	   In Create Dashboard's Arrange step (.wizard-arrange) the same panes
+	   fill the step, between the wizard's heading and its dock: no top
+	   pane (Undo sits by the list), and .editor-wait in the window until
+	   the face is ready.
 	   --------------------------------------------------------------- */
 	.view-window {
 		position: relative;
@@ -2032,9 +2038,10 @@ function settingsPagesCss() {
 	.editor-module { color: var(--fg-muted); font-size: 0.85em; }
 	.editor-move { margin: 0.9em 0 0; }
 	.editor-panel .field:last-child { margin-bottom: 0; }
-	.editor-panel [data-choice]:disabled { opacity: 0.35; cursor: not-allowed; }
-	.editor-panel .setting-choices:has(.editor-shape) { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.5em, 1fr)); }
-	.editor-panel .tab-btn:has(.editor-shape) {
+	.editor-panel [data-choice]:disabled,
+	.editor-panel [data-size]:disabled { opacity: 0.35; cursor: not-allowed; }
+	.editor-sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.5em, 1fr)); }
+	.editor-sizes .tab-btn {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -2065,7 +2072,31 @@ function settingsPagesCss() {
 	.editor-chip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg), var(--glow); }
 	.editor-empty { margin: 0; color: var(--fg-muted); font-size: 0.9em; }
 
+	.editor-shell.wizard-arrange {
+		position: relative;
+		inset: auto;
+		z-index: auto;
+		flex: 1 1 auto;
+		min-width: 0;
+		min-height: 0;
+		padding: 0;
+		grid-template-rows: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"list window panel"
+			"hidden hidden hidden";
+	}
+	.editor-wait {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		margin: 0;
+		color: var(--fg-muted);
+	}
+
 	@media (max-width: 1100px), (orientation: portrait) {
+		.editor-shell.wizard-arrange { grid-template-rows: none; grid-template-areas: "window" "panel" "list" "hidden"; }
 		body.editor-page { overflow: auto; }
 		.editor-shell {
 			position: static;
