@@ -6,9 +6,11 @@
 //
 //     module.exports = async function (config, count, omni) { ... }
 //
-// `count` (since 2.1.0, in place of richness) is how many pieces the tile
-// has room for: a whole number, or Infinity for everything. See
-// core/priority.js.
+// `count` (since 2.1.0, in place of richness) is how many of its pieces
+// the widget shows: a whole number, worked out by OmniCore from the
+// widget's size (a percentage of the pieces the module declared in its
+// Info order) the same way for every module. `omni.pieces` says which
+// pieces that covers, by name, in the user's order. See core/pieces.js.
 //
 // This is deliberately the opposite of letting a module `require` its way
 // into core/. Three things follow from it, and all three matter once
@@ -73,7 +75,9 @@ function forgetRemovedMemories(faceId, keepIds) {
 //
 //   1   the first version
 //   2   2.1.0: a module is called with a count, not a richness, and
-//       visible() and share() are gone
+//       visible() and share() are gone; it says what its pieces are in
+//       its Info order (core/pieces.js), and `pieces` names the ones a
+//       call is for
 const API_VERSION = 2;
 
 // Build the object handed to one module call.
@@ -87,9 +91,16 @@ const API_VERSION = 2;
 // only reason they're needed at all is `storage` below, which has to be
 // pointed at that exact instance's own file and no other. Everything
 // else this object hands out is already instance-agnostic.
-function makeModuleApi(faceId, instanceId) {
+function makeModuleApi(faceId, instanceId, call) {
 	return {
 		version: API_VERSION,
+
+		// The pieces this call is for, by name, in the user's Info order:
+		// as many as `count`, a list piece as many times as it's wanted
+		// (["Temperature", "Condition"], or ["Events", "Events", "Events"]).
+		// Empty when OmniCore isn't asking for content (a background
+		// module's start, a tap). See core/pieces.js.
+		pieces: Array.isArray(call && call.pieces) ? call.pieces.slice() : [],
 
 		// Fetch a URL through OmniCore's shared cache.
 		//

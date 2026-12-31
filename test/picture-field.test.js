@@ -68,9 +68,7 @@ function writeFixtures() {
 	fs.writeFileSync(
 		path.join(themeDir, "editor.json"),
 		JSON.stringify({
-			layout: "tiles",
-			tiles: { flow: "columns", rows: 4 },
-			sizes: [{ name: "Small", span: [1, 1], fits: 1 }],
+			sizes: [{ name: "Small", percent: 50 }],
 			perWidget: [{ key: "own", type: "picture", label: "Not here" }]
 		})
 	);

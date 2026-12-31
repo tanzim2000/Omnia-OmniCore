@@ -1,21 +1,26 @@
 // test/face-editor.test.js
-// In short: The Advanced Editor: a plan of the face, to size, hide, move
+// In short: The Advanced Editor: the face itself, to size, hide, move
 //
-// The Advanced Editor (core/editor-page.js, /faces/:id/editor) draws a face's
-// widgets on a plan of the face, from the theme's editor.json, and saves
-// their sizes, whether they're hidden, the theme's per-widget settings and
-// their order.
+// The Advanced Editor (core/editor-page.js, /faces/:id/editor) shows the
+// face as its theme draws it, in a frame, with every widget's list,
+// settings and the hidden ones in panes around it, from the theme's
+// editor.json. It saves their sizes, whether they're hidden, the theme's
+// per-widget settings and their order.
 //
-//   - The page: the window, the grid (its rows from the theme's setting),
-//     every widget's settings drawn by OmniCore with ids of its own, and
-//     the pieces each box would show (its Info order)
+//   - The page: the face's frame, the list, every widget's settings drawn
+//     by OmniCore with ids of its own, sizes with their shapes, and each
+//     widget's pieces as placeholders (a module that doesn't say what its
+//     pieces are shows as needing an update)
 //   - Save: sizes, Hidden and per-widget settings tidied; the order kept
 //     per theme, and /identity hands it to the theme
 //   - The order is only kept when the theme lets widgets be rearranged
+//   - A theme with no sizes: a Size slider, saved as a number
 //   - A theme that lays itself out: the page says so and nothing is saved
 //   - The theme page's copy of the face opens it (no button of its own);
 //     a widget's page says where its size is set, and saving that page
 //     leaves the theme's part alone
+//   - The face opened for the editor is marked, and its client script
+//     carries the line to the editor (window.omniEdit)
 
 const helpers = require("./helpers");
 
@@ -32,19 +37,19 @@ const ADMIN = 3000;
 const THEME = "fe-theme";
 const PLAIN_THEME = "fe-plain";
 const MODULE = "fe-module";
+const OLD_MODULE = "fe-old";
 
 const EDITOR = {
-	layout: "tiles",
-	tiles: { flow: "columns", rows: { fromSetting: "rows" } },
 	sizes: [
-		{ name: "Small", span: [1, 1], fits: 1 },
-		{ name: "Medium", span: [2, 2], fits: 3, fetches: "all" },
-		{ name: "Wide", span: [4, 2], fits: 5, fetches: "all" }
+		{ name: "Small", percent: 25, shape: [1, 1] },
+		{ name: "Medium", percent: 50, shape: [2, 2] },
+		{ name: "Wide", percent: 100, shape: [4, 2] }
 	],
 	defaultSize: "Medium",
 	hide: true,
 	order: true,
-	perWidget: [{ key: "glow", label: "Glow", type: "boolean", default: false }]
+	perWidget: [{ key: "glow", label: "Glow", type: "boolean", default: false }],
+	answers: ["play", "pause", "try"]
 };
 
 function writeFixtures(editor) {
@@ -52,9 +57,8 @@ function writeFixtures(editor) {
 	fs.rmSync(theme, { recursive: true, force: true });
 	fs.mkdirSync(theme, { recursive: true });
 	fs.writeFileSync(path.join(theme, "theme.json"), JSON.stringify({ name: "FE Theme" }));
-	fs.writeFileSync(path.join(theme, "settings.json"), JSON.stringify({ settings: [{ key: "rows", label: "Rows", type: "number", default: 6 }] }));
 	fs.writeFileSync(path.join(theme, "editor.json"), JSON.stringify(editor || EDITOR));
-	fs.writeFileSync(path.join(theme, "index.html"), "<!DOCTYPE html><title>FE</title>");
+	fs.writeFileSync(path.join(theme, "index.html"), "<!DOCTYPE html><html><head><title>FE</title></head><body></body></html>");
 
 	const plain = path.join(themesDir, PLAIN_THEME);
 	fs.mkdirSync(plain, { recursive: true });
@@ -66,9 +70,19 @@ function writeFixtures(editor) {
 	fs.writeFileSync(path.join(module, "module.json"), JSON.stringify({ name: "FE Module" }));
 	fs.writeFileSync(path.join(module, "settings.json"), JSON.stringify({ settings: [
 		{ key: "city", label: "City", type: "text", default: "" },
-		{ key: "fieldOrder", label: "Info order", type: "priority", options: ["Temperature", "Wind", "Humidity", "Pressure"] }
+		{ key: "fieldOrder", label: "Info order", type: "priority", options: [
+			{ name: "Temperature", type: "pair" },
+			{ name: "Wind", type: "pair" },
+			{ name: "Icon", type: "image" },
+			{ name: "Pressure", type: "pair" }
+		] }
 	] }));
 	fs.writeFileSync(path.join(module, "index.js"), "module.exports = async (config, count) => ({ title: 'FE', content: [{ type: 'text', value: String(count) }] });");
+
+	const old = path.join(modulesDir, OLD_MODULE);
+	fs.mkdirSync(old, { recursive: true });
+	fs.writeFileSync(path.join(old, "module.json"), JSON.stringify({ name: "Old Module" }));
+	fs.writeFileSync(path.join(old, "index.js"), "module.exports = async () => ({ title: 'Old', content: [] });");
 }
 
 let face;
@@ -79,9 +93,9 @@ test.before(async () => {
 	resetState();
 	writeFixtures();
 	face = faceStore.createFace("Editor Face", "", THEME, [
-		{ module: MODULE, label: "One", config: { fieldOrder: ["Wind", "Temperature", "Humidity", "Pressure"] }, themeConfigs: { [THEME]: { size: "Small" } } },
+		{ module: MODULE, label: "One", config: { fieldOrder: ["Wind", "Icon", "Temperature", "Pressure"] }, themeConfigs: { [THEME]: { size: "Small" } } },
 		{ module: MODULE, label: "Two", config: {}, themeConfigs: { [THEME]: { size: "Wide" } } },
-		{ module: MODULE, label: "Three", config: {}, themeConfigs: { [THEME]: { size: "Medium", hidden: true } } }
+		{ module: OLD_MODULE, label: "Three", config: {}, themeConfigs: { [THEME]: { size: "Medium", hidden: true } } }
 	]);
 	plainFace = faceStore.createFace("Plain Face", "", PLAIN_THEME, [{ module: MODULE, config: {} }]);
 	require("../core/admin-face")();
@@ -92,7 +106,7 @@ test.before(async () => {
 });
 
 test.after(() => {
-	for (const dir of [path.join(themesDir, THEME), path.join(themesDir, PLAIN_THEME), path.join(modulesDir, MODULE)]) {
+	for (const dir of [path.join(themesDir, THEME), path.join(themesDir, PLAIN_THEME), path.join(modulesDir, MODULE), path.join(modulesDir, OLD_MODULE)]) {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
 });
@@ -117,14 +131,17 @@ function dataOf(html) {
 	return JSON.parse(match[1]);
 }
 
-test("the page: the window, the grid from the theme's Rows, and each widget's settings", async () => {
+test("the page: the face's frame, the list, and each widget's settings", async () => {
 	const page = await get(`/faces/${face.id}/editor`);
 	assert.equal(page.status, 200);
+	assert.ok(page.html.includes('<body class="settings-page editor-page"') || page.html.includes("editor-page"), "a page that doesn't scroll");
 	assert.ok(page.html.includes('class="view-window editor-window"'), "the window");
-	assert.ok(page.html.includes('class="editor-grid flow-columns" id="editor-grid" style="--rows: 6"'), "six rows: the face's own Rows setting");
+	assert.ok(page.html.includes(`class="editor-frame" id="editor-frame" data-port="${face.id}"`), "the face itself, drawn by its theme");
+	assert.ok(page.html.includes('id="editor-list"'), "the list of widgets");
+	assert.ok(page.html.includes('id="editor-player"'), "Play and Pause, since the theme answers them");
 	assert.ok(page.html.includes('id="editor-full"'), "Full screen");
 	assert.ok(page.html.includes('id="editor-tray"'), "a tray for the hidden ones, since the theme offers hiding");
-	assert.ok(page.html.includes('id="save"'));
+	assert.ok(page.html.includes('id="save"') && page.html.includes('id="editor-undo"'));
 
 	// One panel per widget, each with OmniCore's fields and ids of its own
 	// (only the page's markup, not its script)
@@ -133,14 +150,21 @@ test("the page: the window, the grid from the theme's Rows, and each widget's se
 	assert.equal((markup.match(/data-key="size"/g) || []).length, 3);
 	assert.equal((markup.match(/data-key="hidden"/g) || []).length, 3);
 	assert.equal((markup.match(/data-key="glow"/g) || []).length, 3, "the theme's per-widget setting");
+	assert.equal((markup.match(/class="editor-shape" style="--w: 4; --h: 2"/g) || []).length, 3, "each size's button shows its shape");
 	const ids = [...markup.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
 	assert.equal(new Set(ids).size, ids.length, "no two elements share an id");
 	assert.ok(page.html.includes("Move earlier") && page.html.includes("Move later"), "the theme lets widgets be rearranged");
 
 	const data = dataOf(page.html);
-	assert.deepEqual(data.sizes, { Small: { w: 1, h: 1, fits: 1 }, Medium: { w: 2, h: 2, fits: 3 }, Wide: { w: 4, h: 2, fits: 5 } });
+	assert.deepEqual(data.sizes, { Small: 25, Medium: 50, Wide: 100 }, "each size's percentage");
+	assert.deepEqual(data.answers, ["play", "pause", "try"]);
 	assert.deepEqual(data.widgets.map((widget) => widget.name), ["One", "Two", "Three"]);
-	assert.deepEqual(data.widgets[0].pieces, ["Wind", "Temperature", "Humidity", "Pressure"], "its own Info order, as set");
+	assert.deepEqual(data.widgets.map((widget) => widget.moduleId), [MODULE, MODULE, OLD_MODULE]);
+	assert.equal(data.widgets[0].total, 4);
+	assert.deepEqual(data.widgets[0].content.map((block) => block.type), ["pair", "image", "pair", "pair"], "its pieces as placeholders, in its own Info order");
+	assert.equal(data.widgets[0].content[0].label, "Wind");
+	assert.ok(!JSON.stringify(data.widgets[0].content).match(/"value":"-?\d/), "no real values, only placeholders");
+	assert.ok(data.widgets[2].content.some((block) => block.value === "Needs updating for OmniCore 2.1"), "a module that doesn't say what its pieces are");
 	assert.equal(data.canOrder, true);
 
 	// Its script is a working program
@@ -189,6 +213,20 @@ test("the order is only kept when the theme lets widgets be rearranged", async (
 	writeFixtures();
 });
 
+test("a theme with no sizes: a Size slider, saved as a number", async () => {
+	writeFixtures({ hide: true, order: true, defaultSize: 40 });
+	const page = await get(`/faces/${face.id}/editor`);
+	const markup = page.html.slice(page.html.indexOf("<body"), page.html.lastIndexOf("<script>"));
+	assert.equal((markup.match(/type="range"[^>]*data-key="size"|data-key="size"[^>]*type="range"/g) || []).length, 3, "a slider on each widget");
+	assert.equal(dataOf(page.html).sizes, null, "the theme takes the percentage itself");
+
+	const [one] = faceStore.findFace(face.id).instances;
+	await post(`/faces/${face.id}/editor`, { widgets: { [one.id]: { size: "65", hidden: false } } });
+	assert.deepEqual(faceStore.findFace(face.id).instances[0].themeConfigs[THEME].size, 65);
+	writeFixtures();
+	await post(`/faces/${face.id}/editor`, { widgets: { [one.id]: { size: "Wide", hidden: false, glow: true } } });
+});
+
 test("a theme that lays itself out: the page says so, and nothing is saved", async () => {
 	const page = await get(`/faces/${plainFace.id}/editor`);
 	assert.equal(page.status, 200);
@@ -221,4 +259,16 @@ test("the theme page goes to it; a widget's page says where its size is set and 
 	const after = faceStore.findFace(face.id).instances.find((i) => i.id === one.id);
 	assert.equal(after.config.city, "Regina");
 	assert.deepEqual(after.themeConfigs[THEME], before, "saving the widget's page keeps its size");
+});
+
+test("the face opened for the editor is marked, and carries the line to it", async () => {
+	const edit = await (await fetch(`http://127.0.0.1:${face.id}/?omnicore-edit`)).text();
+	assert.ok(edit.includes("<html data-omnicore-edit"), "a theme can tell it's in the editor before it draws anything");
+	const wall = await (await fetch(`http://127.0.0.1:${face.id}/`)).text();
+	assert.ok(!wall.includes("data-omnicore-edit"), "the face on the wall isn't");
+
+	const { CLIENT_SCRIPT } = require("../core/face-events");
+	for (const part of ["window.omniEdit", '"omnicore:edit"', '"picked"', "data-omni-widget", '"tried"', '"motion"']) {
+		assert.ok(CLIENT_SCRIPT.includes(part), `the client script has ${part}`);
+	}
 });

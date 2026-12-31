@@ -1852,24 +1852,28 @@ function settingsPagesCss() {
 
 	/* ---------------------------------------------------------------
 	   The view window (unreleased, 2.1.0): a framed pane onto something
-	   OmniCore draws for you, with the same thin frame, inner shadow and
-	   glare across the glass as the globe's window. Its inside is dark and
-	   its own, never the wallpaper. The Advanced Editor's plan of a face sits
-	   in one.
+	   OmniCore shows you, with the same thin frame, inner shadow and glare
+	   across the glass as the globe's window. Its inside is dark and its
+	   own, never the wallpaper. The Advanced Editor's face sits in one.
 
-	   The Advanced Editor (editor-page.js): .editor-layout puts the page's
-	   heading, the picked widget's settings (one .editor-panel per
-	   widget, only the picked one shown) and the hidden
-	   widgets (.editor-tray, .editor-chip) on the left, and the window on
-	   the right, as wide as the face is (16 : 9). Inside it .editor-grid
-	   is the theme's grid (--rows rows of square cells, filling by columns
-	   or rows), each shown widget an .editor-tile spanning its size's
-	   cells (--span-w, --span-h), saying its name, the pieces it would show
-	   and its size. The
-	   picked one is lit (aria-pressed); while one is dragged it's dimmed
-	   (.lifted) and the box it would go before or after is marked
-	   (.drop-before, .drop-after). Full screen (.editor-full) sits in the
-	   window's corner. Narrow screens stack the two.
+	   The Advanced Editor (editor-page.js): the page doesn't scroll. The
+	   face, the theme's own page drawing itself (.editor-frame), fills a
+	   view window in the middle (.editor-window), and floating glass panes
+	   sit on its four edges (.editor-shell lays them out): on top
+	   .editor-top (Back, .editor-title, .editor-dirty, Undo and Save); on
+	   the left .editor-list-pane, the widgets in their order as the Info
+	   order's rows (.editor-list; each row's name and size a button,
+	   .editor-row-name; .chosen when picked, .off when hidden, and .refused when it's
+	   dragged where the theme won't take it, which says so); on the right
+	   .editor-panel-pane, the picked widget's .editor-panel (.editor-picked,
+	   .editor-module, its settings, a size's button with a box of its shape,
+	   .editor-shape, --w by --h cells, and .editor-move) or .editor-none; along
+	   the bottom .editor-hidden-pane, the hidden ones (.editor-tray,
+	   .editor-chip, .editor-empty). Under the face, .editor-player: Play or
+	   Pause (.editor-play) between Previous and Next. Full screen
+	   (.editor-full) sits in the window's corner. A rearranged row slides
+	   by --shift; the dragged one follows --drag-y. Narrow screens stack
+	   it all, and the page scrolls.
 	   --------------------------------------------------------------- */
 	.view-window {
 		position: relative;
@@ -1894,37 +1898,92 @@ function settingsPagesCss() {
 		background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.05) 100%);
 	}
 
-	.editor-layout {
-		width: 100%;
-		max-width: 110em;
-		display: grid;
-		grid-template-columns: minmax(18em, 1fr) minmax(0, 3fr);
-		gap: 14px;
-		align-items: start;
-		padding-bottom: 4.5em;
-	}
-	.editor-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-	.editor-side .segment { margin: 0; }
-	.editor-none { margin: 0; color: var(--fg-muted); }
-	.editor-picked { display: flex; align-items: baseline; gap: 0.6em; flex-wrap: wrap; margin-bottom: 0.6em; }
-	.editor-picked h2 { margin: 0; }
-	.editor-module { color: var(--fg-muted); font-size: 0.85em; }
-	.editor-move { margin: 0 0 0.9em; }
-	.editor-panel .field:last-child { margin-bottom: 0; }
-	.editor-tray { display: flex; flex-wrap: wrap; gap: 0.5em; }
-	.editor-chip { padding: 0.4em 0.9em; font-size: 0.9em; }
-	.editor-chip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg), var(--glow); }
-	.editor-empty { margin: 0; color: var(--fg-muted); font-size: 0.9em; }
+	body.editor-page { overflow: hidden; }
 
-	.editor-window {
-		aspect-ratio: 16 / 9;
-		container-type: size;
-		position: sticky;
-		top: 0.75em;
+	.editor-shell {
+		position: fixed;
+		inset: 0;
+		z-index: 1;
+		display: grid;
+		grid-template-columns: minmax(17em, 21em) minmax(0, 1fr) minmax(17em, 20em);
+		grid-template-rows: auto minmax(0, 1fr) auto;
+		grid-template-areas:
+			"top top top"
+			"list window panel"
+			"hidden hidden hidden";
+		gap: 0.75em;
+		padding: 0.75em;
 	}
-	.editor-window:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; border: none; }
-	.editor-stage { position: absolute; inset: 0; overflow: auto; padding: 1.5em; }
-	.editor-full {
+	.editor-shell > .segment { margin: 0; min-height: 0; }
+
+	.editor-top {
+		grid-area: top;
+		display: flex;
+		align-items: center;
+		gap: 0.75em;
+		padding: 0.55em 0.75em;
+	}
+	.glass.editor-back {
+		width: 2.6em;
+		height: 2.6em;
+		flex: none;
+		padding: 0;
+		border-radius: 50%;
+		font-size: 1.05em;
+	}
+	.editor-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.6em; flex: 1; min-width: 0; }
+	.editor-title h1 { margin: 0; font-size: 1.3em; }
+	.editor-title span { color: var(--fg-muted); }
+	.editor-dirty { color: var(--fg-muted); font-size: 0.85em; }
+	.glass.editor-save { min-width: 7em; }
+
+	.editor-list-pane { grid-area: list; overflow: auto; }
+	.editor-list-pane h2,
+	.editor-panel-pane h2 { margin: 0 0 0.3em; }
+	.editor-list-pane .lede { margin: 0 0 0.9em; }
+	.editor-list { position: relative; }
+	.editor-list .priority-row {
+		transform: translateY(var(--shift, 0px));
+		transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.25, 1), background 0.2s ease, border-color 0.2s ease;
+	}
+	.editor-list .priority-row.dragging { transform: translateY(var(--drag-y, 0px)); transition: background 0.2s ease; }
+	.editor-list .priority-row.chosen { border-color: var(--glass-border); background: var(--glass-bg-hover); }
+	.editor-list .priority-row.off .editor-row-name { opacity: 0.55; }
+	.editor-list .priority-row.refused { border-color: rgba(255, 120, 120, 0.8); }
+	.editor-list .priority-row.refused::after {
+		content: "Can't go here";
+		position: absolute;
+		right: 0.6em;
+		top: -1.5em;
+		padding: 0.1em 0.5em;
+		border-radius: 0.4em;
+		background: rgba(160, 40, 40, 0.92);
+		color: #fff;
+		font-size: 0.75em;
+		white-space: nowrap;
+	}
+	.editor-row-name {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		padding: 0.1em 0.2em;
+		border: 0;
+		border-radius: 0.4em;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.editor-row-name span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.editor-row-name small { color: var(--fg-muted); font-size: 0.8em; }
+
+	.editor-window { grid-area: window; }
+	.editor-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+	.editor-window:fullscreen { width: 100vw; height: 100vh; border-radius: 0; border: none; }
+	.glass.editor-full {
 		position: absolute;
 		top: 0.75em;
 		right: 0.75em;
@@ -1933,71 +1992,92 @@ function settingsPagesCss() {
 		font-size: 0.85em;
 	}
 
-	.editor-grid {
-		--gap: 0.6em;
-		--cell: calc((100cqh - 3em - (var(--rows) - 1) * var(--gap)) / var(--rows));
-		display: grid;
-		gap: var(--gap);
-		width: max-content;
-		min-height: 100%;
+	.editor-player {
+		position: absolute;
+		left: 50%;
+		bottom: 1em;
+		translate: -50% 0;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		gap: 0.3em;
+		padding: 0.3em;
+		border-radius: 999em;
+		background: rgba(20, 24, 34, 0.55);
+		border: 1px solid var(--glass-border);
+		backdrop-filter: blur(14px) saturate(1.3);
+		-webkit-backdrop-filter: blur(14px) saturate(1.3);
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 	}
-	.editor-grid.flow-columns {
-		grid-template-rows: repeat(var(--rows), var(--cell));
-		grid-auto-columns: var(--cell);
-		grid-auto-flow: column dense;
+	.editor-player[hidden], .editor-player button[hidden] { display: none; }
+	.editor-player .glass {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4em;
+		min-width: 2.4em;
+		height: 2.4em;
+		padding: 0 0.8em;
+		border-radius: 999em;
+		font-size: 0.85em;
 	}
-	.editor-grid.flow-rows {
-		width: auto;
-		grid-template-columns: repeat(auto-fill, var(--cell));
-		grid-auto-rows: var(--cell);
-		grid-auto-flow: row dense;
-	}
+	.editor-player svg { width: 1em; height: 1em; fill: currentColor; }
+	.editor-player .glass:disabled { opacity: 0.35; cursor: not-allowed; }
+	.glass.editor-play { width: 6.4em; }
 
-	.editor-tile {
-		grid-column: span var(--span-w, 1);
-		grid-row: span var(--span-h, 1);
+	.editor-panel-pane { grid-area: panel; overflow: auto; }
+	.editor-none { margin: 0; color: var(--fg-muted); }
+	.editor-picked { display: flex; align-items: baseline; gap: 0.6em; flex-wrap: wrap; margin-bottom: 0.6em; }
+	.editor-picked h2 { margin: 0; }
+	.editor-module { color: var(--fg-muted); font-size: 0.85em; }
+	.editor-move { margin: 0.9em 0 0; }
+	.editor-panel .field:last-child { margin-bottom: 0; }
+	.editor-panel [data-choice]:disabled { opacity: 0.35; cursor: not-allowed; }
+	.editor-panel .setting-choices:has(.editor-shape) { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.5em, 1fr)); }
+	.editor-panel .tab-btn:has(.editor-shape) {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
-		justify-content: flex-start;
-		gap: 0.25em;
-		min-width: 0;
-		min-height: 0;
-		overflow: hidden;
-		padding: 0.6em 0.7em;
-		border-radius: 0.375em;
-		border: 1px solid rgba(255, 255, 255, 0.18);
-		background: rgba(255, 255, 255, 0.08);
-		color: inherit;
-		font: inherit;
-		font-size: clamp(0.65em, calc(var(--cell) / 7), 1em);
-		text-align: left;
-		cursor: pointer;
-		touch-action: none;
-		transition: background 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.4em;
+		padding: 0.6em 0.3em 0.5em;
+		font-size: 0.85em;
 	}
-	.editor-tile:hover { background: rgba(255, 255, 255, 0.14); }
-	.editor-tile strong { font-weight: 600; line-height: 1.2; }
-	.editor-pieces { opacity: 0.75; font-size: 0.85em; line-height: 1.3; }
-	.editor-size { margin-top: auto; opacity: 0.55; font-size: 0.8em; }
-	.editor-tile[aria-pressed="true"] {
-		background: rgba(255, 255, 255, 0.2);
-		box-shadow: 0 0 0 2px #fff, 0 0 18px rgba(255, 255, 255, 0.35);
+	.editor-shape {
+		width: calc(var(--w) * 0.4em + (var(--w) - 1) * 0.12em);
+		height: calc(var(--h) * 0.4em + (var(--h) - 1) * 0.12em);
+		flex: none;
+		border: 1.5px solid currentColor;
+		border-radius: 0.15em;
+		opacity: 0.7;
 	}
-	.editor-grid.dragging .editor-tile { cursor: grabbing; }
-	.editor-tile.lifted { opacity: 0.4; }
-	.editor-tile.drop-before { box-shadow: inset 0 3px 0 #fff; }
-	.editor-tile.drop-after { box-shadow: inset 0 -3px 0 #fff; }
-	.flow-rows .editor-tile.drop-before { box-shadow: inset 3px 0 0 #fff; }
-	.flow-rows .editor-tile.drop-after { box-shadow: inset -3px 0 0 #fff; }
 
-	@media (max-width: 900px), (orientation: portrait) {
-		.editor-layout { grid-template-columns: minmax(0, 1fr); }
-		.editor-window { position: relative; top: 0; order: -1; }
+	.editor-hidden-pane {
+		grid-area: hidden;
+		display: flex;
+		align-items: center;
+		gap: 0.9em;
+		padding: 0.6em 0.9em;
+	}
+	.editor-hidden-pane h2 { margin: 0; font-size: 1em; }
+	.editor-tray { display: flex; flex-wrap: wrap; gap: 0.5em; }
+	.editor-chip { padding: 0.4em 0.9em; font-size: 0.9em; }
+	.editor-chip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg), var(--glow); }
+	.editor-empty { margin: 0; color: var(--fg-muted); font-size: 0.9em; }
+
+	@media (max-width: 1100px), (orientation: portrait) {
+		body.editor-page { overflow: auto; }
+		.editor-shell {
+			position: static;
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: none;
+			grid-template-areas: "top" "window" "panel" "list" "hidden";
+		}
+		.editor-window { aspect-ratio: 16 / 9; }
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.editor-tile { transition: none; }
+		.editor-list .priority-row { transition: none; }
 	}
 
 	/* ---------------------------------------------------------------

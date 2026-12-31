@@ -120,6 +120,7 @@ const WIDGET_FORM_SCRIPT = `
 	// core/priority-ui.js.
 	${priorityUi.PRIORITY_SCRIPT}
 	${priorityUi.priorityFieldHtml.toString()}
+	${priorityUi.priorityStoreHtml.toString()}
 
 	// A slider setting, drawn exactly as the admin face draws it: see
 	// core/slider-field.js.
@@ -357,6 +358,8 @@ const WIDGET_FORM_SCRIPT = `
 				// the order in short form, which opens the whole list in a
 				// pop-up. The order lives in a hidden input either way, so
 				// capture() reads it like any other field, off .value.
+				// One piece: nothing to put in order, only its value
+				if (order.length < 2) return priorityStoreHtml(field, order, owner, escapeHtml);
 				input = priorityFieldHtml(field, order, owner, escapeHtml);
 			} else if (field.type === "slider") {
 				// Words under the track, no numbers

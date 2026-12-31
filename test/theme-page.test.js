@@ -296,8 +296,9 @@ test("a face without a theme: no copy of it, and nothing to set", async () => {
 // --- The copy of the face isn't a screen ---------------------------------------------
 
 test("the copy of the face isn't counted as a screen, and gets no notifications", async () => {
-	// The page asks for the preview's connection by its address
-	assert.ok(faceEvents.CLIENT_SCRIPT.includes('isPreview ? "/events?client=preview"'));
+	// The page asks for the preview's connection by its address, and so
+	// does the face in the Advanced Editor
+	assert.ok(faceEvents.CLIENT_SCRIPT.includes('isPreview || isEdit ? "/events?client=preview"'));
 	const check = faceEvents.CLIENT_SCRIPT.match(/const isPreview = (\/.*\/)\.test/)[1];
 	const isPreview = vm.runInNewContext(check);
 	assert.ok(isPreview.test("?omnicore-preview") && isPreview.test("?a=1&omnicore-preview=1"));

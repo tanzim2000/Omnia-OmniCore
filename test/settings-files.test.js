@@ -49,7 +49,8 @@ function writeMessyModule() {
 			{ key: "on", label: "Turned on", type: "boolean", default: false },
 			{ key: "detail", label: "Only when on", type: "text", default: "", showWhen: { key: "on", equals: true } },
 			{ key: "loose", label: "A showWhen that names nothing", type: "text", default: "", showWhen: "on" },
-			{ key: "never", label: "A showWhen with nothing to compare", type: "text", default: "", showWhen: { key: "on" } }
+			{ key: "never", label: "A showWhen with nothing to compare", type: "text", default: "", showWhen: { key: "on" } },
+			helpers.ONE_PIECE
 		]
 	});
 
@@ -74,9 +75,7 @@ function writeMessyTheme() {
 	});
 	// Its per-widget settings, as messy: no key, not an object
 	writeJson(path.join(dir, "editor.json"), {
-		layout: "tiles",
-		tiles: { flow: "columns", rows: 4 },
-		sizes: [{ name: "small", span: [1, 1], fits: 1 }, { name: "large", span: [2, 2], fits: 3 }],
+		sizes: [{ name: "small", percent: 30 }, { name: "large", percent: 100 }],
 		perWidget: [null, { label: "No key" }, 7]
 	});
 	fs.writeFileSync(path.join(dir, "index.html"), "<html><body>messy</body></html>");
@@ -103,7 +102,7 @@ test("settings.json: bad entries are dropped, good ones kept and tidied", () => 
 
 	assert.deepEqual(
 		fields.map((field) => field.key),
-		["mode", "order", "on", "detail", "loose", "never"],
+		["mode", "order", "on", "detail", "loose", "never", "pieces"],
 		"null, a number, a list, no key and an empty key are all gone"
 	);
 
@@ -145,7 +144,7 @@ test("defaults and saving work with the bad entries gone", () => {
 test("the tile still renders", async () => {
 	await waitForPort(face.id);
 
-	const response = await fetch(`http://127.0.0.1:${face.id}/api/${instanceId}?count=all`);
+	const response = await fetch(`http://127.0.0.1:${face.id}/api/${instanceId}`);
 	assert.equal(response.status, 200);
 
 	const body = await response.json();

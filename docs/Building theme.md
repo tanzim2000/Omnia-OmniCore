@@ -12,7 +12,7 @@ don't need to. If you're also writing modules, `docs/BUILDING_MODULES.md`
 covers the other half of the split this guide keeps referring to.
 
 By the end of this you'll understand the two things that actually matter --
-blocks and the count -- well enough to build a real theme, plus the handful
+blocks and sizes -- well enough to build a real theme, plus the handful
 of rules that exist to protect the person looking at your theme on their
 wall, not to make your life harder.
 
@@ -26,7 +26,7 @@ wall, not to make your life harder.
 themes/my-theme/
 ├── theme.json               name, description, coreFade, curtainWaits   (optional)
 ├── settings.json            face-wide settings            (optional)
-├── editor.json              what can be changed per tile   (optional)
+├── editor.json              what can be changed per widget (optional)
 └── index.html                the page itself                (required)
 ```
 
@@ -79,18 +79,19 @@ A few things worth knowing about this shape:
   You never see another theme's settings, and you never see the raw
   stored values, only the resolved ones.
 - **Each instance's `themeConfig` is separately resolved**, against
-  your `editor.json` (§5): its `size`, `hidden` (when you offer hiding)
-  and your per-widget settings. This is where a tile's size lives, if
-  your theme has a size concept at all.
+  your `editor.json` (§5): its `size` (one of your size names, or a
+  percentage when you have none), `hidden` (when you offer hiding) and
+  your per-widget settings. This is where a widget's size lives, if your
+  theme has a size concept at all.
 - **You never see a module's own settings.** How a module was set up --
   including, for a module that can show its data in more than one shape,
-  which shape it's showing -- is the module's business. You give a tile
-  room and ask for as many pieces as fit in it; the module decides
-  what those pieces are. (Before OmniCore 1.18.1 each instance also
+  which shape it's showing -- is the module's business. You give a widget
+  room, and its size decides how many of its pieces it shows; the module
+  decides what those pieces are. (Before OmniCore 1.18.1 each instance also
   carried the module's `config` here. Nothing should have been reading
   it, and it's gone.)
 
-### `GET /api/<instanceId>?count=N`
+### `GET /api/<instanceId>`
 
 Call this once per instance, every time you refresh. This is where the
 actual content comes from.
@@ -115,8 +116,8 @@ of a flipped tile); some services allow their data to be shown only with
 credit, so a theme that has room for it should show it. A change of source
 changes the ETag, the same as a change of content.
 
-`count` is the one parameter you control, and it's the most important
-decision your theme makes -- the whole of §4 is about it. `title` here is
+How much of a module's content comes back is the widget's size, the most
+important decision your theme makes -- the whole of §4 is about it. `title` here is
 already the resolved one (the instance's label if it has one, otherwise
 whatever the module called itself) -- you don't need to reconcile it with
 anything from `/identity`.
@@ -131,7 +132,7 @@ a fresh timestamp on every single call and would otherwise make the tag
 useless):
 
 ```js
-const response = await fetch(`/api/${instance.id}?count=${count}`);
+const response = await fetch(`/api/${instance.id}`);
 const tag = response.headers.get("ETag");
 
 if (tag === lastTag[instance.id]) {
@@ -372,50 +373,56 @@ equal to `start`.
 
 ---
 
-## 4. The count -- the sizing mechanism
+## 4. Sizes -- a share of each module's pieces
 
-### What it is
+### What a size is
 
-Every tile has some amount of space. A module can produce more content
-than fits, less content than a large tile could show, or anything in
+Every widget has some amount of space. A module can produce more content
+than fits, less content than a large widget could show, or anything in
 between -- and it has no idea, on its own, which is true for any given
-tile. **The count is the number your theme sends to close that gap**
-(since OmniCore 2.1.0, in place of the 1--100 "richness").
+widget.
 
-It's how many pieces the tile has room for, a whole number of 1 or more,
-or `all`. **With an `editor.json` (§5) you never send it**: OmniCore knows
-each tile's size and asks the module for that size's `fetches`, so you just
-call `/api/<instanceId>`. A theme without one says it in the request:
-
-```
-GET /api/weather-3f2a91bc?count=3
-GET /api/weather-3f2a91bc?count=all
-```
+Since OmniCore 2.1.0 every module says what its **pieces** are: a value, a
+picture, a clock, an event, each with its block type, in the order its user
+cares about. **A widget's size is a percentage of those pieces**, from 1 to
+100. OmniCore turns it into a number of pieces the same way for every
+module (the percentage of all of them, rounded up, at least one), and the
+module sends those, most important first. 100 is everything; 1 is the one
+piece that matters most.
 
 **What a piece is belongs to the module, not to you.** A weather module's
-pieces are its readings, a world clock's are its clocks, a calendar may
-send its whole date range as one. You never learn what a piece means --
-only that the module sends its most important first, so the first one is
-the one to show biggest. Your job is just to decide, for each size your
-theme offers, how many pieces it has room for. Leave `count` out and the
-module sends everything.
+pieces are its readings, a world clock's are its clocks, a calendar's
+events are one list. You never learn what a piece means -- only how many
+came back, of which types, and that the first is the one to show biggest.
 
-### Deciding your own numbers
+### Your sizes, or a percentage
 
-This is a design decision you make once per size -- not something the
-user configures -- and it lives in your `editor.json`: each size's `fits`
-(how many pieces show at once) and `fetches` (how many OmniCore asks the
-module for). A theme that pages through a tile's content (shows a few
-pieces, then the next few) fetches `"all"` and does the paging itself; one
-that shows a fixed number leaves `fetches` out, and it's the same as
-`fits`.
+You decide how people size widgets in your theme, in your `editor.json`
+(§5):
+
+- **A percentage, as it is.** Leave `sizes` out and every widget gets a
+  Size from Least to All, saved as a number from 1 to 100. Good for a
+  theme where a widget can be any size: it grows with its share.
+- **Sizes of your own.** Name them (Small, Wide, Large...) and give each a
+  `percent`. People pick a name; the module is asked for that percentage.
+  Your page lays the widget out by its name.
+
+Either way you just call `/api/<instanceId>`: OmniCore knows the widget's
+size, so you never send one.
 
 ### If your theme has no size concept at all
 
-Perfectly valid -- some layouts don't have this notion. Just pick one
-count, or `all`, and always send it with `?count=`. Don't ship an
-`editor.json` at all in that case (§5): your theme isn't editable,
-OmniCore offers no size field for it, and modules get the count you send.
+Perfectly valid -- some layouts don't have this notion. Don't ship an
+`editor.json` (§5): your theme isn't editable, OmniCore offers no size for
+it, and every module sends everything. To ask for less, say the percentage
+yourself:
+
+```
+GET /api/weather-3f2a91bc?percent=30
+```
+
+(Until OmniCore 2.1.0 a theme sent a count of pieces, `?count=`, and before
+that a 1--100 "richness". Neither is read any more.)
 
 ---
 
@@ -637,73 +644,124 @@ one, or `"picture"` when none can. Show the picture setting only with it:
 The values you get back arrive in `themeConfig` from `/identity`, already
 resolved against your `default`s.
 
-### `editor.json` -- what can be changed about each tile
+### `editor.json` -- what can be changed about each widget
 
 This is entirely optional (OmniCore 2.1.0, in place of
 `instance-settings.json`). It's how sizing (§4) reaches the user without
-your theme ever writing anything, and it's what OmniCore will draw the face
-editor from:
+your theme ever writing anything, and it makes your face editable in the
+**Advanced Editor**:
 
 ```json
 {
-  "layout": "tiles",
-  "tiles": { "flow": "columns", "rows": { "fromSetting": "rows" } },
   "sizes": [
-    { "name": "Small", "span": [1, 1], "fits": 1 },
-    { "name": "Medium", "span": [2, 2], "fits": 3, "fetches": "all" },
-    { "name": "Wide", "span": [4, 2], "fits": 5, "fetches": "all" },
-    { "name": "Large", "span": [4, 4], "fits": 10, "fetches": "all" }
+    { "name": "Small", "percent": 10, "shape": [1, 1] },
+    { "name": "Medium", "percent": 30, "shape": [2, 2] },
+    { "name": "Wide", "percent": 50, "shape": [4, 2] },
+    { "name": "Large", "percent": 100, "shape": [4, 4] }
   ],
   "defaultSize": "Wide",
   "hide": true,
   "order": true,
-  "perWidget": []
+  "perWidget": [],
+  "answers": ["play", "pause", "show", "try"]
 }
 ```
 
 | Key           | What it says                                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `layout`      | Which kind of layout OmniCore draws in the editor. Only `"tiles"` so far: a grid.                                               |
-| `tiles.flow`  | Which way tiles fill the grid: `"columns"` or `"rows"`.                                                                        |
-| `tiles.rows`  | How many rows tall the grid is: a whole number, or `{ "fromSetting": "<key>" }` naming one of your own settings.                |
-| `sizes`       | Each size's `name`, its room in grid cells (`span`: wide, tall), how many pieces show at once (`fits`) and how many to fetch (`fetches`, a number or `"all"`; left out, the same as `fits`). |
-| `defaultSize` | The size a new tile starts at. Left out, the first.                                                                            |
-| `hide`        | `true` when your theme offers a way to hide a tile (it keeps running, off the screen). Without it you decide what to show.     |
-| `order`       | `true` when people may rearrange the tiles.                                                                                    |
-| `perWidget`   | Settings you offer on every tile, declared like any setting (a colour, say). They can't be called `size` or `hidden`.          |
+| `sizes`       | Optional. Your sizes, each with a `name` and the share of a module's pieces it shows (`percent`, 1 to 100). `shape` (wide, tall, in whole cells) only draws a little picture of the size on its button. Left out: every widget gets a percentage of its own (§4). |
+| `defaultSize` | Where a new widget starts: one of your sizes, or with none, a percentage. Left out: the first size, or 50.                    |
+| `hide`        | `true` when your theme offers a way to hide a widget (it keeps running, off the screen). Without it you decide what to show.  |
+| `order`       | `true` when people may rearrange the widgets.                                                                                  |
+| `perWidget`   | Settings you offer on every widget, declared like any setting (a colour, say). They can't be called `size` or `hidden`.      |
+| `answers`     | What your page answers in the Advanced Editor besides drawing itself: `"play"`, `"pause"`, `"show"`, `"try"` (below). Left out: none. |
 
-OmniCore draws the controls for what you offer. In Settings they're the
-**Advanced Editor** (click the copy of the face on its theme page): a plan of the
-face on your grid, every widget a box at its size, where a person picks a
-widget to size it, hide it or set your per-widget settings, and drags it to
-a new place when you allow `order`. In the setup wizards, for now, they're
-a part of each widget's settings under a heading naming your theme. Each
-instance gets its own values, which arrive as `instance.themeConfig` in
-`/identity`: `size` (one of your names), `hidden` (`true` or `false`) and
-your keys. **`/identity` lists the instances in the face's order** for your
-theme, as the editor saved it, so draw them in the order you're given. A module that
-doesn't want a tile by default (a wallpaper source, say) starts hidden when
-you offer hiding; a size you no longer have becomes your default.
-
-**Read the same file in your page.** Your spans and counts should come from
-`editor.json`, fetched before you lay anything out, so what the editor
-shows and what your face draws can never disagree.
+In the setup wizards, for now, these are part of each widget's settings,
+under a heading naming your theme. Each instance gets its own values, which
+arrive as `instance.themeConfig` in `/identity`: `size` (one of your names, or a number), `hidden` (`true`
+or `false`) and your keys. **`/identity` lists the instances in the face's
+order** for your theme, as the editor saved it, so draw them in the order
+you're given. A module that doesn't want a widget by default (a wallpaper
+source, say) starts hidden when you offer hiding; a size you no longer have
+becomes your default.
 
 **A file that's there but wrong counts as no file at all**: your theme
-isn't editable, and OmniCore's log says what's wrong (a layout it doesn't
-know, a size without a span, a `tiles.rows` naming a setting you don't
-have). It's never half editable.
+isn't editable, and OmniCore's log says what's wrong (a size without a
+percent, two sizes with one name, a `defaultSize` you don't have). It's
+never half editable. Keys from before it was settled (`layout`, `tiles`,
+`span`, `fits`, `fetches`) are no longer read.
 
 **None of this is theme-wide.** A face using two instances of the same
-module -- two weather tiles, say -- can have completely different sizes for
-each, because the values live per instance, not per theme.
+module -- two weather widgets, say -- can have completely different sizes
+for each, because the values live per instance, not per theme.
 
-**Every field applies to every tile.** Some modules can show their data
-in more than one shape (a calendar's month grid and agenda list, say),
-but you never learn which one a tile is showing, and you don't need to:
-size the tile, and the module fits its content to the count you ask
-for. A month grid in a small tile is the module's job to make sense of.
-A `widgets` key on one of your fields means nothing and is ignored.
+**Every field applies to every widget.** Some modules can show their data
+in more than one shape (a calendar's month grid and agenda list, say), but
+you never learn which one a widget is showing, and you don't need to: size
+the widget, and the module fits its content to its share. A `widgets` key
+on one of your fields means nothing and is ignored.
+
+### In the Advanced Editor -- your page draws the face
+
+The Advanced Editor (click the copy of the face on its theme page) shows
+**your own page**, drawing the face, in a window in the middle. Around it
+OmniCore puts the list of widgets (to rearrange, when you allow `order`),
+the picked widget's settings (its size, Hidden and your per-widget
+settings) and the hidden ones. OmniCore never knows how your theme lays
+anything out, scrolls, flips or spins: you draw, it holds the controls.
+
+Your page is opened with `?omnicore-edit`, and OmniCore marks it before
+anything runs:
+
+```js
+const editing = document.documentElement.hasAttribute("data-omnicore-edit");
+```
+
+In the editor, don't call `/api`. Everything comes from `window.omniEdit`,
+which OmniCore's script gives your page:
+
+```js
+omniEdit.on("draw", ({ widgets, order, picked }) => {
+  // widgets: one per widget, in order, shaped like /identity's instances
+  // (id, module, label, themeConfig) plus what /api would answer:
+  // title, content (placeholder blocks), percent and count
+  drawFace(widgets, picked);
+});
+```
+
+`draw` comes whenever anything changes -- a size, the order, a setting -- so
+the face follows straight away. `content` is made of placeholders: a block
+of each piece's type, with names and `███` where a value goes. Draw them
+with the same code you draw real ones with. A hidden widget comes with
+`themeConfig.hidden` set: leave it out of the face, as you would on the
+wall.
+
+**Say which widget each element is**, with `data-omni-widget="<id>"` on the
+element. Clicking it picks that widget in the editor; nothing else to
+write. If some widgets can't be reached (behind others, say), give them
+`pointer-events: none`.
+
+The rest is what you list in `answers`:
+
+```js
+// "play" and "pause": your motion (a belt that scrolls, a ring that turns)
+omniEdit.on("play", () => startMoving());
+omniEdit.on("pause", () => stopMoving());
+omniEdit.motion({ canPlay: true, playing: false }); // say so whenever it changes
+
+// "show": bring one widget into view
+omniEdit.on("show", ({ id }) => scrollTo(id));
+
+// "try": would you take this order and these sizes? Asked before a
+// change is made, so the list skips a place you can't take, and a size
+// or Hidden you'd refuse is greyed out
+omniEdit.on("try", ({ widgets, order }) => ({ ok: fits(widgets) }));
+```
+
+A theme that doesn't answer `try` takes everything. An answer that doesn't
+come in a moment counts as yes, so a slow page never holds the editor up.
+Without `play` and `pause` there are no buttons under the face; without
+`show` Previous and Next are left out.
 
 ---
 
@@ -810,8 +868,7 @@ A simple approach:
 async function refresh() {
   const results = await Promise.all(
     identity.instances.map(async (instance) => {
-      const count = sizeToCount(instance);
-      const response = await fetch(`/api/${instance.id}?count=${count}`);
+      const response = await fetch(`/api/${instance.id}`);
       return { instance, data: await response.json() };
     }),
   );
@@ -924,7 +981,7 @@ with a plain fallback:
       async function refresh(identity) {
         const results = await Promise.all(
           identity.instances.map(async (instance) => {
-            const response = await fetch(`/api/${instance.id}?count=all`);
+            const response = await fetch(`/api/${instance.id}`);
             return { instance, data: await response.json() };
           }),
         );
@@ -955,7 +1012,7 @@ with a plain fallback:
 </html>
 ```
 
-One count, no settings, no size vocabulary -- but it satisfies the
+No sizes, no settings, no Advanced Editor -- but it satisfies the
 full theme contract: it fetches `/identity`, fetches every instance, falls
 back gracefully on unknown block types, and never writes anything.
 Everything in §4 and §5 is additive on top of this.
@@ -966,15 +1023,18 @@ Everything in §4 and §5 is additive on top of this.
 
 - [ ] Fetches `/identity` once, and reads `title` (not `name`) for any
       on-screen heading
-- [ ] Fetches every instance's data from `/api/<instanceId>`, with an explicit
-      `count` (a number, or `all`) only when it has no `editor.json`
+- [ ] Fetches every instance's data from `/api/<instanceId>`, with a
+      `?percent=` only when it has no `editor.json` and wants less than
+      everything
 - [ ] Has a real fallback for block types it doesn't specifically handle
 - [ ] Never renders a `background` block inside a tile
 - [ ] Settings are declared in `settings.json` / `editor.json`, never built
       as custom UI
 - [ ] If it has a size concept, `editor.json` declares it (with `hide` if
-      hiding a tile is possible), and the page reads its spans and counts
-      from that same file
+      hiding a widget is possible), each size with its `percent`
+- [ ] With an `editor.json`, the page draws itself from `omniEdit`'s
+      `draw` when opened with `?omnicore-edit`, marks each widget with
+      `data-omni-widget`, and lists in `answers` only what it answers
 - [ ] Handles a failed instance fetch without breaking the rest of the page
 - [ ] Handles zero instances without breaking
 - [ ] Doesn't attempt to write anything, and doesn't try to reimplement the

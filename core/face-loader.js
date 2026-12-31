@@ -17,8 +17,8 @@ const paths = require("./paths");
 const { loadModule } = require("./module-loader");
 const { makeModuleApi } = require("./module-api");
 const { applyDefaults } = require("./module-config");
-const { countOf } = require("./priority");
-const { countFor } = require("./editor-file");
+const pieces = require("./pieces");
+const { percentFor } = require("./editor-file");
 const { resolveLocations } = require("./location-service");
 const { ownLabel, suggestedLabel } = require("./instance-label");
 const { readSystemTime } = require("./time-service");
@@ -77,6 +77,19 @@ function problemEnvelope(label, reason) {
 		],
 		updated: new Date().toISOString()
 	};
+}
+
+// What a widget shows when its module doesn't say what its pieces are
+const NEEDS_UPDATING = "Needs updating for OmniCore 2.1";
+
+// Said once in the log for each module that doesn't say what its pieces
+// are (pieces.js), not on every request
+const notSupported = new Set();
+
+function notSupportedOnce(moduleId) {
+	if (notSupported.has(moduleId)) return;
+	notSupported.add(moduleId);
+	console.log(`  Module "${moduleId}" doesn't say what its pieces are (an Info order whose options are pieces), so OmniCore 2.1 doesn't support it. It needs updating.`);
 }
 
 // Answer a content request, tagged so a theme can tell a new reading
@@ -340,28 +353,42 @@ function startFace(face) {
 				// they just receive it, or receive null if OmniCore has none.
 				await resolveLocations(instance.module, config);
 
-				// How many pieces the tile has room for (since 2.1.0, in
-				// place of richness). The module sends its first `count`
-				// pieces in the user's order, so position is importance.
-				//
-				// An editable theme (one with an editor.json) never says
-				// it: OmniCore knows the widget's size and asks for that
-				// size's `fetches` (editor-file.js), so the theme's own
-				// `?count=` is ignored. A theme that lays itself out says
-				// it in its request, a whole number or "all" (countOf()).
+				// What the module can show (since 2.1.0): its pieces, said in
+				// its Info order with a type each (pieces.js). A module that
+				// doesn't say isn't supported by 2.1, and its widget says it
+				// needs updating rather than guessing.
+				const found = pieces.declared(instance.module, config);
+
+				if (!found) {
+					notSupportedOnce(instance.module);
+					const problem = problemEnvelope(label, NEEDS_UPDATING);
+					const blocks = toBlocks(problem);
+					sendContent(req, res, { ...problem, content: blocks }, blocks);
+					return;
+				}
+
+				// How much of them this widget shows: a percentage, turned
+				// into a count the same way for every module (pieces.js).
+				// An editable theme (one with an editor.json) never says it:
+				// OmniCore knows the widget's size and translates it
+				// (editor-file.js), so the theme's own `?percent=` is
+				// ignored. A theme that lays itself out says it in its
+				// request, 1 to 100; without it, everything.
 				const editor = themeLoader.readEditor(face.theme);
-				const count = editor
-					? countFor(editor, themeLoader.applyInstanceDefaults(face.theme, (instance.themeConfigs || {})[face.theme]))
-					: countOf(req.query.count);
+				const percent = editor
+					? percentFor(editor, themeLoader.applyInstanceDefaults(face.theme, (instance.themeConfigs || {})[face.theme]))
+					: pieces.percentOf(req.query.percent);
+				const count = pieces.countFor(percent, found);
 
 				// Everything the module is allowed to use, handed to it
 				// rather than reached for. See core/module-api.js. Scoped to
 				// this exact instance so its `storage` can only ever reach
-				// this instance's own file, never another one's.
+				// this instance's own file, never another one's. `pieces`:
+				// which of its pieces the count covers, in the user's order.
 				const envelope = await moduleFn(
 					config,
 					count,
-					makeModuleApi(face.id, instance.id)
+					makeModuleApi(face.id, instance.id, { pieces: pieces.wanted(found, count) })
 				);
 
 				// Themes only ever see blocks, whichever shape the module
@@ -527,6 +554,15 @@ function startFace(face) {
 					if (root) html = html.replace(root[0], root[0].replace(/>$/, " data-omnicore-preview>"));
 				}
 
+				// The Advanced Editor (since 2.1.0) opens the face with
+				// ?omnicore-edit, marked the same way: the theme draws itself
+				// from what the editor sends it (window.omniEdit, in
+				// OmniCore's client script, face-events.js), not from /api
+				if ("omnicore-edit" in req.query) {
+					const root = html.match(/<html[^>]*>/i);
+					if (root) html = html.replace(root[0], root[0].replace(/>$/, " data-omnicore-edit>"));
+				}
+
 				if (html.includes("</body>")) {
 					html = html.replace("</body>", injected + "\n</body>");
 				} else {
@@ -606,4 +642,4 @@ function updateFace(id, changes) {
 	return refresh(id);
 }
 
-module.exports = { startFace, stopFace, updateFace, refresh, dataSourceOf };
+module.exports = { startFace, stopFace, updateFace, refresh, dataSourceOf, problemEnvelope, NEEDS_UPDATING };

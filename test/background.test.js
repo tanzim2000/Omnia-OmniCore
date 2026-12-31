@@ -15,7 +15,8 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 
-const { resetState, waitForPort, signIn, modulesDir } = require("./helpers");
+const helpers = require("./helpers");
+const { resetState, waitForPort, signIn, modulesDir } = helpers;
 
 const sharedConnections = require("../core/shared-connections");
 const background = require("../core/background");
@@ -375,7 +376,7 @@ function writeBackgroundModule() {
 	fs.writeFileSync(
 		path.join(dir, "settings.json"),
 		JSON.stringify({
-			settings: [{ key: "word", type: "text", label: "Word", default: "hello" }]
+			settings: [{ key: "word", type: "text", label: "Word", default: "hello" }, helpers.ONE_PIECE]
 		})
 	);
 
@@ -441,6 +442,7 @@ function writeModuleWithoutStart() {
 		path.join(dir, "index.js"),
 		"module.exports = async function () { return { title: 'x', primary: 'ok' }; };\n"
 	);
+	helpers.givePieces(dir);
 }
 
 // Exports start but never asked to run in the background: also not run
@@ -456,6 +458,7 @@ function writeModuleWithoutFlag() {
 		"module.exports = async function () { return { title: 'x', primary: 'ok' }; };\n" +
 			"module.exports.start = async function () { global.__backgroundLog.push('should never run'); };\n"
 	);
+	helpers.givePieces(dir);
 }
 
 // Fails on start -- and with no Error at all, just an empty rejection,
@@ -473,6 +476,7 @@ function writeModuleThatFailsToStart() {
 		"module.exports = async function () { return { title: 'x', primary: 'still renders' }; };\n" +
 			"module.exports.start = function () { return Promise.reject(); };\n"
 	);
+	helpers.givePieces(dir);
 }
 
 let cookie;

@@ -64,7 +64,9 @@ function writeCalendar() {
 			{ key: "untagged", label: "No tag", type: "text", default: "" },
 			{ key: "ghost", label: "Only for a type that doesn't exist", type: "text", default: "", widgets: ["year-view"] },
 			{ key: "garbled", label: "A tag that's neither shape", type: "text", default: "", widgets: { "month-view": true } },
-			{ key: "widgetType", label: "Fighting OmniCore for its own key", type: "text", default: "", widgets: "all" }
+			{ key: "widgetType", label: "Fighting OmniCore for its own key", type: "text", default: "", widgets: "all" },
+			// What it can show (since 2.1.0), the same for both shapes
+			{ ...helpers.ONE_PIECE, widgets: "all" }
 		]
 	});
 
@@ -116,9 +118,7 @@ function writeTheme() {
 		]
 	});
 	writeJson(path.join(dir, "editor.json"), {
-		layout: "tiles",
-		tiles: { flow: "columns", rows: 4 },
-		sizes: [{ name: "small", span: [1, 1], fits: 1 }, { name: "large", span: [2, 2], fits: 3 }],
+		sizes: [{ name: "small", percent: 30 }, { name: "large", percent: 100 }],
 		perWidget: [
 			{ key: "monthSize", label: "Month grid size", type: "select", options: ["4x4", "6x6"], default: "4x4", widgets: ["month-view"] },
 			{ key: "broken", label: "Broken tag", type: "text", default: "b", widgets: 7 }
@@ -213,7 +213,8 @@ test("settings: every field says which widget types it's for, or it's dropped wi
 			["place", "all"],
 			["weekNumbers", ["month-view"]],
 			["days", ["agenda-view"]],
-			["firstDay", ["month-view"]]
+			["firstDay", ["month-view"]],
+			["pieces", "all"]
 		]
 	);
 
@@ -425,7 +426,7 @@ test("dashboard: the module gets its widget type, and the theme never learns it"
 	assert.deepEqual(plain.themeConfig, { size: "small", monthSize: "4x4", broken: "b" }, "the same fields on every tile");
 
 	const tile = await (
-		await fetch(`http://127.0.0.1:${face.id}/api/${encodeURIComponent(agenda.id)}?count=all`)
+		await fetch(`http://127.0.0.1:${face.id}/api/${encodeURIComponent(agenda.id)}`)
 	).json();
 	const received = JSON.parse(tile.content[0].value);
 
@@ -433,7 +434,7 @@ test("dashboard: the module gets its widget type, and the theme never learns it"
 	assert.equal(received.days, 3);
 
 	const inventedTile = await (
-		await fetch(`http://127.0.0.1:${face.id}/api/${encodeURIComponent(invented.id)}?count=all`)
+		await fetch(`http://127.0.0.1:${face.id}/api/${encodeURIComponent(invented.id)}`)
 	).json();
 	assert.equal(JSON.parse(inventedTile.content[0].value).place, null, "no location, rather than the Atlantic");
 });

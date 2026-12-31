@@ -10,7 +10,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 
-const { resetState, waitForPort, modulesDir } = require("./helpers");
+const { resetState, waitForPort, modulesDir, ONE_PIECE } = require("./helpers");
 const faceStore = require("../core/face-store");
 const { startFace, dataSourceOf } = require("../core/face-loader");
 const { contentTag } = require("../core/content-tag");
@@ -28,7 +28,7 @@ function writeSourcedModule() {
 	// Only settings a module declares reach it
 	fs.writeFileSync(
 		path.join(dir, "settings.json"),
-		JSON.stringify({ settings: [{ key: "source", label: "Source", type: "text" }] })
+		JSON.stringify({ settings: [{ key: "source", label: "Source", type: "text" }, ONE_PIECE] })
 	);
 	fs.writeFileSync(
 		path.join(dir, "index.js"),
@@ -85,7 +85,7 @@ test("a face passes the source to its theme, only when there is one", async () =
 	await waitForPort(face.id);
 
 	const read = async (instance) =>
-		(await fetch(`http://127.0.0.1:${face.id}/api/${instance.id}?count=all`)).json();
+		(await fetch(`http://127.0.0.1:${face.id}/api/${instance.id}`)).json();
 
 	const [withSource, without, blank] = face.instances;
 

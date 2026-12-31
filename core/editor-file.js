@@ -1,50 +1,51 @@
 // core/editor-file.js
 // A theme's editor.json (since 2.1.0): what a person may change about each
-// widget on a face, and how the theme lays its widgets out.
+// widget on a face, and what the theme answers in the Advanced Editor.
 //
-// The theme says what can be edited; OmniCore draws every control for it,
-// the same way in every theme (like a browser drawing a page): the
-// Advanced Editor in Settings (editor-page.js) and, for now, the
-// "In <theme>" part of each widget's step in the setup wizards.
+// The theme draws itself in the Advanced Editor (editor-page.js), the way
+// it draws itself on the wall; OmniCore holds the list, the controls and
+// Save around it, and never needs to know how the theme lays anything out.
+// This file says what those controls are.
 //
 //     {
-//       "layout": "tiles",
-//       "tiles": { "flow": "columns", "rows": { "fromSetting": "rows" } },
 //       "sizes": [
-//         { "name": "Small",  "span": [1, 1], "fits": 1 },
-//         { "name": "Medium", "span": [2, 2], "fits": 3, "fetches": "all" }
+//         { "name": "Small",  "percent": 10, "shape": [1, 1] },
+//         { "name": "Medium", "percent": 30, "shape": [2, 2] }
 //       ],
 //       "defaultSize": "Medium",
 //       "hide": true,
 //       "order": true,
-//       "perWidget": [ { "key": "tileColour", "label": "Tile colour", "type": "color" } ]
+//       "perWidget": [ { "key": "tileColour", "label": "Tile colour", "type": "color" } ],
+//       "answers": ["play", "pause", "show", "try"]
 //     }
 //
-//   layout       which kind of layout OmniCore draws in the editor. Only
-//                "tiles" so far: a grid, each size taking span[0] x span[1]
-//                of its cells. More kinds come later as new values.
-//   tiles.flow   which way tiles fill the grid: "columns" or "rows"
-//   tiles.rows   how many rows tall the grid is: a whole number, or
-//                { "fromSetting": "<key>" } naming one of the theme's own
-//                settings (settings.json)
-//   sizes        each size's name, its room in grid cells, how many pieces
-//                show at once (fits) and how many to ask a module for
-//                (fetches: a number or "all"; left out, the same as fits).
-//                OmniCore asks each module for its widget's size's fetches.
-//   defaultSize  the size a new widget starts at. Left out: the first.
+//   sizes        optional. A widget's size, to OmniCore, is a percentage:
+//                how much of its module's pieces it shows (pieces.js). A
+//                theme with no sizes offers exactly that, a Size from 1 to
+//                100. A theme with sizes of its own translates each to a
+//                percentage here; people pick by name, and the module is
+//                asked for that percentage. `shape` (two whole numbers,
+//                wide and tall) only draws the size's little picture on
+//                its button.
+//   defaultSize  where a new widget starts: one of the sizes by name, or,
+//                with no sizes, a percentage. Left out: the first size, or
+//                50%.
 //   hide         true when the theme offers a way to hide a widget (it keeps
 //                running, off the screen). Without it the theme decides for
 //                itself what to show.
 //   order        true when people may rearrange the widgets
 //   perWidget    settings the theme offers on every widget, declared like
 //                any other settings (a colour, say)
+//   answers      what the theme answers in the Advanced Editor besides
+//                drawing itself: "play" and "pause" (its motion), "show"
+//                (bring one widget into view), "try" (say whether it would
+//                take an order, before it's made). OmniCore only offers
+//                what the theme answers. See docs/Building theme.md.
 //
 // A theme with no editor.json isn't editable: it lays itself out, and asks
-// modules for whatever count it likes (`?count=` on /api). A file that is
+// modules for whatever share it likes (`?percent=` on /api). A file that is
 // there but wrong counts as no file at all, so a theme is never half
-// editable, with a line in the log saying what's wrong. The theme's own
-// page should read the same file for its spans and counts, so what the
-// editor shows and what the face draws can't disagree.
+// editable, with a line in the log saying what's wrong.
 
 const fs = require("fs");
 const path = require("path");
@@ -55,9 +56,14 @@ const { usableFields } = require("./schema-fields");
 // per-widget setting can't be called one of these
 const RESERVED = ["size", "hidden"];
 
-// Layout kinds OmniCore can draw
-const LAYOUTS = ["tiles"];
-const FLOWS = ["columns", "rows"];
+// What a theme can say it answers
+const ANSWERS = ["play", "pause", "show", "try"];
+
+// Keys editor.json had before it was settled, which mean nothing now
+const RETIRED = ["layout", "tiles"];
+
+// Where a theme with no sizes starts a new widget, when it doesn't say
+const STANDARD_PERCENT = 50;
 
 // Each warning once, not on every request (the file is read often)
 const warned = new Set();
@@ -68,8 +74,8 @@ function warnOnce(message) {
 	console.log(`  ${message}`);
 }
 
-function isWhole(value, least) {
-	return Number.isInteger(value) && value >= least;
+function isWhole(value, least, most) {
+	return Number.isInteger(value) && value >= least && (most === undefined || value <= most);
 }
 
 // What's wrong with one size, or "" when nothing is
@@ -77,20 +83,16 @@ function sizeProblem(size, index, names) {
 	if (!size || typeof size !== "object" || Array.isArray(size)) return `size ${index + 1} isn't an object`;
 	if (typeof size.name !== "string" || !size.name.trim()) return `size ${index + 1} has no name`;
 	if (names.includes(size.name.trim())) return `two sizes are called "${size.name.trim()}"`;
-	if (!Array.isArray(size.span) || size.span.length !== 2 || !size.span.every((cells) => isWhole(cells, 1))) {
-		return `size "${size.name}" needs a span of two whole numbers, 1 or more`;
-	}
-	if (!isWhole(size.fits, 1)) return `size "${size.name}" needs fits, a whole number, 1 or more`;
-	if (size.fetches !== undefined && size.fetches !== "all" && !isWhole(size.fetches, 1)) {
-		return `size "${size.name}": fetches is a whole number, 1 or more, or "all"`;
+	if (!isWhole(size.percent, 1, 100)) return `size "${size.name}" needs a percent, a whole number from 1 to 100`;
+	if (size.shape !== undefined && !(Array.isArray(size.shape) && size.shape.length === 2 && size.shape.every((cells) => isWhole(cells, 1, 12)))) {
+		return `size "${size.name}": shape is two whole numbers from 1 to 12`;
 	}
 	return "";
 }
 
 // The theme's editor.json, checked and filled in, or null when the theme
-// isn't editable (no file, or a wrong one). `settingKeys`: the keys of the
-// theme's own settings, which tiles.rows may name.
-function readEditor(themeId, settingKeys) {
+// isn't editable (no file, or a wrong one)
+function readEditor(themeId) {
 	if (!themeId) return null;
 
 	const dir = path.join(paths.themesDir(), themeId);
@@ -118,44 +120,53 @@ function readEditor(themeId, settingKeys) {
 	};
 
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problem("it isn't an object");
-	if (!LAYOUTS.includes(raw.layout)) return problem(`the layout "${raw.layout}" isn't one OmniCore knows (only "tiles")`);
 
-	const tiles = raw.tiles;
-	if (!tiles || typeof tiles !== "object") return problem('"tiles" is missing');
-	if (!FLOWS.includes(tiles.flow)) return problem('tiles.flow is "columns" or "rows"');
-
-	let rows;
-	if (isWhole(tiles.rows, 1)) {
-		rows = tiles.rows;
-	} else if (tiles.rows && typeof tiles.rows === "object" && typeof tiles.rows.fromSetting === "string") {
-		if (!(settingKeys || []).includes(tiles.rows.fromSetting)) {
-			return problem(`tiles.rows names the setting "${tiles.rows.fromSetting}", which isn't in the theme's settings.json`);
-		}
-		rows = { fromSetting: tiles.rows.fromSetting };
-	} else {
-		return problem('tiles.rows is a whole number or { "fromSetting": "<a setting>" }');
+	for (const key of RETIRED) {
+		if (key in raw) warnOnce(`${owner}: "${key}" isn't read since OmniCore 2.1.0 (the theme draws itself in the editor)`);
 	}
 
-	if (!Array.isArray(raw.sizes) || raw.sizes.length === 0) return problem("it has no sizes");
+	// Sizes of its own, translated to percentages, or none
 	const sizes = [];
-	for (const [index, size] of raw.sizes.entries()) {
-		const wrong = sizeProblem(size, index, sizes.map((one) => one.name));
-		if (wrong) return problem(wrong);
-		sizes.push({
-			name: size.name.trim(),
-			span: [size.span[0], size.span[1]],
-			fits: size.fits,
-			fetches: size.fetches === undefined ? size.fits : size.fetches
-		});
+	if (raw.sizes !== undefined) {
+		if (!Array.isArray(raw.sizes) || raw.sizes.length === 0) return problem("sizes is a list of sizes, or left out");
+		for (const [index, size] of raw.sizes.entries()) {
+			const wrong = sizeProblem(size, index, sizes.map((one) => one.name));
+			if (wrong) return problem(wrong);
+			const kept = { name: size.name.trim(), percent: size.percent };
+			if (size.shape) kept.shape = [size.shape[0], size.shape[1]];
+			sizes.push(kept);
+		}
 	}
 
-	const names = sizes.map((size) => size.name);
-	if (raw.defaultSize !== undefined && !names.includes(raw.defaultSize)) {
-		return problem(`defaultSize "${raw.defaultSize}" isn't one of its sizes`);
+	let defaultSize;
+	if (sizes.length) {
+		const names = sizes.map((size) => size.name);
+		if (raw.defaultSize !== undefined && !names.includes(raw.defaultSize)) {
+			return problem(`defaultSize "${raw.defaultSize}" isn't one of its sizes`);
+		}
+		defaultSize = raw.defaultSize === undefined ? names[0] : raw.defaultSize;
+	} else {
+		if (raw.defaultSize !== undefined && !isWhole(raw.defaultSize, 1, 100)) {
+			return problem("with no sizes, defaultSize is a percentage, a whole number from 1 to 100");
+		}
+		defaultSize = raw.defaultSize === undefined ? STANDARD_PERCENT : raw.defaultSize;
 	}
 
 	for (const key of ["hide", "order"]) {
 		if (raw[key] !== undefined && typeof raw[key] !== "boolean") return problem(`${key} is true or false`);
+	}
+
+	// What it answers: only what there is, each once
+	let answers = [];
+	if (raw.answers !== undefined) {
+		if (!Array.isArray(raw.answers)) return problem("answers is a list");
+		for (const answer of raw.answers) {
+			if (!ANSWERS.includes(answer)) {
+				warnOnce(`${owner}: "${answer}" isn't something a theme answers (${ANSWERS.join(", ")}), so it's left out`);
+			} else if (!answers.includes(answer)) {
+				answers.push(answer);
+			}
+		}
 	}
 
 	// Per-widget settings, cleaned like any settings; one that takes a
@@ -167,30 +178,26 @@ function readEditor(themeId, settingKeys) {
 	});
 
 	return {
-		layout: raw.layout,
-		tiles: { flow: tiles.flow, rows },
 		sizes,
-		defaultSize: raw.defaultSize === undefined ? names[0] : raw.defaultSize,
+		defaultSize,
 		hide: raw.hide === true,
 		order: raw.order === true,
-		perWidget
+		perWidget,
+		answers
 	};
 }
 
 // The settings each widget gets in this theme, as fields OmniCore's forms
-// already draw: its size, whether it's hidden (when the theme offers
-// hiding), then the theme's per-widget settings
+// already draw: its size (its sizes by name, or a Size slider for a
+// percentage), whether it's hidden (when the theme offers hiding), then
+// the theme's per-widget settings
 function widgetFields(editor) {
 	if (!editor) return [];
 
 	const fields = [
-		{
-			key: "size",
-			label: "Tile size",
-			type: "select",
-			options: editor.sizes.map((size) => size.name),
-			default: editor.defaultSize
-		}
+		editor.sizes.length
+			? { key: "size", label: "Size", type: "select", options: editor.sizes.map((size) => size.name), default: editor.defaultSize }
+			: { key: "size", label: "Size", type: "slider", labels: ["Least", "Half", "All"], default: editor.defaultSize }
 	];
 
 	if (editor.hide) {
@@ -206,18 +213,22 @@ function widgetFields(editor) {
 	return fields.concat(editor.perWidget);
 }
 
-// How many pieces to ask a widget's module for: its size's fetches, as a
-// count (Infinity for "all"). A hidden widget gets everything, since a
-// theme may still use it off screen (a wallpaper, say). `themeConfig` is
-// the widget's settings in this theme, defaults filled in.
-function countFor(editor, themeConfig) {
+// A widget's size as a percentage (pieces.js): its size's, or its own.
+// A hidden widget gets everything, since a theme may still use it off
+// screen (a wallpaper, say). `themeConfig` is the widget's settings in this
+// theme, defaults filled in.
+function percentFor(editor, themeConfig) {
 	const config = themeConfig || {};
-	if (config.hidden === true) return Infinity;
+	if (config.hidden === true) return 100;
 
-	const size = editor.sizes.find((one) => one.name === config.size) ||
-		editor.sizes.find((one) => one.name === editor.defaultSize);
+	if (editor.sizes.length) {
+		const size = editor.sizes.find((one) => one.name === config.size) ||
+			editor.sizes.find((one) => one.name === editor.defaultSize);
+		return size.percent;
+	}
 
-	return size.fetches === "all" ? Infinity : size.fetches;
+	const own = Math.round(Number(config.size));
+	return Number.isFinite(own) ? Math.max(1, Math.min(100, own)) : editor.defaultSize;
 }
 
-module.exports = { readEditor, widgetFields, countFor, RESERVED };
+module.exports = { readEditor, widgetFields, percentFor, RESERVED, ANSWERS };

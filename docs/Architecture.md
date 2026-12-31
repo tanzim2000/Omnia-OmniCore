@@ -183,7 +183,8 @@ until the Marketplace puts something in them.
 | `input-face-loader.js`     | Starts/stops one server per instance that declares an `input.json` -- one instance, one port, unlike `face-loader.js`. See §5c.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `input-face-page.js`       | Renders an Inport's default page. Not a theme, and not meant to be one -- OmniCore's own UI, same as `fallback-page.js`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `marketplace.js`           | Fetches the registry, downloads a pinned commit, verifies it, places it. Never executes anything it downloads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `priority.js`              | The `priority` field type's reconciliation (`normalize`) and reading the count a theme asked for (`countOf`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `priority.js`              | The `priority` field type's reconciliation (`normalize`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `pieces.js`                | What a module can show: its pieces, from its Info order (`declared`), a percentage turned into a count (`countFor`), the names a count covers (`wanted`), and placeholder blocks for the Advanced Editor (`placeholders`). |
 | `priority-ui.js`           | How a `priority` setting is drawn and moved, on a widget's page and in the wizard: rows to drag, or a button and a pop-up for more than four.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `slider-field.js`          | The `slider` field type: holds its value to 0..100 (`sliderValue`) and draws it, with its words under the track, for the admin face and the wizards (`sliderFieldHtml`). |
 | `brightness-field.js`      | The `brightness` field type: holds its value to -50..50 (`brightnessValue`), says it in words (`brightnessWords`: Original, or how much darker or brighter) and draws it like Picture brightness on the Appearance tab, for the admin face and the wizards (`brightnessFieldHtml`). The backdrop's Picture brightness takes its range from here. |
@@ -192,8 +193,8 @@ until the Marketplace puts something in them.
 | `widget-form.js`           | A widget's settings and a theme's, as a form in the browser (`WIDGET_FORM_SCRIPT`, `widgetForm(context)`), with the modules and themes it's drawn from (`formModules`, `formThemes`): one copy for Create Dashboard and Getting Started's first dashboard. Everything it does stays inside the element it's drawn in, so a page can hold several (`data-widget-form`). |
 | `widget-types.js`          | Widget types: a module offering more than one shape for its data. Reads and checks the declarations, the `widgets` tags, and draws the picker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `theme-loader.js`          | Finds themes, reads their manifest, settings and `editor.json` (through `editor-file.js`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `editor-file.js`           | A theme's `editor.json`: checked (a wrong file is logged and counts as none), turned into each widget's settings, and each widget's count worked out from its size. |
-| `editor-page.js`           | The Advanced Editor's page: a plan of the face in a view window, drawn from the theme's `editor.json`, to size, hide and rearrange its widgets. |
+| `editor-file.js`           | A theme's `editor.json`: checked (a wrong file is logged and counts as none), turned into each widget's settings, and each widget's percentage worked out from its size. |
+| `editor-page.js`           | The Advanced Editor's page: the theme's own page drawing the face in a view window, with the list, the picked widget's settings and the hidden ones around it, to size, hide and rearrange its widgets. |
 | `envelope.js`              | Normalises whatever a module returned into content blocks. Swaps image URLs for proxy paths.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `icon.js`                  | The browser tab's icon, the same on every page and port: `ICON_LINK` in every page's head, `attachIconRoute` on every server (`/favicon.svg`, and `/favicon.ico` for pages that name none). The picture is `core/favicon.svg`, a stand-in until OmniCore has its own. |
 | `image-proxy.js`           | Fetches images on the display's behalf so a display only ever talks to your server.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -290,8 +291,9 @@ module.exports = async function (config, count, omni) {
 - `config` -- this instance's settings, already resolved against the
   defaults declared in `settings.json`. Location fields arrive as real
   coordinates.
-- `count` -- how many pieces the tile has room for: a whole number of 1
-  or more, or `Infinity` for everything. See below. **Mandatory to honour.**
+- `count` -- how many of its pieces this widget shows: a whole number of 1
+  or more, worked out by OmniCore from the widget's size. See below.
+  **Mandatory to honour.** `omni.pieces` names them, in the user's order.
 - `omni` -- the only way to reach OmniCore. See §5a; never `require("../../core/...")`.
 - Returns an envelope. `title` may be overridden by the instance's label:
   the one the user typed, or else the module's own suggestion
@@ -304,32 +306,54 @@ module.exports = async function (config, count, omni) {
   and leaves it out entirely when there's none. Showing it is the theme's
   job; a service that asks for credit gets it there.
 
-### The count
+### Pieces and the count
 
-**A module decides what its pieces are, and sends the first `count` of
-them, most important first.** Position is importance: the first piece is
-the one worth reading from across a room, and it survives even the
-smallest tile.
+**A module says what its pieces are, the user says which matter most, and
+the widget's size says how many of them it shows** (since 2.1.0;
+`core/pieces.js`). Position is importance: the first piece is the one worth
+reading from across a room, and it survives even the smallest widget.
 
-- A clock might have two pieces: the time, then the date.
-- A world clock's pieces are its clocks.
-- `prayer-times` has six: the next time, its name, then each prayer after.
-- A calendar may send its whole date range as one piece.
+**The agreement.** Every module declares its pieces in its **Info order**:
+a `priority` setting whose options each have a `name` and a `type`, one of
+the block types (`core/envelope.js`, `BLOCK_TYPES`). A list (events,
+containers, clocks) is one piece with an `upTo`: a whole number, or the key
+of one of the module's own number settings. `core/schema-fields.js` reads
+the options into the names the Info order always had, plus `pieces`; a
+declaration with anything wrong keeps its names but loses `pieces`, with a
+line in the log. **A module without one isn't supported by 2.1**: `/api`
+answers "Needs updating for OmniCore 2.1" for its widgets without calling
+it, logged once per module. It lives in settings.json rather than
+module.json because the user orders the pieces there, and because a
+module's pieces can follow its settings: one Info order per source or per
+widget type (`showWhen`, `widgets`), and the first shown one that says what
+its pieces are counts.
 
-The order is the user's when the module offers a `priority` setting (an
-Info order), the module's own when it doesn't. **The theme decides how
-many pieces each of its sizes has room for**, so a module never learns
-what theme is asking or what that theme calls its sizes, and a theme never
-learns what any module's content means. Both sides only ever deal in one
-number, and it means the same to both.
+- A clock might have two pieces: the time (`time`), then the date (`text`).
+- A world clock's pieces are its clocks: one `time` piece, up to four.
+- `prayer-times`: the next time and its name (`text`), then later prayers
+  (`pair`, up to four).
+- A calendar's events are one `event` piece, up to its own setting.
 
-OmniCore reads `?count=` from the theme's request (`core/priority.js`,
-`countOf`): a whole number of 1 or more, or `all`. Missing or unreadable
-means `Infinity`, everything; a module still caps a long list itself.
+**The count.** A widget's size, to OmniCore, is a percentage of its
+module's pieces (1 to 100; a theme with named sizes gives each one in its
+`editor.json`). OmniCore turns it into a count, one rule for every module:
+the percentage of all the pieces, rounded up, never less than 1, a list
+counting as many times as it can be there. The module is called with the
+count and `omni.pieces`, the names it covers in the user's order (a list's
+name repeated), and sends those. A module never learns what theme is
+asking or what that theme calls its sizes, and a theme never learns what
+any module's content means, only how many pieces of which types came back.
 
-Until 2.1.0 the theme sent a 1--100 **richness** instead and each module
-turned it into a count its own way, through `omni.share()` and
-`omni.visible()`. All three are gone; `omni.version` went from 1 to 2.
+Where the percentage comes from: an editable theme's widget's size
+(`core/editor-file.js`, `percentFor`; a hidden widget gets 100, since a
+theme may still use it off screen), or, for a theme with no `editor.json`,
+`?percent=` on its request (`pieces.percentOf`; missing or unreadable is
+100). An editable theme's `?percent=` is ignored.
+
+Until 2.1.0 the theme sent a count itself (`?count=`), and before that a
+1--100 **richness** that each module turned into a count its own way,
+through `omni.share()` and `omni.visible()`. None of them is read any more;
+`omni.version` went from 1 to 2.
 
 ### The Content Contract (TCC)
 
@@ -1182,14 +1206,14 @@ can reach is what a face hands it.
 | `index.html`             | yes      | The page itself.                                              |
 | `theme.json`             | no       | `{ name, description, coreFade, curtainWaits }`. Falls back to folder name; `coreFade: false` turns off Core's fade in, `curtainWaits: true` holds the curtain until the theme calls `omniReady()` (3 s at most) (§6 of Building theme.md). |
 | `settings.json`          | no       | Settings for the whole face.                                  |
-| `editor.json`            | no       | What can be changed about each widget (its size, hiding, the theme's per-widget settings) and how the theme lays them out (since 2.1.0, in place of `instance-settings.json`). |
+| `editor.json`            | no       | What can be changed about each widget (its size, hiding, the theme's per-widget settings) and what the theme answers in the Advanced Editor (since 2.1.0, in place of `instance-settings.json`). |
 
 ### What a theme fetches
 
 | Endpoint                           | Gives you                                                                                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /identity`                    | The face: `id`, `name`, `title`, `theme`, `themeConfig`, and `instances[]` each with their own `themeConfig`. Never a module's own `config`. |
-| `GET /api/<instanceId>`            | That instance's envelope: `{ title, content, updated }`. With an `editor.json`, as many pieces as the widget's size `fetches`; without one, `?count=N` (or `all`, or none, for everything). |
+| `GET /api/<instanceId>`            | That instance's envelope: `{ title, content, updated }`: as many of the module's pieces as the widget's size comes to. Without an `editor.json`, `?percent=N` (1 to 100; none for everything). |
 | `GET /events`                      | Server-Sent Events. OmniCore pushes `face-changed` when anything about the face changes.                                                     |
 
 A theme **only ever sees blocks.** OmniCore converts anything a module
@@ -1218,58 +1242,73 @@ function renderBlock(block) {
 `background` blocks are **page-level** and should never be drawn inside a
 tile.
 
-### Sizing, and the count
+### Sizing, and the Advanced Editor
 
-A theme declares what can be changed about each widget, and how it lays
-them out, in `editor.json` (since 2.1.0; `core/editor-file.js`):
+A theme declares what can be changed about each widget in `editor.json`
+(since 2.1.0; `core/editor-file.js`):
 
 ```json
 {
-  "layout": "tiles",
-  "tiles": { "flow": "columns", "rows": { "fromSetting": "rows" } },
   "sizes": [
-    { "name": "Small", "span": [1, 1], "fits": 1 },
-    { "name": "Medium", "span": [2, 2], "fits": 3, "fetches": "all" }
+    { "name": "Small", "percent": 10, "shape": [1, 1] },
+    { "name": "Wide", "percent": 50, "shape": [4, 2] }
   ],
-  "defaultSize": "Medium",
+  "defaultSize": "Wide",
   "hide": true,
   "order": true,
-  "perWidget": []
+  "perWidget": [],
+  "answers": ["play", "pause", "show", "try"]
 }
 ```
+
+`sizes` is the theme's translation of OmniCore's percentage into names of
+its own; without it every widget gets a Size slider, saved as a number from
+1 to 100. `shape` only draws the size's picture on its button. `answers`
+lists what the theme's page answers in the editor besides drawing itself.
 
 The theme says what can be edited; OmniCore draws every control for it,
 the same in every theme. In Settings that's **the Advanced Editor**
 (`/faces/:id/editor`, `core/editor-page.js`, reached by clicking the copy
-of the face on its theme page): a plan of the face in a view window, the theme's grid with every
-shown widget a box at its size's span, saying the pieces it would show
-(the first `fits` of its Info order), and the hidden ones in a tray. Pick a
-widget and its controls show beside the window: Tile size (the sizes'
-names), Hidden when the theme offers hiding, then its per-widget settings,
-drawn as any settings are; drag a box, or Move earlier and Move later, when
-the theme allows `order`. Save stores every widget's values under the
-theme's key and the order in `face.orders[themeId]`, so each theme keeps its
-own. A widget's own page says what it is in the theme and goes to the
-editor; it no longer saves the theme's part. In the setup wizards the
-controls are, for now, the "In <theme>" part of each widget's step. They
-come back through `/identity` as each instance's `themeConfig` (`size`,
-`hidden` and the theme's keys), with the instances in the face's order for
-that theme (`instancesInOrder` in `face-store.js`).
+of the face on its theme page). **The theme draws itself in it**: the
+middle is a view window with the theme's own page, opened with
+`?omnicore-edit` (OmniCore marks it `<html data-omnicore-edit>`). Floating
+panes sit around it: Back, Undo and Save on top; the widgets in their order
+on the left, as Info order rows to drag or move with the arrows (when the
+theme allows `order`); the picked widget's controls on the right (its Size,
+Hidden when the theme offers hiding, then its per-widget settings, drawn as
+any settings are); the hidden ones along the bottom.
 
-**OmniCore works out each widget's count from its size**: the size's
-`fetches` (`"all"` is everything), or everything for a hidden widget, which
-a theme may still use off screen. An editable theme never says a count,
-and a `?count=` it sends is ignored. Each size's `fits` is how many pieces
-show at once, for the theme's own paging and, later, the editor's labels.
-The theme's page should read the same `editor.json` for its spans and
-counts, so the editor and the face can't disagree.
+OmniCore never models how a theme lays anything out. It talks to the page
+over a `MessageChannel` it hands the frame (`{ type: "omnicore:edit" }`),
+which OmniCore's client script turns into `window.omniEdit`
+(`core/face-events.js`):
+
+| Message | Way      | What it says |
+| ------- | -------- | ------------ |
+| `draw`  | to theme | Every widget, shaped like `/identity`'s instances plus `title`, `content` (placeholder blocks, `pieces.placeholders`), `percent` and `count`; the order; the picked widget. Sent after every change. |
+| `try`   | to theme | Would it take this order and these sizes? Answered `{ ok }`. Used to skip a place in the list and grey out a size or Hidden it would refuse. No answer within 800 ms is yes. Only when it `answers` try. |
+| `play`, `pause` | to theme | Its motion. Only when it answers them; it reports `omniEdit.motion({ canPlay, playing })`. |
+| `show`  | to theme | Bring one widget into view (Previous and Next). |
+| `picked`| from theme | A click on an element marked `data-omni-widget="<id>"`; sent by OmniCore's script, not the theme. |
+
+Nothing is called for real data in the editor: each module's pieces arrive
+as placeholders of their types, so a module is never asked for anything.
+Save stores every widget's values under the theme's key and the order in
+`face.orders[themeId]`, so each theme keeps its own. A widget's own page
+says what it is in the theme and goes to the editor; it no longer saves the
+theme's part. In the setup wizards the controls are, for now, the "In
+<theme>" part of each widget's step. They come back through `/identity` as
+each instance's `themeConfig` (`size`, `hidden` and the theme's keys), with
+the instances in the face's order for that theme (`instancesInOrder` in
+`face-store.js`).
 
 - **No `editor.json`**: the theme isn't editable. No size field appears,
-  it lays everything out itself, and it asks with `?count=`.
-- **A wrong one** (a layout OmniCore doesn't know, a size without a span,
-  `tiles.rows` naming a setting the theme doesn't have, a `defaultSize`
-  that isn't a size) counts as none, with one line in the log saying what's
-  wrong. A theme is never half editable.
+  it lays everything out itself, and it asks with `?percent=`.
+- **A wrong one** (a size without a percent, two sizes with one name, a
+  `defaultSize` that isn't a size) counts as none, with one line in the log
+  saying what's wrong. A theme is never half editable. `layout` and
+  `tiles`, from before the file was settled, are said once in the log and
+  otherwise ignored.
 
 A module declaring `tile: false` starts new instances hidden, when the
 theme offers hiding. A size the theme no longer has (renamed, or "Hidden"
@@ -1539,19 +1578,26 @@ ownership of what that content means.
   "key": "fieldOrder",
   "label": "Info order",
   "type": "priority",
-  "options": ["Temperature", "Condition", "Humidity", "Wind"],
-  "default": ["Temperature", "Condition", "Humidity", "Wind"]
+  "options": [
+    { "name": "Temperature", "type": "pair" },
+    { "name": "Condition", "type": "text" },
+    { "name": "Humidity", "type": "pair" }
+  ],
+  "default": ["Temperature", "Condition", "Humidity"]
 }
 ```
 
-The stored value is an **array**, not a string. OmniCore reconciles it
+Options that are pieces (`{ name, type }`, §5) make it the module's Info
+order; options that are plain names make it an ordinary ordered list. The
+stored value is an **array** of names, not a string. OmniCore reconciles it
 against `options` on both load and save, so an order stored before a module
 gained or lost an item is repaired rather than rejected: unknown names are
 dropped, missing ones are appended at the end. A module can therefore change
 what it offers without invalidating anybody's saved settings.
 
 How it's drawn depends on its length (`core/priority-ui.js`, since v2).
-Four items or fewer: the rows themselves, numbered, each with a grip to drag
+One item: nothing, only its value is kept, as there's nothing to put in
+order. Two to four items: the rows themselves, numbered, each with a grip to drag
 it by and up/down arrows; on a widget's page that list gets a box of its own
 beside the settings, carrying the field's `showWhen` and widget types so it
 hides as a whole. More than four: one button with the order in short form
@@ -1565,10 +1611,10 @@ Either way the chosen order lives in a hidden input, so every existing save
 handler collects it the same way it collects a text box -- there is no
 special case in the collection code.
 
-**This does not change the count contract.** A theme still sends one
-number and learns nothing about what it buys; a module still decides what
-its own content means. The user simply gets a say in which parts of it are
-worth the smallest tile.
+**This does not change the module/theme line.** A theme still learns
+nothing about what a share of pieces buys; a module still decides what its
+own content means. The user simply gets a say in which parts of it are
+worth the smallest widget.
 
 ### Widget types
 
@@ -1597,9 +1643,10 @@ nothing below applies to it. `core/widget-types.js` holds all of it.
   one a tile shows: not through `/identity` (which carries no module
   `config` at all, since 1.18.1) and not through its own settings, where
   a `widgets` tag is ignored and taken off. Sizing stays what it always
-  was: the theme gives a tile room and asks for a count, and each of
-  the module's widget types decides what its pieces are. That's
-  the module/theme line the count exists to hold. (1.18.0 briefly let a
+  was: the widget gets a share of its module's pieces, and each of the
+  module's widget types decides what its pieces are (an Info order each,
+  tagged with `widgets`). That's the module/theme line sizing exists to
+  hold. (1.18.0 briefly let a
   theme tag its instance settings per widget type; it was taken out
   because a theme naming `month-view` is a theme knowing about one
   module.)
@@ -2749,22 +2796,31 @@ with its data.
 
 Tessera (id `mindoms8`, in the Omnia-Essentials repo) is the theme
 OmniCore is built alongside, so it is worth knowing how it satisfies each
-part of the theme agreement. Live tiles in four sizes sit column by column
-on a belt that runs across the screen.
+part of the theme agreement. Live tiles in four sizes sit on a grid of
+square cells, as many rows as its Rows setting, filled column by column:
+each tile takes the first place it fits, leaving no hole behind it, and the
+grid runs across the screen as a belt. Medium and Wide get more of a
+module's pieces than they show at once, so their content rolls from page to
+page.
 
-**Its `editor.json`** declares tiles flowing by columns, as many rows as
-its Rows setting, four sizes, hiding and rearranging. Its `layout.js`
-takes each size's room from that file and its page takes each size's
-`fits`, so nothing about a size is written twice. Every size above Small
-fetches everything, because a tile can page through however much arrives;
-Small fetches one piece, because one is all it ever shows:
+**Its `editor.json`** gives its four sizes, each with its share of a
+module's pieces and its shape in cells, hiding, rearranging, and
+everything the Advanced Editor can ask of a page (`play`, `pause`, `show`,
+`try`). Its `layout.js` takes each size's shape from that file, so nothing
+about a size is written twice, and its page pages through whatever
+arrives, a few pieces at a time:
 
-| Size   | Room on the belt | Fetches  | Items per page |
-| ------ | ---------------- | -------- | -------------- |
-| Small  | 1 x 1            | 1        | 1              |
-| Medium | 2 x 2            | all      | 3              |
-| Wide   | 4 x 2            | all      | 5              |
-| Large  | 4 x 4            | all      | 10             |
+| Size   | Shape | Share of pieces | Items per page |
+| ------ | ----- | --------------- | -------------- |
+| Small  | 1 x 1 | 10%             | 1              |
+| Medium | 2 x 2 | 50%             | 3              |
+| Wide   | 4 x 2 | 75%             | 5              |
+| Large  | 4 x 4 | 100%            | 10             |
+
+In the Advanced Editor it draws the same grid from `omniEdit`'s `draw`,
+placeholders and all, answers `try` with the same packing (an order that
+would leave a tile with no place is refused), plays and pauses its belt,
+and scrolls a tile into view for `show`.
 
 **Its own settings** (`settings.json`, in grouped boxes on the theme page):
 the tile colour, how many rows the belt has, the background (none, a

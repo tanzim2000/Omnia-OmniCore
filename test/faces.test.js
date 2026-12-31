@@ -22,6 +22,7 @@ const {
 	resetState,
 	waitForPort,
 	writeFailingModule,
+	givePieces,
 	modulesDir,
 	themesDir
 } = require("./helpers");
@@ -114,7 +115,7 @@ test("dashboard face: serves its instance data over HTTP", async () => {
 
 	const instance = face.instances[0];
 	const response = await fetch(
-		`http://127.0.0.1:${face.id}/api/${instance.id}?count=all`
+		`http://127.0.0.1:${face.id}/api/${instance.id}`
 	);
 
 	assert.equal(response.status, 200);
@@ -155,6 +156,7 @@ module.exports = async function () {
 `
 	);
 	fs.writeFileSync(path.join(dir, "reading.txt"), reading);
+	givePieces(dir);
 
 	// Changes what the tile shows on its next call
 	return (next) => fs.writeFileSync(path.join(dir, "reading.txt"), next);
@@ -176,7 +178,7 @@ test("dashboard face: tags content so a theme can tell new data from the same da
 	refresh(face.id);
 
 	try {
-		const url = `http://127.0.0.1:${face.id}/api/${instance.id}?count=all`;
+		const url = `http://127.0.0.1:${face.id}/api/${instance.id}`;
 
 		const first = await fetch(url);
 		const tag = first.headers.get("etag");
@@ -230,7 +232,7 @@ test("dashboard face: a theme that knows nothing about tags is unaffected", asyn
 	await waitForPort(face.id);
 
 	const instance = face.instances[0];
-	const url = `http://127.0.0.1:${face.id}/api/${instance.id}?count=all`;
+	const url = `http://127.0.0.1:${face.id}/api/${instance.id}`;
 
 	// No If-None-Match, twice -- which is every theme written before any
 	// of this existed, on every poll it has ever made.
@@ -446,7 +448,7 @@ test("dashboard face: a module that throws does not take the face down", async (
 
 	// A module's mistake should cost it its own tile and nothing more.
 	const response = await fetch(
-		`http://127.0.0.1:${face.id}/api/${instance.id}?count=all`
+		`http://127.0.0.1:${face.id}/api/${instance.id}`
 	);
 
 	assert.notEqual(response.status, 500, "a bad module took the whole route down");
@@ -460,7 +462,7 @@ test("dashboard face: a module that throws does not take the face down", async (
 
 	// And the face is still serving everything else afterward
 	const healthy = await fetch(
-		`http://127.0.0.1:${face.id}/api/${face.instances[0].id}?count=all`
+		`http://127.0.0.1:${face.id}/api/${face.instances[0].id}`
 	);
 	assert.equal(healthy.status, 200, "the face stopped serving other modules");
 
@@ -498,13 +500,14 @@ test("dashboard face: a qr block arrives drawn, over real HTTP", async () => {
 };
 `
 	);
+	givePieces(dir);
 
 	const face = faceStore.readFaces()[0];
 	const instance = faceStore.addInstance(face.id, "smoke-qr-module", "", {}, {});
 	refresh(face.id);
 
 	const response = await fetch(
-		`http://127.0.0.1:${face.id}/api/${instance.id}?count=all`
+		`http://127.0.0.1:${face.id}/api/${instance.id}`
 	);
 	assert.equal(response.status, 200);
 
@@ -691,6 +694,7 @@ module.exports.onInput = async function (payload, omni) {
 };
 `
 	);
+	givePieces(dir);
 
 	// Two instances of it on one face, which is the case the Inport
 	// model exists for: they share one port and are told apart by path.

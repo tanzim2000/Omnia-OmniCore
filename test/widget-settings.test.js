@@ -47,7 +47,7 @@ function writeModule(id, manifest, settings, code) {
 	const dir = path.join(modulesDir, id);
 	fs.mkdirSync(dir, { recursive: true });
 	fs.writeFileSync(path.join(dir, "module.json"), JSON.stringify(manifest));
-	fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ settings }));
+	fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ settings: settings.concat(helpers.ONE_PIECE) }));
 	fs.writeFileSync(path.join(dir, "index.js"), code);
 }
 
@@ -93,9 +93,7 @@ module.exports.label = function () { throw new Error("nope"); };
 	fs.writeFileSync(
 		path.join(themeDir, "editor.json"),
 		JSON.stringify({
-			layout: "tiles",
-			tiles: { flow: "columns", rows: 4 },
-			sizes: [{ name: "Small", span: [1, 1], fits: 1 }, { name: "Large", span: [2, 2], fits: 3 }]
+			sizes: [{ name: "Small", percent: 30 }, { name: "Large", percent: 100 }]
 		})
 	);
 }

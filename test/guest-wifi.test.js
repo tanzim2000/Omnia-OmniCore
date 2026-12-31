@@ -10,7 +10,8 @@
 //   - Its settings list the saved networks as they are when the form is
 //     drawn; a module from a Registry never has code run for its form
 //   - What it shows: the code, then the name and a line as the count allows,
-//     the password as text only when asked for
+//     or the pieces OmniCore hands it in the user's order; the password as
+//     text only when asked for
 //   - A theme that can't draw the code prints the network's name, never
 //     the code's contents
 //   - With no saved password, or no Wi-Fi, it says so in words
@@ -89,8 +90,12 @@ test("its settings list the saved networks as they are right now", () => {
 	assert.deepEqual(networkField().options, ["The network the server is on", "Cafe", "Home 5G"], "the moment they're saved");
 
 	const config = moduleConfig.applyDefaults(ID, {});
-	assert.deepEqual(config, { network: "The network the server is on", showPassword: false });
-	assert.deepEqual(moduleConfig.cleanConfig(ID, { network: "Home 5G", showPassword: "on", addNetwork: "x" }), { network: "Home 5G", showPassword: true }, "the button is never saved");
+	assert.deepEqual(config, { network: "The network the server is on", pieceOrder: ["Code", "Network", "How to join"], showPassword: false });
+	assert.deepEqual(
+		moduleConfig.cleanConfig(ID, { network: "Home 5G", showPassword: "on", addNetwork: "x", pieceOrder: ["Network", "Code", "How to join"] }),
+		{ network: "Home 5G", pieceOrder: ["Network", "Code", "How to join"], showPassword: true },
+		"the button is never saved"
+	);
 });
 
 test("the code, then the name, then a line, as there's room; the password only when asked", async () => {
@@ -106,6 +111,9 @@ test("the code, then the name, then a line, as there's room; the password only w
 	const roomy = await widget({ network: "Home 5G", showPassword: false }, Infinity);
 	assert.deepEqual(roomy.content.map((block) => block.type), ["qr", "text", "text"]);
 	assert.ok(!JSON.stringify(roomy.content.slice(1)).includes("correct horse"), "the password is only inside the code");
+
+	const ordered = await widget({ network: "Home 5G", showPassword: false }, 2, { pieces: ["Network", "Code"] });
+	assert.deepEqual(ordered.content.map((block) => block.type), ["text", "qr"], "the pieces it's handed, in the user's order");
 
 	const shown = await widget({ network: "Home 5G", showPassword: true }, 1);
 	assert.deepEqual(shown.content.at(-1), { type: "pair", label: "Password", value: "correct horse battery" });

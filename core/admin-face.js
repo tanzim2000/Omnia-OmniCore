@@ -31,7 +31,7 @@
 const { attachBackdropRoute } = require("./backdrop");
 const { ICON_LINK, attachIconRoute } = require("./icon");
 const { attachUiAssetsRoute } = require("./ui-assets");
-const { pageStart } = require("./page-motion");
+const { pageStart, goScript } = require("./page-motion");
 const backdropStore = require("./backdrop");
 const express = require("express");
 const { listModules, listAvailable } = require("./module-loader");
@@ -47,13 +47,15 @@ const {
 } = require("./module-config");
 const themeLoader = require("./theme-loader");
 const priority = require("./priority");
+const pieces = require("./pieces");
+const { toBlocks } = require("./envelope");
 const priorityUi = require("./priority-ui");
 const { sliderFieldHtml } = require("./slider-field");
 const brightnessField = require("./brightness-field");
 const directionField = require("./direction-field");
 const pictureField = require("./picture-field");
 const { locationPage } = require("./location-page");
-const { editorPage } = require("./editor-page");
+const { editorPage, withShapes } = require("./editor-page");
 const widgetTypes = require("./widget-types");
 const marketplace = require("./marketplace");
 const imageProxy = require("./image-proxy");
@@ -66,7 +68,7 @@ const { PLACE_SEARCH_SCRIPT } = require("./place-search-ui");
 const { ownLabel, suggestedLabel, labelsFor } = require("./instance-label");
 const faceStore = require("./face-store");
 const omnicoreVersion = require("./version");
-const { refresh, stopFace } = require("./face-loader");
+const { refresh, stopFace, problemEnvelope, NEEDS_UPDATING } = require("./face-loader");
 const notifications = require("./notifications");
 const { displayCount } = require("./face-events");
 const {
@@ -612,27 +614,9 @@ function themeSummary(schema, config) {
 		if (field.key === "hidden") continue;
 		const value = config[field.key];
 		if (value === undefined || value === "") continue;
-		parts.push(field.key === "size" ? String(value) : `${field.label || field.key} ${value}`);
+		parts.push(field.key === "size" ? (field.type === "slider" ? `${Math.max(1, Number(value))}%` : String(value)) : `${field.label || field.key} ${value}`);
 	}
 	return parts.join(", ") || "Shown";
-}
-
-// A widget's pieces, most important first, for the Advanced Editor's boxes:
-// its Info order (the module's priority setting shown for its settings
-// and widget type, in the order it's set to), or [] when it has none
-function piecesOf(instance) {
-	const config = applyDefaults(instance.module, instance.config);
-	const type = config[widgetTypes.KEY];
-
-	const field = readSchema(instance.module).find((candidate) => {
-		if (candidate.type !== "priority") return false;
-		const tag = candidate.widgets;
-		if (tag && tag !== "all" && !(Array.isArray(tag) && tag.includes(type))) return false;
-		const when = candidate.showWhen;
-		return !when || [].concat(when.equals).includes(config[when.key]);
-	});
-
-	return field && Array.isArray(config[field.key]) ? config[field.key].map(String) : [];
 }
 
 function renderFields(schema, config, context, scope, look) {
@@ -656,6 +640,12 @@ function renderFields(schema, config, context, scope, look) {
 			const tip = field.help && compact ? infoTip(field.help, "About " + label) : "";
 
 			let input;
+
+			// An Info order with only one piece has nothing to put in order:
+			// only its value goes on the page
+			if (field.type === "priority" && (field.options || []).length < 2) {
+				return priorityUi.priorityStoreHtml(field, priority.normalize(value, field.options), owner, escapeHtml);
+			}
 
 			if (field.type === "color") {
 				// Opens the colour wheel (DIALOG_SCRIPT), with the setting's
@@ -6440,9 +6430,9 @@ function startAdminFace() {
 		res.send(page(manifest.name, body, script, "", `/faces/${face.id}`));
 	});
 
-	// THE ADVANCED EDITOR (editor-page.js): the face's widgets on a plan of
-	// the face, drawn from the theme's editor.json, to size, hide and
-	// rearrange them
+	// THE ADVANCED EDITOR (editor-page.js): the face drawn by its own theme
+	// in a frame, with placeholders for every widget's pieces, and the
+	// list, the controls and Save around it
 	app.get("/faces/:id/editor", async (req, res) => {
 		const face = faceStore.findFace(Number(req.params.id));
 
@@ -6456,42 +6446,45 @@ function startAdminFace() {
 		const fields = themeLoader.readInstanceSchema(face.theme);
 		const labels = await labelsFor(face.instances);
 
-		// How many rows tall the grid is: a number, or the face's own value
-		// of the theme setting editor.json names (4 when it isn't one)
-		let rows = 4;
-		if (editor) {
-			const from = editor.tiles.rows;
-			const wanted = typeof from === "number"
-				? from
-				: Math.floor(Number(themeLoader.applyDefaults(face.theme, (face.themeConfigs || {})[face.theme], face.instances)[from.fromSetting]));
-			if (Number.isInteger(wanted) && wanted >= 1) rows = Math.min(wanted, 24);
-		}
-
 		const widgets = editor
 			? faceStore.instancesInOrder(face, face.theme).map((instance, index) => {
 				const config = themeLoader.applyInstanceDefaults(face.theme, (instance.themeConfigs || {})[face.theme]);
 				const module = readManifest(instance.module);
+				const name = labels[instance.id] || module.name || instance.module;
 
 				// Its settings, drawn as on any page; each widget's ids made
 				// its own, since every panel is on the one page
-				const panel = renderFields(fields, config, { instances: face.instances, labels }, "theme", "compact")
-					.replace(/(id|for)="setting-/g, `$1="w${index}-setting-`);
+				const panel = withShapes(
+					renderFields(fields, config, { instances: face.instances, labels }, "theme", "compact")
+						.replace(/(id|for)="setting-/g, `$1="w${index}-setting-`),
+					editor,
+					escapeHtml
+				);
+
+				// Its pieces as placeholders (pieces.js); a module that
+				// doesn't say what its pieces are shows as needing an update
+				const found = pieces.declaredFor(instance);
+				const content = found
+					? pieces.placeholders(found)
+					: toBlocks(problemEnvelope(name, NEEDS_UPDATING));
 
 				return {
 					id: instance.id,
-					name: labels[instance.id] || module.name || instance.module,
+					name,
 					module: module.name || instance.module,
-					size: config.size,
-					hidden: config.hidden === true,
-					pieces: piecesOf(instance),
+					moduleId: instance.module,
+					total: found ? found.total : content.length,
+					content,
 					panel
 				};
 			})
 			: [];
 
-		const { body, script } = editorPage({ face, themeName, editor, rows, widgets, escape: escapeHtml });
+		const { body, script, back } = editorPage({ face, themeName, editor, widgets, escape: escapeHtml, goBack: goScript });
 
-		res.send(page("Advanced Editor", body, editor ? `${CHOICES_SCRIPT}${script}` : "", "", `/faces/${face.id}/theme`));
+		// The editor brings its own Back, in its top pane; a theme that
+		// isn't editable gets the page's
+		res.send(page("Advanced Editor", body, editor ? `${CHOICES_SCRIPT}${script}` : "", editor ? "editor-page" : "", editor ? "" : back));
 	});
 
 	// What the Advanced Editor saves: every widget's settings in the face's
@@ -6950,10 +6943,14 @@ function startAdminFace() {
 		// the rows right there to drag (since v2). A longer one stays among
 		// the settings as a button that opens the whole list in a pop-up.
 		// See priority-ui.js.
+		// One with a single piece has nothing to put in order: it isn't
+		// shown, only its value is kept (renderFields)
 		const ownBox = (field) =>
 			field.type === "priority" &&
+			(field.options || []).length >= 2 &&
 			priority.normalize(config[field.key], field.options).length <=
 				priorityUi.INLINE_MAX;
+		const shown = (field) => !(field.type === "priority" && (field.options || []).length < 2);
 
 		const orderFields = schema.filter(
 			(field) => !isRefreshField(field) && ownBox(field)
@@ -7006,9 +7003,10 @@ function startAdminFace() {
 						</div>
 
 						${
-							moduleFields.length
+							moduleFields.some(shown)
 								? renderFields(moduleFields, config, null, "module")
-								: '<div class="empty">This module has nothing else to configure.</div>'
+								: renderFields(moduleFields, config, null, "module") +
+									'<div class="empty">This module has nothing else to configure.</div>'
 						}
 					</div>`;
 

@@ -70,9 +70,7 @@ function writeFixtures() {
 	fs.writeFileSync(
 		path.join(themeDir, "editor.json"),
 		JSON.stringify({
-			layout: "tiles",
-			tiles: { flow: "columns", rows: 4 },
-			sizes: [{ name: "One", span: [1, 1], fits: 1 }],
+			sizes: [{ name: "One", percent: 100 }],
 			perWidget: [{ key: "spin", type: "slider", label: "Spin", labels: ["Less", "More"], default: 80 }]
 		})
 	);

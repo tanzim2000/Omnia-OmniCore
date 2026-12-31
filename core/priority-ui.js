@@ -72,6 +72,15 @@ function priorityRowsHtml(order, escape) {
 		.join("");
 }
 
+// Only the hidden input that holds the order: all an Info order with a
+// single piece puts on the page (there's nothing to put in order). The
+// field around it isn't drawn either, so the value is still saved.
+function priorityStoreHtml(field, order, owner, escape) {
+	return '<input type="hidden" data-key="' + escape(field.key) + '" ' +
+		'data-scope="' + escape(owner) + '" data-type="priority" ' +
+		'value="' + escape(JSON.stringify(order)) + '">';
+}
+
 // A whole priority setting: the hidden input that holds the order, and
 // either the rows (a short list) or the button that opens the pop-up (a
 // long one). `owner` is "module" or "theme", whose setting it is.
@@ -443,6 +452,7 @@ const PRIORITY_SCRIPT = `
 
 
 module.exports = {
+	priorityStoreHtml,
 	INLINE_MAX,
 	prioritySummary,
 	priorityRowsHtml,

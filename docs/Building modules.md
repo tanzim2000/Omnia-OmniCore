@@ -10,9 +10,9 @@ behind the design rather than instructions for using it, read
 `docs/ARCHITECTURE.md` first -- this guide assumes you've either read that or
 don't need to.
 
-By the end of this you'll have a working module, understand the count well
-enough to use it properly, and know the handful of rules that keep a module
-playing fairly with themes it's never seen.
+By the end of this you'll have a working module, understand pieces and the
+count well enough to use them properly, and know the handful of rules that
+keep a module playing fairly with themes it's never seen.
 
 ---
 
@@ -48,10 +48,11 @@ displaying it.
 already resolved against your schema's defaults (§4). If you declared no
 settings, this is `{}`.
 
-**`count`** is how many pieces the tile has room for: a whole number of 1 or
-more, or `Infinity` when the theme wants everything. This is the part most
-guides for tile-based systems skip, and it's the part that matters most
-here -- §2 is entirely about it.
+**`count`** is how many of your pieces this widget shows: a whole number of
+1 or more. You say what your pieces are; OmniCore works out how many of
+them the widget's size comes to. This is the part most guides for
+tile-based systems skip, and it's the part that matters most here -- §2 is
+entirely about it.
 
 **`omni`** is the only way to reach anything OmniCore provides -- network
 fetching, storage, whatever gets added later. Never
@@ -66,97 +67,132 @@ timestamp.
 
 ---
 
-## 2. The count -- the one thing to actually understand
+## 2. Pieces and the count -- the one thing to actually understand
 
 ### The problem it solves
 
-A dashboard has tiles of different sizes. A naive design would let each
+A dashboard has widgets of different sizes. A naive design would let each
 theme trim your content to fit -- cut rows until it stops overflowing. That
 produces bad results: information gets sliced off arbitrarily, and the theme
 has no idea which of your pieces matter most.
 
-### The actual design
+### The agreement
 
-**You decide what your pieces are, and which matter most. The theme decides
-how many fit.**
+**You say what your pieces are. The user says which matter most. The
+widget's size says how many of them it shows.**
 
-Every time OmniCore calls your function, it tells you `count`: how many
-pieces the tile asking has room for. You send your first `count` pieces,
-most important first. **What a piece is, is up to you** -- a field, a
-clock, a container's row, a whole list -- and so is the order: the user's
-own, when you offer a `priority` setting (§4), your own when you don't.
-Position is importance: the first piece is the one worth reading from
-across a room, and it survives even the smallest tile.
+A piece is one thing you can show: a value, a picture, a clock, a progress
+bar, an event. Usually it's one block (§3), and every piece says which type
+of block it is. You declare your pieces in your **Info order**, a
+`priority` setting (§4) whose options are pieces, each with a `name` and a
+`type`:
 
-`count` is a whole number of 1 or more, or `Infinity` when the theme wants
-everything (it pages through what you send). Both work with
-`list.slice(0, count)` and `Math.min(total, count)`, so most modules need
-nothing more.
-
-Here's `modules/prayer-times` as the reference example. Its pieces, in
-order:
-
-| Piece | What it is                              |
-| ----- | --------------------------------------- |
-| 1     | The next prayer's time.                 |
-| 2     | Which prayer it is.                     |
-| 3--6  | One more prayer each, in the order they come. |
-
-```js
-const content = [
-  { type: "text", emphasis: "primary", value: formatTime(next) },
-];
-
-if (count >= 2) {
-  content.push({ type: "text", emphasis: "secondary", value: nextName });
-}
-
-// Whatever the count leaves after the time and its name, up to four more
-for (const prayer of comingUp.slice(0, Math.max(0, count - 2))) {
-  content.push({ type: "pair", label: prayer, value: formatTime(prayer) });
+```json
+{
+  "key": "fieldOrder",
+  "label": "Info order",
+  "type": "priority",
+  "options": [
+    { "name": "Next time", "type": "text" },
+    { "name": "Next prayer", "type": "text" },
+    { "name": "Later prayers", "type": "pair", "upTo": 4 }
+  ],
+  "default": ["Next time", "Next prayer", "Later prayers"]
 }
 ```
 
-A long list is yours to cap. `Infinity` means "everything you have", not
-"everything in the feed": a calendar with 400 events still sends only as
-far ahead as its own settings say.
+`type` is one of the block types: `text`, `quote`, `pair`, `image`,
+`background`, `progress`, `qr`, `time`, `graphdata`, `event`.
+
+A **list** -- events, containers, clocks, prayers -- is one piece that can
+be there several times. `upTo` says how many at most: a whole number, or
+the key of one of your own `number` settings, so the user picks
+(`"upTo": "maxEvents"`). A list counts as many pieces as it can be there.
+
+**This is required.** A module that doesn't say what its pieces are isn't
+supported by OmniCore 2.1: it isn't called, its widget says "Needs updating
+for OmniCore 2.1", and the log says so once.
+
+Why in the Info order rather than `module.json`? Because the user puts the
+pieces in order there, and because a module's pieces can depend on its
+settings. A weather module with three sources, each giving different
+readings, has three Info orders, each shown only for its source
+(`showWhen`), and the one shown for the widget is the one that counts. The
+same goes for widget types (`widgets` tags, below).
+
+### How much a widget gets
+
+A widget's size, to OmniCore, is a percentage: how much of your pieces it
+shows, from 1 to 100. A theme with sizes of its own (Small, Wide...)
+translates each one to a percentage; you never learn which. OmniCore turns
+the percentage into your count, one rule for every module:
+
+```
+count = the percentage of all your pieces, rounded up, never less than 1
+```
+
+So 30% of 10 pieces is 3, and 1% of anything is your first piece, the one
+that matters most. With the Info order above, Later prayers counts 4, so
+there are 6 pieces: 50% is 3, the next time, the next prayer and one later
+prayer.
+
+Every time OmniCore calls your function it hands you `count` and
+`omni.pieces`: the names of the pieces the count covers, **in the user's
+order**, a list's name as many times as it's there:
+
+```js
+omni.pieces; // ["Next prayer", "Next time", "Later prayers"]
+```
+
+Send exactly those, in that order:
+
+```js
+const content = [];
+let later = 0;
+
+for (const name of omni.pieces) {
+  if (name === "Next time") {
+    content.push({ type: "text", emphasis: content.length ? "secondary" : "primary", value: formatTime(next) });
+  } else if (name === "Next prayer") {
+    content.push({ type: "text", emphasis: content.length ? "secondary" : "primary", value: nextName });
+  } else if (name === "Later prayers" && comingUp[later]) {
+    const prayer = comingUp[later++];
+    content.push({ type: "pair", label: prayer.name, value: formatTime(prayer.time) });
+  }
+}
+```
+
+Position is importance: the first piece is the one worth reading from across
+a room, and it survives even the smallest widget. When a list has fewer
+things than it could (two events this week, not ten), send what there is.
 
 ### Why this split works across themes with nothing in common
 
-The theme side of this is symmetrical to yours. A theme has its own
-vocabulary for sizes -- named steps, a number, or no concept of size at all --
-and _it_ decides how many pieces each one has room for. A theme with four
-tile sizes might ask:
-
-| Its size | Asks your module for |
-| -------- | -------------------- |
-| Small    | 1                    |
-| Medium   | 3                    |
-| Wide     | 5                    |
-| Large    | all                  |
-
 **Neither side ever learns the other's vocabulary.** You never find out
-whether "3" came from a tile called "Medium" or a theme that always asks
-for 3. The theme never finds out what your pieces mean, only that you send
-the most important first. That's what lets one module work correctly in a
-theme with four named sizes and another with no size concept at all.
+whether 30% came from a tile called "Medium" or from a theme where every
+widget has a slider. The theme never finds out what your pieces mean, only
+how many there are and of which types, most important first. That's what
+lets one module work correctly in a theme with four named sizes and in
+another with a percentage on every widget.
 
-### What if you ignore it?
+It also lets OmniCore's Advanced Editor show your widget in any theme
+without calling you at all: it hands the theme a placeholder block of each
+of your pieces' types.
+
+### What if you send more?
 
 Nothing stops you -- a module that always returns everything regardless of
-`count` still runs. But it will overflow small tiles (themes trim as a
+`count` still runs. But it will overflow small widgets (themes trim as a
 safety net, so nothing actually breaks the layout, but the trimming is
 blind and will cut your content wherever it happens to run out of room,
 which usually isn't where you'd choose). Honouring the count is the module
-contract, not something OmniCore enforces at the code level -- same as
-nothing stops a module from returning malformed data. It's the standard
-your module will be judged against.
+contract. It's the standard your module will be judged against.
 
 (Until OmniCore 2.1.0 the theme sent a 1--100 "richness" instead, and
 every module turned it into a count its own way, through `omni.share()`
-and `omni.visible()`. All three are gone, so a module written for the
-count needs OmniCore 2.1.0 or later: say `minOmniCore: 2.1.0` in its
-Registry entry.)
+and `omni.visible()`. All three are gone. A module that declares its pieces
+needs OmniCore 2.1.0 or later: say `minOmniCore: 2.1.0` in its Registry
+entry.)
 
 ---
 
@@ -243,13 +279,11 @@ block per event and let the theme decide what to do with them:
 { type: "event", start: "2026-09-20", end: "2026-09-22", summary: "Eid holiday" }
 ```
 
-Don't count events, don't trim the list to what you think will fit, and
-don't write strings like `"in 3 days"`. You can't know whether the theme
+Don't write strings like `"in 3 days"`. You can't know whether the theme
 is drawing a month grid, a week strip, or a list -- and it already knows
-the device's own date. Return everything in whatever window you read.
-This is one of the few block types where honouring the count usually
-means treating the whole list as one piece: the theme is better placed to
-decide what's shown.
+the device's own date. Events are a list piece (§2): say `upTo` how many
+at most (a setting of yours, so the user picks), and when the count cuts
+the list short, send the soonest ones.
 
 **A timed event uses a full ISO instant; an all-day event uses a bare
 `YYYY-MM-DD`.** The shape of the string is how you say which it is --
@@ -498,56 +532,37 @@ OmniCore 1.19.7; older versions show it among your other settings.
 
 ### The `priority` type -- letting the user order your content
 
-If your module has several distinct facts rather than a list of like rows,
-consider handing the _ordering_ to the user instead of hardcoding it.
+A `priority` setting is a list the user puts in order. Your **Info order**
+is one (§2): its options are your pieces, each `{ "name", "type" }`, and
+every module has one.
+
+You get `config.fieldOrder` back as an array of names in the user's order,
+already reconciled against your `options` -- names you no longer declare are
+dropped, and ones you have since added are appended. You never have to
+handle a stale order yourself. `omni.pieces` is the top of it, as far as
+the count goes, so you rarely need to read it.
+
+How OmniCore draws it depends on how many `options` you declare. One:
+nothing at all, since there's nothing to put in order. Two to four: the
+rows, right there to drag, in a box of their own on the widget's page. More
+than four: a button with the order in short form, which opens the whole
+list in a pop-up. Nothing to do on your side either way; the `label` you
+give is the box's heading or the pop-up's title, and your `help` is shown
+with it.
+
+When every row you emit is the same kind of thing -- one event, one
+container, one message -- make the rows one list piece with an `upTo`
+rather than one piece each. The user can still put the summary before or
+after the list:
 
 ```json
-{
-  "key": "fieldOrder",
-  "label": "Info order",
-  "type": "priority",
-  "options": ["Temperature", "Condition", "Humidity", "Wind"],
-  "default": ["Temperature", "Condition", "Humidity", "Wind"]
-}
+"options": [
+  { "name": "Running", "type": "text" },
+  { "name": "Containers", "type": "pair", "upTo": "maxContainers" }
+]
 ```
 
-You get `config.fieldOrder` back as an array in the user's order, already
-reconciled against your `options` -- names you no longer declare are dropped,
-and ones you have since added are appended. You never have to handle a stale
-order yourself.
-
-Send the top of it, as many as the count allows:
-
-```js
-const showing = config.fieldOrder.slice(0, count);
-```
-
-That's the pieces to show, **in the user's order**. Whatever they put at
-the top survives the smallest tile. `modules/weather` is the worked
-example.
-
-How OmniCore draws it depends on how many `options` you declare. Four or
-fewer: the rows, right there to drag, in a box of their own on the widget's
-page. More than four: a button with the order in short form, which opens the
-whole list in a pop-up. Nothing to do on your side either way; the `label`
-you give is the box's heading or the pop-up's title, and your `help` is
-shown with it.
-
-**This is not right for every module.** If every row you emit is the same
-kind of thing -- one event, one container, one message -- there is nothing
-meaningful to reorder, and a priority setting would be a second way to do a
-job the count already does. Make each row a piece and send as many as fit:
-
-```js
-// The summary first, then as many rows as the count leaves room for. A
-// tile with room only for the summary shows only the summary.
-const room = Math.max(0, count - 1);
-content.push(...rows.slice(0, room).map(toPair));
-```
-
-`modules/docker-status` does this. Whether a list is one piece or a piece
-per row is your call: `modules/calendar` sends its whole date range as one,
-because the theme draws it as a month or an agenda.
+`modules/docker-status` does this.
 
 ### The `location` type
 
@@ -671,12 +686,12 @@ module.exports = async function (config, count, omni) {
 
 Widget types are your module's business alone. Your output is still
 blocks, and a theme draws them without ever learning which widget type
-made them. That includes size: the theme gives a tile whatever room the
-user set and asks for a count of pieces, the same as for any module. So
-**every widget type has to cope with every count**. A Month View asked
-for 1 piece can't draw a month; it should show what does fit (today's
-date and the next event, say) rather than a cramped grid. Each widget type
-decides what its pieces are, and that's yours to decide.
+made them. That includes size: the widget gets a share of its pieces, the
+same as for any module. When widget types show different pieces, give each
+its own Info order with a `widgets` tag; the one for the widget's type is
+the one that counts. **Every widget type has to cope with every count**: a
+Month View asked for 1 piece can't draw a month, so its first piece should
+be something that does fit (today's date and the next event, say).
 
 Widget types need **OmniCore 1.18.0** or later. On anything older the
 picker never appears and `config.widgetType` is never set, so either set
@@ -1168,67 +1183,48 @@ distributed from.
 
 ## 10. A complete example
 
-A module reporting a countdown to some event, showing more pieces as the
-count allows, with a configurable target date:
+A module counting down to a date you set, with four pieces the user can put
+in any order:
 
 ```js
 // modules/countdown/index.js
 
 module.exports = async function countdown(config, count, omni) {
+  const title = config.label || "Countdown";
+
   if (!config.targetDate) {
     return {
-      title: "Countdown",
-      content: [
-        { type: "text", emphasis: "primary", value: "—" },
-        { type: "text", emphasis: "secondary", value: "No date set" },
-      ],
+      title,
+      content: [{ type: "text", emphasis: "primary", value: "No date set" }],
       updated: new Date().toISOString(),
     };
   }
 
   const target = new Date(config.targetDate);
-  const now = new Date();
-  const msRemaining = target - now;
+  const msRemaining = target - new Date();
 
   if (msRemaining <= 0) {
     return {
-      title: config.label || "Countdown",
+      title,
       content: [{ type: "text", emphasis: "primary", value: "Today" }],
       updated: new Date().toISOString(),
     };
   }
 
   const days = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((msRemaining / (1000 * 60 * 60)) % 24);
 
-  const content = [{ type: "text", emphasis: "primary", value: days + "d" }];
-
-  // Piece 2: say what it's counting down to
-  if (count >= 2) {
-    content.push({
-      type: "text",
-      emphasis: "secondary",
-      value: config.label || "days to go",
-    });
-  }
-
-  // Piece 3: break it down further
-  if (count >= 3) {
-    const hours = Math.floor((msRemaining / (1000 * 60 * 60)) % 24);
-    content.push({ type: "pair", label: "Hours", value: String(hours) });
-  }
-
-  // Piece 4: the exact target date
-  if (count >= 4) {
-    content.push({
-      type: "pair",
-      label: "Target",
-      value: target.toLocaleDateString(),
-    });
-  }
+  // Each piece as its block. The first one sent is the biggest.
+  const piece = {
+    Days: (first) => ({ type: "text", emphasis: first ? "primary" : "secondary", value: days + "d" }),
+    "Counting to": (first) => ({ type: "text", emphasis: first ? "primary" : "secondary", value: config.label || "days to go" }),
+    Hours: () => ({ type: "pair", label: "Hours", value: String(hours) }),
+    Target: () => ({ type: "pair", label: "Target", value: target.toLocaleDateString() }),
+  };
 
   return {
-    title: config.label || "Countdown",
-    content: content,
+    title,
+    content: omni.pieces.map((name, index) => piece[name](index === 0)),
     updated: new Date().toISOString(),
   };
 };
@@ -1250,6 +1246,18 @@ module.exports = async function countdown(config, count, omni) {
       "label": "What's it counting down to?",
       "type": "text",
       "default": ""
+    },
+    {
+      "key": "pieceOrder",
+      "label": "Info order",
+      "type": "priority",
+      "options": [
+        { "name": "Days", "type": "text" },
+        { "name": "Counting to", "type": "text" },
+        { "name": "Hours", "type": "pair" },
+        { "name": "Target", "type": "pair" }
+      ],
+      "default": ["Days", "Counting to", "Hours", "Target"]
     }
   ]
 }
@@ -1263,8 +1271,8 @@ module.exports = async function countdown(config, count, omni) {
 }
 ```
 
-Four pieces, most important first, no network calls, no location, nothing exotic -- just
-the pattern applied.
+Four pieces, in the user's order, as many as the widget's size allows. No
+network calls, no location, nothing exotic -- just the pattern applied.
 
 ---
 
@@ -1273,11 +1281,12 @@ the pattern applied.
 - [ ] Function signature is `(config, count, omni)`
 - [ ] Nothing in the file does `require("../../core/...")` -- everything
       comes through `omni`
-- [ ] You send your first `count` pieces, most important first, and cope
-      with `Infinity` (everything) and with 1
-- [ ] If your module has distinct fields, you considered a `priority`
-      setting so the user can order them; if it emits like rows, each row
-      is a piece (or the whole list is one, by your choice)
+- [ ] Your Info order says what your pieces are: a `priority` setting
+      whose options each have a `name` and a block `type`, a list with an
+      `upTo`; one per source or widget type when those show different
+      pieces
+- [ ] You send the pieces in `omni.pieces`, in that order, and the first
+      one still makes sense on its own
 - [ ] Every path returns a valid envelope, including failure cases --
       nothing relies on throwing
 - [ ] Outbound HTTP goes through `omni.fetch`, with a `cacheSeconds` that

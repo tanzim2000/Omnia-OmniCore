@@ -46,9 +46,110 @@ const CLIENT_SCRIPT = `<script>
 		// notifications, but it reloads with the face like any screen.
 		const isPreview = /[?&]omnicore-preview([=&]|$)/.test(location.search);
 
+		// The Advanced Editor in Settings (since 2.1.0) opens it with
+		// ?omnicore-edit. Not a screen either.
+		const isEdit = /[?&]omnicore-edit([=&]|$)/.test(location.search);
+
 		const events = new EventSource(
-			isPreview ? "/events?client=preview" : isOmniView ? "/events?client=omniview" : "/events"
+			isPreview || isEdit ? "/events?client=preview" : isOmniView ? "/events?client=omniview" : "/events"
 		);
+
+		// THE ADVANCED EDITOR'S LINE TO THE THEME (since 2.1.0). The editor
+		// page hands over a MessagePort once the page has loaded, and
+		// everything between them goes through it. The theme never sees
+		// the port: it gets window.omniEdit.
+		//
+		//   omniEdit.on("draw", function (message) { ... })
+		//       draw yourself like this: { widgets, order, picked }. Each
+		//       widget is shaped like /identity's (id, module, label,
+		//       themeConfig) with what /api would answer for it (title,
+		//       content), made of placeholders. The last one is handed to
+		//       a handler set late.
+		//   omniEdit.on("try", function (message) { return { ok, places }; })
+		//       would you take this order? { widgets, order }, the same
+		//       shape; answer straight away or with a promise. Only asked
+		//       when editor.json says the theme answers "try".
+		//   omniEdit.on("play" | "pause" | "show", function (message) { ... })
+		//       move as on the wall, stop, bring { id } into view
+		//   omniEdit.motion({ canPlay, playing })
+		//       tell the editor whether there's motion to play, and if
+		//       it's playing
+		//
+		// A click on anything the theme marked data-omni-widget="<id>"
+		// picks that widget in the editor; this script does that itself.
+		if (isEdit) {
+			const handlers = {};
+			let port = null;
+			let lastDraw = null;
+			let lastMotion = null;
+
+			const answer = function (ask, reply) {
+				if (!port) return;
+				port.postMessage({
+					type: "tried",
+					ask: ask,
+					ok: !(reply && reply.ok === false),
+					places: reply && reply.places && typeof reply.places === "object" ? reply.places : null
+				});
+			};
+
+			const fromEditor = function (event) {
+				const message = event.data || {};
+
+				if (message.type === "draw") {
+					lastDraw = message;
+					if (handlers.draw) handlers.draw(message);
+				} else if (message.type === "try") {
+					// No answer (or a broken one) takes the order: the
+					// editor never waits on a theme
+					try {
+						Promise.resolve(handlers.try ? handlers.try(message) : null).then(
+							function (reply) { answer(message.ask, reply); },
+							function () { answer(message.ask, null); }
+						);
+					} catch (error) {
+						answer(message.ask, null);
+					}
+				} else if (handlers[message.type]) {
+					handlers[message.type](message);
+				}
+			};
+
+			window.omniEdit = {
+				on: function (type, handler) {
+					if (typeof handler !== "function") return;
+					handlers[type] = handler;
+					if (type === "draw" && lastDraw) handler(lastDraw);
+				},
+				motion: function (state) {
+					lastMotion = { type: "motion", canPlay: Boolean(state && state.canPlay), playing: Boolean(state && state.playing) };
+					if (port) port.postMessage(lastMotion);
+				}
+			};
+
+			window.addEventListener("message", function (event) {
+				let from = null;
+				try { from = new URL(event.origin); } catch (error) { return; }
+				if (event.source !== window.parent || from.hostname !== location.hostname) return;
+				if (!event.data || event.data.type !== "omnicore:edit" || !event.ports || !event.ports[0]) return;
+
+				if (port) port.close();
+				port = event.ports[0];
+				port.onmessage = fromEditor;
+				if (lastMotion) port.postMessage(lastMotion);
+			});
+
+			document.addEventListener("click", function (event) {
+				if (!port) return;
+				const path = event.composedPath ? event.composedPath() : [event.target];
+				for (const element of path) {
+					if (element && element.getAttribute && element.hasAttribute("data-omni-widget")) {
+						port.postMessage({ type: "picked", id: element.getAttribute("data-omni-widget") });
+						return;
+					}
+				}
+			}, true);
+		}
 
 		// The copy is shown the theme page's settings as they change,
 		// before they're saved (unreleased, after 2.0.2). Only from the

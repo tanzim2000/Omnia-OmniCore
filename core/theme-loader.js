@@ -299,15 +299,15 @@ function cleanConfig(themeId, values) {
 // isn't editable
 function readEditor(themeId) {
 	if (!themeId) return null;
-	return editorFile.readEditor(themeId, readSchema(themeId).map((field) => field.key));
+	return editorFile.readEditor(themeId);
 }
 
 // What a theme wants configured for each widget: its size, whether it's
 // hidden, and the theme's per-widget settings, all from editor.json. Empty
 // list if the theme lays things out for itself. The same fields for every
 // widget, whatever module it runs and whichever widget type that module is
-// showing: a theme gives a tile room, says how many pieces fit in it (a
-// count), and the module decides what its pieces are.
+// showing: a size is a share of the widget's pieces (pieces.js), and the
+// module decides what its pieces are.
 function readInstanceSchema(themeId) {
 	return withoutWidgetTags(editorFile.widgetFields(readEditor(themeId)));
 }
@@ -329,13 +329,14 @@ function instanceDefaults(themeId, wantsTile) {
 
 // A widget's stored theme settings, with the defaults filling any gap. A
 // size the theme no longer has (renamed, or "Hidden" from before 2.1.0)
-// becomes its default size.
+// becomes its default size; so does a name where the theme now takes a
+// percentage (a slider keeps a number, slider-field.js).
 function applyInstanceDefaults(themeId, stored) {
 	const schema = readInstanceSchema(themeId);
 	const config = fill(schema, stored);
 	const size = schema.find((field) => field.key === "size");
 
-	if (size && !size.options.includes(config.size)) {
+	if (size && size.type === "select" && !size.options.includes(config.size)) {
 		config.size = size.default;
 	}
 

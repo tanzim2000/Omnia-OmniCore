@@ -52,9 +52,7 @@ test("setup: a face with a module and a theme that both have settings", async ()
 		settings: [{ key: "accent", label: "Accent", type: "text", default: "blue" }]
 	});
 	writeJson(path.join(themeDir, "editor.json"), {
-		layout: "tiles",
-		tiles: { flow: "columns", rows: 4 },
-		sizes: [{ name: "small", span: [1, 1], fits: 1 }, { name: "large", span: [2, 2], fits: 3 }]
+		sizes: [{ name: "small", percent: 30 }, { name: "large", percent: 100 }]
 	});
 	fs.writeFileSync(path.join(themeDir, "index.html"), "<html><body>tiles</body></html>");
 

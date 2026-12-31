@@ -31,6 +31,7 @@ const { cleanAsk } = require("./ask-first");
 const { sliderNumber } = require("./slider-field");
 const { brightnessNumber } = require("./brightness-field");
 const { directionNumber } = require("./direction-field");
+const { BLOCK_TYPES } = require("./envelope");
 
 function warnOnce(message) {
 	if (warned.has(message)) {
@@ -46,6 +47,50 @@ function warnOnce(message) {
 // "[object Object]" in the form, or throw.
 function isChoice(value) {
 	return typeof value === "string" || (typeof value === "number" && Number.isFinite(value));
+}
+
+// An Info order's options read as pieces: { names, pieces } or, when one
+// isn't right, { names, problem }. Every option has to be a piece with a
+// name and a type; a list piece also says how many it can be (upTo).
+function readPieces(options) {
+	const names = [];
+	const pieces = {};
+	let problem = "";
+
+	for (const [index, option] of options.entries()) {
+		const piece = option && typeof option === "object" && !Array.isArray(option) ? option : null;
+		const name = piece && typeof piece.name === "string" ? piece.name.trim() : typeof option === "string" ? option.trim() : "";
+
+		if (!name) {
+			problem = problem || `piece ${index + 1} has no name`;
+			continue;
+		}
+		if (names.includes(name)) {
+			problem = problem || `two pieces are called "${name}"`;
+			continue;
+		}
+		names.push(name);
+
+		if (!piece) {
+			problem = problem || `"${name}" doesn't say what type of piece it is`;
+			continue;
+		}
+		if (!BLOCK_TYPES.includes(piece.type)) {
+			problem = problem || `"${name}" has the type "${piece.type}", which isn't one there is (${BLOCK_TYPES.join(", ")})`;
+			continue;
+		}
+
+		const upTo = piece.upTo;
+		const usable = upTo === undefined || (Number.isInteger(upTo) && upTo >= 1) || (typeof upTo === "string" && upTo.trim());
+		if (!usable) {
+			problem = problem || `"${name}": upTo is a whole number, 1 or more, or the key of a number setting`;
+			continue;
+		}
+
+		pieces[name] = upTo === undefined ? { type: piece.type } : { type: piece.type, upTo: typeof upTo === "string" ? upTo.trim() : upTo };
+	}
+
+	return problem ? { names, problem } : { names, pieces };
 }
 
 // The usable fields out of a list read from a file.
@@ -85,6 +130,17 @@ function isChoice(value) {
 //              "Your own picture" after the widgets, and no None. Taken off
 //              when it doesn't name one.
 //
+//   pieces     on a priority setting (an Info order, since 2.1.0), its
+//              options may be pieces: { "name": "Temperature", "type":
+//              "pair" }, or a list, { "name": "Events", "type": "event",
+//              "upTo": "maxEvents" } (upTo: a whole number, or the key of a
+//              number setting in the same list saying how many). The field
+//              then keeps the names as its `options`, like any Info order,
+//              and the rest in `pieces`, by name: { type, upTo }. One that
+//              isn't right leaves the field with its names but no
+//              `pieces`, so the module doesn't say what its pieces are
+//              (core/pieces.js).
+//
 // A picture setting (picture-field.js) is only kept where `options` says
 // pictures are allowed ({ pictures: true }): a theme's own settings, for
 // now. Anywhere else it's skipped, with a line in the log.
@@ -121,7 +177,19 @@ function usableFields(owner, fields, options) {
 
 		let clean = field;
 
-		if ("options" in field) {
+		// An Info order whose options are pieces (core/pieces.js): the names
+		// become its options, the rest its `pieces`
+		const typed = field.type === "priority" && Array.isArray(field.options) &&
+			field.options.some((option) => option && typeof option === "object" && !Array.isArray(option));
+
+		if (typed) {
+			const read = readPieces(field.options);
+			if (read.problem) {
+				warnOnce(`${owner}: Info order "${field.key}": ${read.problem}, so it doesn't say what its pieces are.`);
+			}
+			const { pieces: dropped, ...rest } = clean;
+			clean = read.problem ? { ...rest, options: read.names } : { ...rest, options: read.names, pieces: read.pieces };
+		} else if ("options" in field) {
 			const options = Array.isArray(field.options) ? field.options : [];
 			const choices = options.filter(isChoice);
 
@@ -259,7 +327,18 @@ function usableFields(owner, fields, options) {
 	const keys = kept.map((field) => field.key);
 	const pictureKeys = kept.filter((field) => field.type === "picture").map((field) => field.key);
 
+	const numberKeys = kept.filter((field) => field.type === "number").map((field) => field.key);
+
 	return kept.map((field) => {
+		if (field.pieces) {
+			const unknown = Object.values(field.pieces).find((piece) => typeof piece.upTo === "string" && !numberKeys.includes(piece.upTo));
+			if (unknown) {
+				warnOnce(`${owner}: Info order "${field.key}": upTo "${unknown.upTo}" isn't a number setting in this list, so it doesn't say what its pieces are.`);
+				const { pieces: dropped, ...rest } = field;
+				field = rest;
+			}
+		}
+
 		if ("picture" in field && field.type === "instance" && !pictureKeys.includes(field.picture)) {
 			warnOnce(`${owner}: setting "${field.key}" has a "picture" that isn't one of this list's picture settings, so "Your own picture" isn't offered.`);
 			const { picture: dropped, ...rest } = field;

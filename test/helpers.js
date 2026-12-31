@@ -140,6 +140,27 @@ async function signIn(port) {
 	return cookie;
 }
 
+// The Info order every module needs since 2.1.0, saying what its pieces
+// are (core/pieces.js): one text piece, enough for a module in a test that
+// only needs to run. A module without one isn't called: its widget says
+// it needs updating.
+const ONE_PIECE = { key: "pieces", label: "Info order", type: "priority", options: [{ name: "Text", type: "text" }] };
+
+// Gives a module in the sandbox that one piece, keeping any settings its
+// settings.json already has
+function givePieces(dir) {
+	const file = path.join(dir, "settings.json");
+	let settings = [];
+	try {
+		settings = JSON.parse(fs.readFileSync(file, "utf-8")).settings || [];
+	} catch (error) {
+		settings = [];
+	}
+	if (!settings.some((field) => field && field.type === "priority")) settings.push(ONE_PIECE);
+	fs.writeFileSync(file, JSON.stringify({ settings }));
+	return dir;
+}
+
 // A module that throws on purpose. The registry-driven tests cover the
 // happy path with real published modules; this covers what a real
 // published module won't reliably give you -- confirmation that one
@@ -161,7 +182,7 @@ function writeFailingModule(id) {
 			"};\n"
 	);
 
-	return dir;
+	return givePieces(dir);
 }
 
 module.exports = {
@@ -175,5 +196,7 @@ module.exports = {
 	signIn,
 	TEST_PIN,
 	TEST_QUESTIONS,
-	writeFailingModule
+	writeFailingModule,
+	ONE_PIECE,
+	givePieces
 };

@@ -1,25 +1,21 @@
 // core/priority.js
 // Support for `priority` settings (an "Info order"): a named list of the
 // things a module can show, which the user reorders to say what matters to
-// them, and the count a module is asked for.
+// them.
 //
 // HOW CONTENT IS CUT, SINCE 2.1.0
 //
-// A module declares its pieces (a `priority` setting's options), sorts
-// them by the user's order, and sends the first `count` of them. Position
-// is importance: the first piece is the one worth reading from across a
-// room, and it survives even the smallest tile. How many pieces a tile has
-// room for is the theme's to know, so the theme says it, as a plain count
-// of pieces. (Until 2.1.0 the theme sent a 1-100 "richness" and every
-// module turned it into a count its own way, through share() and
-// visible(); both are gone.)
+// A module's Info order is also where it says what its pieces are, each
+// with a type (core/pieces.js), and the user's order is importance: the
+// first piece is the one worth reading from across a room, and it survives
+// even the smallest widget. A widget's size is a share of the pieces, a
+// percentage; OmniCore turns it into a count and the module sends that
+// many, in this order. (Until 2.1.0 the theme sent a 1-100 "richness" and
+// every module turned it into a count its own way, through share() and
+// visible(); both are gone, and the one rule is OmniCore's now.)
 //
-// Two small jobs live here:
-//
-//   normalize()  keeps a stored order sane. Used by OmniCore when loading
-//                and saving settings.
-//   countOf()    reads the count a theme asked for. Used by OmniCore before
-//                a module is called.
+// The job here: normalize() keeps a stored order sane. Used by OmniCore
+// when loading and saving settings.
 
 // A value coming back from a settings form is text, not an array — the
 // browser has no notion of an array in an input. Accept either shape and
@@ -83,28 +79,4 @@ function normalize(value, options) {
 	return kept;
 }
 
-// The count a theme asked for (`?count=` on /api), as a module gets it:
-//
-//   a whole number of 1 or more   that many pieces ("3", or 3)
-//   "all", missing or unreadable  Infinity: everything the module has
-//
-// Infinity rather than a big number, so `list.slice(0, count)` and
-// `Math.min(total, count)` just work in a module, and a module that caps a
-// long list itself ("the next 20 events") can tell "all" apart. Fractions
-// round down; nothing under 1 asks for nothing, because an empty tile is
-// worse than a cramped one.
-function countOf(value) {
-	if (value === undefined || value === null || value === "" || value === "all") {
-		return Infinity;
-	}
-
-	const number = Math.floor(Number(value));
-
-	if (!Number.isFinite(number)) {
-		return Infinity;
-	}
-
-	return Math.max(1, number);
-}
-
-module.exports = { normalize, countOf };
+module.exports = { normalize };

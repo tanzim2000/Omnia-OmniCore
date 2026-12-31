@@ -44,6 +44,10 @@
 
 const qr = require("./qr");
 
+// Every type of block there is. A module's pieces are each one of these
+// (core/pieces.js), so a theme always knows what it's being handed.
+const BLOCK_TYPES = ["text", "quote", "pair", "image", "background", "progress", "qr", "time", "graphdata", "event"];
+
 // Formats a count of seconds as "M:SS", or "H:MM:SS" once it's over an
 // hour — shared by every `time` kind that has to show elapsed or
 // remaining seconds as a fallback.
@@ -336,4 +340,4 @@ function proxyImages(blocks, instanceId, remember) {
 	});
 }
 
-module.exports = { toBlocks, proxyImages };
+module.exports = { BLOCK_TYPES, toBlocks, proxyImages };

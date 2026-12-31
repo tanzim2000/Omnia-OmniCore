@@ -40,6 +40,20 @@ module.exports = function () {
 				into: "network"
 			},
 			{
+				// What it shows, as pieces (core/pieces.js), in the order the
+				// user wants them when there isn't room for all three
+				key: "pieceOrder",
+				type: "priority",
+				label: "Info order",
+				help: "What matters most to you. The top one shows even on the smallest widget.",
+				options: [
+					{ name: "Code", type: "qr" },
+					{ name: "Network", type: "text" },
+					{ name: "How to join", type: "text" }
+				],
+				default: ["Code", "Network", "How to join"]
+			},
+			{
 				key: "showPassword",
 				type: "boolean",
 				label: "Show the password under the code",
