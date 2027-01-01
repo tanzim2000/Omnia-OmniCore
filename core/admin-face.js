@@ -4619,20 +4619,29 @@ function startAdminFace() {
 
 		if (entry.minOmniCore) {
 			const required = String(entry.minOmniCore).replace(/^v/, "");
-			const fits = marketplace.checkCompatibility(entry).compatible;
+			const check = marketplace.checkCompatibility(entry);
 			const running = omnicoreVersion.displayVersion().number;
+			const things = kind === "theme" ? "themes" : "modules";
 
+			// Made for an OmniCore older than this one runs resources for:
+			// updating OmniCore won't help, only its author can
 			traits.push(
-				fits
+				check.compatible
 					? {
 							tag: `OmniCore ${required} or newer`,
 							text: `Works on OmniCore ${required} or newer.`
 					  }
-					: {
-							tag: `Needs OmniCore ${required}`,
-							text: `Needs OmniCore ${required} or newer. This one is ${running || "older"}, so it can't be installed until OmniCore is updated.`,
-							warn: true
-					  }
+					: check.older
+						? {
+								tag: `Made for OmniCore ${required}`,
+								text: `Made for OmniCore ${required}. This OmniCore runs ${things} made for ${marketplace.OLDEST_RESOURCES} or newer, so it can't be installed until its author updates it.`,
+								warn: true
+						  }
+						: {
+								tag: `Needs OmniCore ${required}`,
+								text: `Needs OmniCore ${required} or newer. This one is ${running || "older"}, so it can't be installed until OmniCore is updated.`,
+								warn: true
+						  }
 			);
 		}
 
@@ -4675,10 +4684,15 @@ function startAdminFace() {
 	}
 
 	// What the footer says on the left: the OmniCore it needs, in the
-	// danger colour when this one is too old (for it, or for its update)
+	// danger colour when this one is too old (for it, or for its update),
+	// or when it was made for an OmniCore older than this one runs
+	// resources for (installed or not: it won't work here either way)
 	function cardNeeds(entry) {
 		if (!entry.minOmniCore) return "";
 		const required = escapeHtml(String(entry.minOmniCore).replace(/^v/, ""));
+		if (marketplace.checkCompatibility(entry).older) {
+			return `<span class="market-needs warn">Made for OmniCore ${required}</span>`;
+		}
 		const tooOld = entry.installed && entry.updateAvailable
 			? entry.updateCompatible === false
 			: !entry.installed && !marketplace.checkCompatibility(entry).compatible;

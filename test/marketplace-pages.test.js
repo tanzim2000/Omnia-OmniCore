@@ -33,7 +33,7 @@ const REGISTRY = {
 			repo: "https://github.com/tanzim2000/Omnia-Essentials",
 			ref: "fab9118965abcdef",
 			license: "0BSD",
-			minOmniCore: "1.0.0",
+			minOmniCore: "2.1.0",
 			installed: true
 		},
 		{
@@ -46,7 +46,7 @@ const REGISTRY = {
 			background: true,
 			inport: true,
 			notifies: "yes",
-			minOmniCore: "1.19.0",
+			minOmniCore: "2.1.5",
 			installed: false
 		}
 	],
@@ -60,7 +60,7 @@ const REGISTRY = {
 			repo: "https://github.com/tanzim2000/omnia-themes",
 			// A theme doesn't run in the background; the field is ignored
 			background: true,
-			minOmniCore: "1.0.0",
+			minOmniCore: "2.1.0",
 			installed: false
 		}
 	],
@@ -259,15 +259,15 @@ function cardOf(html, id) {
 }
 
 test("marketplace traits: a card shows what a module does, and the OmniCore it needs in its footer", () =>
-	withVersion("v1.19.6", async () => {
+	withVersion("v2.1.5", async () => {
 		const { html } = await get("/marketplace");
 
 		const clock = cardOf(html, "world-clock");
 		assert.deepEqual(clock.chips, ["Runs in the background", "Takes input"], "notifies: \"yes\" isn't true, so no Sends notifications");
-		assert.equal(clock.needs, "OmniCore 1.19.0+");
+		assert.equal(clock.needs, "OmniCore 2.1.5+");
 
 		assert.deepEqual(cardOf(html, "weather").chips, [], "nothing it does beyond its tile: no chips at all");
-		assert.equal(cardOf(html, "weather").needs, "OmniCore 1.0.0+");
+		assert.equal(cardOf(html, "weather").needs, "OmniCore 2.1.0+");
 		assert.deepEqual(cardOf(html, "windows8").chips, [], "a theme never runs in the background");
 
 		// Search matches its name and its author only (since 2.0.0's
@@ -281,27 +281,27 @@ test("marketplace traits: a card shows what a module does, and the OmniCore it n
 	}));
 
 test("marketplace traits: a listing's own page says the same, one sentence each", () =>
-	withVersion("v1.19.6", async () => {
+	withVersion("v2.1.5", async () => {
 		const { html } = await get("/marketplace/modules/world-clock");
 
 		assert.ok(html.includes("<h2>Good to know</h2>"));
 		assert.ok(html.includes("Keeps running the whole time OmniCore is on"));
 		assert.ok(html.includes("through its face&#39;s Inport") || html.includes("through its face's Inport"));
-		assert.ok(html.includes("Works on OmniCore 1.19.0 or newer."));
+		assert.ok(html.includes("Works on OmniCore 2.1.5 or newer."));
 		assert.ok(!html.includes("Can pop up notifications"));
 	}));
 
 test("marketplace traits: a module this OmniCore is too old for says so, in red", () =>
-	withVersion("v1.18.0", async () => {
+	withVersion("v2.1.0", async () => {
 		const home = await get("/marketplace");
 		const clock = cardOf(home.html, "world-clock");
 		assert.deepEqual(clock.chips, ["Runs in the background", "Takes input"]);
-		assert.equal(clock.needs, "!Needs OmniCore 1.19.0");
+		assert.equal(clock.needs, "!Needs OmniCore 2.1.5");
 		// Its card's Install can't be pressed either
 		assert.ok(clock.card.includes('<button type="button" class="glass market-action" disabled>Install</button>'));
 
 		const page = await get("/marketplace/modules/world-clock");
-		assert.ok(page.html.includes('<li class="warn">Needs OmniCore 1.19.0 or newer. This one is 1.18.0, so it can'));
+		assert.ok(page.html.includes('<li class="warn">Needs OmniCore 2.1.5 or newer. This one is 2.1.0, so it can'));
 
 		// Its Install button can't be pressed: installing would be refused
 		assert.ok(page.html.includes('<button type="button" class="glass market-action" disabled>Install</button>'));
@@ -309,12 +309,12 @@ test("marketplace traits: a module this OmniCore is too old for says so, in red"
 	}));
 
 test("marketplace cards: an installed module with a newer reviewed version offers Update", () =>
-	withVersion("v1.19.6", async () => {
+	withVersion("v2.1.5", async () => {
 		const realList = marketplace.listAvailable;
 		marketplace.listAvailable = async () => ({
 			modules: [
-				{ id: "fresh", name: "Fresh", minOmniCore: "1.0.0", installed: true, updateAvailable: true, updateCompatible: true },
-				{ id: "stuck", name: "Stuck", minOmniCore: "1.20.0", installed: true, updateAvailable: true, updateCompatible: false }
+				{ id: "fresh", name: "Fresh", minOmniCore: "2.1.0", installed: true, updateAvailable: true, updateCompatible: true },
+				{ id: "stuck", name: "Stuck", minOmniCore: "2.2.0", installed: true, updateAvailable: true, updateCompatible: false }
 			],
 			themes: [],
 			sourceFailures: []
@@ -326,14 +326,40 @@ test("marketplace cards: an installed module with a newer reviewed version offer
 			// Update is the same install, told it's an update
 			const fresh = cardOf(html, "fresh");
 			assert.ok(fresh.card.includes('<button type="button" class="market-action is-update" data-install="fresh" data-kind="module" data-update="1">Update</button>'));
-			assert.equal(fresh.needs, "OmniCore 1.0.0+");
+			assert.equal(fresh.needs, "OmniCore 2.1.0+");
 			assert.ok(html.includes("update: updating"), "the button's script sends update: true");
 
 			// An update this OmniCore is too old for can't be pressed, and the
 			// footer says why
 			const stuck = cardOf(html, "stuck");
 			assert.ok(stuck.card.includes('<button type="button" class="glass market-action" disabled>Update</button>'));
-			assert.equal(stuck.needs, "!Update needs OmniCore 1.20.0");
+			assert.equal(stuck.needs, "!Update needs OmniCore 2.2.0");
+		} finally {
+			marketplace.listAvailable = realList;
+		}
+	}));
+
+test("marketplace traits: one made for an older OmniCore says so, and asks its author, not you", () =>
+	withVersion("v2.1.0", async () => {
+		const realList = marketplace.listAvailable;
+		const older = [
+			{ id: "dated", name: "Dated", description: "Made before pieces", repo: "https://github.com/x/dated", ref: "abc", minOmniCore: "2.0.0", installed: false },
+			{ id: "kept", name: "Kept", description: "Installed back then", repo: "https://github.com/x/kept", ref: "def", minOmniCore: "1.19.0", installed: true }
+		];
+		marketplace.listAvailable = async () => ({ modules: older, themes: [], sourceFailures: [] });
+
+		try {
+			const { html } = await get("/marketplace");
+
+			const dated = cardOf(html, "dated");
+			assert.equal(dated.needs, "!Made for OmniCore 2.0.0", "not Needs: it needs an older OmniCore, not a newer one");
+			assert.ok(dated.card.includes('<button type="button" class="glass market-action" disabled>Install</button>'));
+			assert.equal(cardOf(html, "kept").needs, "!Made for OmniCore 1.19.0", "installed, and still won't work here");
+
+			const page = await get("/marketplace/modules/dated");
+			assert.ok(page.html.includes("Made for OmniCore 2.0.0. This OmniCore runs modules made for 2.1.0 or newer, so it can&#39;t be installed until its author updates it.") ||
+				page.html.includes("Made for OmniCore 2.0.0. This OmniCore runs modules made for 2.1.0 or newer, so it can't be installed until its author updates it."));
+			assert.ok(!page.html.includes("until OmniCore is updated"), "updating OmniCore wouldn't help");
 		} finally {
 			marketplace.listAvailable = realList;
 		}

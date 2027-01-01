@@ -52,7 +52,7 @@ test("faces: the modules these tests need are installed", async () => {
 	const fs = require("fs");
 	const path = require("path");
 
-	for (const [kind, id] of [["module", "weather"], ["theme", "windows8"]]) {
+	for (const [kind, id] of [["module", "weather"], ["theme", "mindoms8"]]) {
 		const root = kind === "theme" ? themesDir : modulesDir;
 
 		if (!fs.existsSync(path.join(root, id))) {
@@ -91,7 +91,7 @@ test("wizard: creates a face end to end", async () => {
 		body: JSON.stringify({
 			name: "Smoke Test Face",
 			title: "Smoke",
-			theme: "windows8",
+			theme: "mindoms8",
 			instances: [{ module: "weather", config: {} }],
 			themeConfig: {}
 		})
@@ -535,7 +535,7 @@ test("welcome face: with one face, it offers the countdown", async () => {
 });
 
 test("welcome face: with several faces, there is no countdown", async () => {
-	faceStore.createFace("Second Face", "", "windows8", []);
+	faceStore.createFace("Second Face", "", "mindoms8", []);
 
 	const html = await (await fetch(`http://127.0.0.1:${WELCOME_PORT}/`)).text();
 
@@ -698,7 +698,7 @@ module.exports.onInput = async function (payload, omni) {
 
 	// Two instances of it on one face, which is the case the Inport
 	// model exists for: they share one port and are told apart by path.
-	const face = faceStore.createFace("Inport Face", "", "windows8", [
+	const face = faceStore.createFace("Inport Face", "", "mindoms8", [
 		{ module: "smoke-input-module", config: {} },
 		{ module: "smoke-input-module", config: {} }
 	]);
@@ -770,7 +770,7 @@ module.exports.onInput = async function (payload, omni) {
 test("inport: only listens when the face has something taking input", async () => {
 	// A face of display-only modules has no reason to hold an open,
 	// unauthenticated port waiting for input that can never arrive.
-	const face = faceStore.createFace("Quiet Face", "", "windows8", [
+	const face = faceStore.createFace("Quiet Face", "", "mindoms8", [
 		{ module: "weather", config: {} }
 	]);
 

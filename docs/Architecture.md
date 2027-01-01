@@ -851,13 +851,17 @@ ever drawn as a picture.
 (`checkCompatibility` in `marketplace.js`). It fits when the running
 OmniCore is at least that version, and that version is no older than
 `OLDEST_RESOURCES`: the oldest OmniCore whose modules and themes this one
-still runs. That's 1.0.0, everything, since nothing a resource is given
-has changed. Raise it only when OmniCore breaks what resources rely on
-(the `omni` object, the data blocks, the theme contract), to the first
-version with the new way. Until v2 it was a caret range (the same major
+still runs. That's 2.1.0, the first where a module says what its pieces
+are and a theme says what can be changed about each widget in
+`editor.json` (it was 1.0.0 until then: 2.0.0 changed only OmniCore's own
+pages). Raise it only when OmniCore breaks what resources rely on (the
+`omni` object, the data blocks, the theme contract), to the first version
+with the new way. Until v2 it was a caret range (the same major
 version only), which tied resources to OmniCore's own version number and
-would have refused every listed module on 2.0.0. A development build, or
-an entry without the field, is never refused.
+would have refused every listed module on 2.0.0. An entry without the
+field is never refused, and a development build, with no version of its
+own, never finds an entry too new for it (one made for an OmniCore older
+than `OLDEST_RESOURCES` is still refused there).
 
 `ref` is always a **commit**, never a branch. If it pointed at a branch,
 reviewed-safe code could turn malicious in a later push and every

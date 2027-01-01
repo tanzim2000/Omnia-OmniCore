@@ -284,16 +284,20 @@ function assertSafeId(id) {
 
 // The oldest OmniCore whose modules and themes this one still runs. A
 // resource made for that version or any later one works here, whatever
-// OmniCore's own version number says. OmniCore 2.0.0 changed its own
-// pages, not what a module or theme is given, so this stays at 1.0.0.
-// Raise it only when OmniCore really breaks what resources rely on (a
-// change to the omni object, the data blocks or the theme contract), to
-// the first version with the new way: then anything made for older ones
-// is refused, rather than installed to crash.
-const OLDEST_RESOURCES = "1.0.0";
+// OmniCore's own version number says. Raised only when OmniCore really
+// breaks what resources rely on (a change to the omni object, the data
+// blocks or the theme contract), to the first version with the new way:
+// then anything made for older ones is refused, rather than installed to
+// crash. 2.0.0 changed only OmniCore's own pages, so it stayed at 1.0.0
+// until 2.1.0, where a module says what its pieces are and is asked for a
+// number of them, and a theme says what can be changed about each widget
+// in editor.json.
+const OLDEST_RESOURCES = "2.1.0";
 
 // Does this entry's `minOmniCore` allow it to run on the OmniCore that's
-// actually running right now? Two things have to be true:
+// actually running right now? { compatible, reason }, and `older: true`
+// when it was made for an OmniCore older than this one runs resources
+// for. Two things have to be true:
 //
 //   1. This OmniCore is at least that version (the resource may use
 //      something that only arrived then).
@@ -327,9 +331,11 @@ function checkCompatibility(entry) {
 	}
 
 	// Made for an OmniCore older than this one still runs resources for
+	// (`older`, so a page can say that rather than ask for an update)
 	if (semver.lt(coercedRequired, OLDEST_RESOURCES)) {
 		return {
 			compatible: false,
+			older: true,
 			reason: `${entry.id} was made for OmniCore ${required}, and this one runs resources made for ${OLDEST_RESOURCES} or later`
 		};
 	}
