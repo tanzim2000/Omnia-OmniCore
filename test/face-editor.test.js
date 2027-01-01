@@ -22,6 +22,9 @@
 //     leaves the theme's part alone
 //   - The face opened for the editor is marked, and its client script
 //     carries the line to the editor (window.omniEdit)
+//   - A per-widget setting that depends on another (showWhen) goes by
+//     its own widget's answer, in every panel; a widget's page leaves
+//     the ones that don't apply out of its line about the theme
 
 const helpers = require("./helpers");
 
@@ -290,4 +293,63 @@ test("the face opened for the editor is marked, and carries the line to it", asy
 	for (const part of ["window.omniEdit", '"omnicore:edit"', '"picked"', "data-omni-widget", '"tried"', '"motion"']) {
 		assert.ok(CLIENT_SCRIPT.includes(part), `the client script has ${part}`);
 	}
+});
+
+test("a per-widget setting that depends on another goes by its own widget's answer", async () => {
+	writeFixtures({
+		...EDITOR,
+		perWidget: [
+			...EDITOR.perWidget,
+			{ key: "glowColour", label: "Glow colour", type: "color", default: "#ff0000", showWhen: { key: "glow", equals: true } }
+		]
+	});
+
+	// Every panel has it, marked with what it depends on
+	const panes = panesOf(dataOf((await get(`/faces/${face.id}/editor`)).html));
+	assert.equal((panes.match(/data-when-key="glow" data-when-is="true"/g) || []).length, 3, "in each widget's panel");
+
+	// The editor shows or hides it by the setting in the same panel, never
+	// another widget's (the same keys are in every panel). One that
+	// follows a hidden setting is hidden too.
+	const { EDITOR_SCRIPT } = require("../core/editor-page");
+	const editorConditions = new Function("CSS", EDITOR_SCRIPT + "; return editorConditions;")({ escape: (text) => text });
+
+	function panel(glowing) {
+		const glow = { type: "checkbox", checked: glowing, value: "on", closest: () => ({ hidden: false }) };
+		const colourField = { dataset: { whenKey: "glow", whenIs: "true" }, hidden: false };
+		const colour = { type: "color", value: "#ff0000", closest: () => colourField };
+		const strengthField = { dataset: { whenKey: "glowColour", whenIs: "#ff0000" }, hidden: false };
+		const controls = { '[data-key="glow"]': glow, '[data-key="glowColour"]': colour };
+		return {
+			colourField,
+			strengthField,
+			querySelectorAll: (selector) => (selector === "[data-when-key]" ? [colourField, strengthField] : []),
+			querySelector: (selector) => controls[selector] || null
+		};
+	}
+
+	const on = panel(true);
+	const off = panel(false);
+	editorConditions(on, false);
+	editorConditions(off, false);
+	assert.equal(on.colourField.hidden, false, "shown where its widget glows");
+	assert.equal(off.colourField.hidden, true, "hidden where its widget doesn't");
+	assert.equal(on.strengthField.hidden, false);
+	assert.equal(off.strengthField.hidden, true, "and what follows it, with it");
+
+	// Create Dashboard's own conditions leave the panels to the editor
+	const { WIDGET_FORM_SCRIPT } = require("../core/widget-form");
+	assert.ok(WIDGET_FORM_SCRIPT.includes('if (field.closest("[data-panel]")) continue;'));
+
+	// A widget's page: only what applies
+	const one = faceStore.findFace(face.id).instances.find((i) => i.label === "One");
+	await post(`/faces/${face.id}/editor`, { widgets: { [one.id]: { size: "Wide", hidden: false, glow: false, glowColour: "#00ff00" } } });
+	let widget = await get(`/faces/${face.id}/modules/${encodeURIComponent(one.id)}`);
+	assert.ok(widget.html.includes("Wide, Glow false. Its size"), "no colour while it doesn't glow");
+
+	await post(`/faces/${face.id}/editor`, { widgets: { [one.id]: { size: "Wide", hidden: false, glow: true, glowColour: "#00ff00" } } });
+	widget = await get(`/faces/${face.id}/modules/${encodeURIComponent(one.id)}`);
+	assert.ok(widget.html.includes("Wide, Glow true, Glow colour #00ff00. Its size"));
+
+	writeFixtures();
 });

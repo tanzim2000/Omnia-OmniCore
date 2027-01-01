@@ -465,6 +465,11 @@ const WIDGET_FORM_SCRIPT = `
 		// the form doesn't.
 		function applyFieldConditions(root, animate) {
 			for (const field of root.querySelectorAll("[data-when-key]")) {
+				// The Advanced Editor's panels (Create Dashboard's Arrange)
+				// hold the same settings once per widget: the editor sees
+				// to those itself (editor-page.js editorConditions)
+				if (field.closest("[data-panel]")) continue;
+
 				const control = root.querySelector(
 					'[data-key="' + CSS.escape(field.dataset.whenKey) + '"]'
 				);

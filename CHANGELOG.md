@@ -30,6 +30,7 @@ Work since 2.0.2, not released yet
 
 ### Fixed
 
+- **A theme's per-widget settings can depend on each other.** In the Advanced Editor, a setting the theme offers on every widget that only applies to some of its answers (`showWhen`) now shows or hides by that widget's own answer, in Settings and in Create Dashboard's Arrange step alike. Before, Settings showed every such setting all the time, and Arrange went by the first widget's answer for all of them. A widget's own page leaves settings that don't apply out of its line about the theme.
 - **Create Dashboard's lists stay where you scrolled them.** Adding or removing a module, or picking a theme, no longer throws each list back to its top.
 - **Create Dashboard's On this face follows along.** Setting up each module in turn, the list scrolls to the one being set up, rather than leaving it off the bottom.
 - **The guides stop pointing at a theme that's gone.** Architecture, Building modules and Building theme still used the old `windows8` theme as their example. Where a real one helps they now use Tessera, and elsewhere they speak in general terms.

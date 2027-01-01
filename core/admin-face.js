@@ -604,12 +604,22 @@ const CHOICES_SCRIPT = `
 // choices `swatches`). Otherwise every setting has its name above it and
 // its help under it, as on a widget's page.
 // One line about a widget's part in its theme, for its own page: "Wide",
-// "Hidden", "Wide, Tile colour #0078d7"
+// "Hidden", "Wide, Tile colour Custom, Custom colour #0078d7". Only the
+// settings that apply with its answers: one whose showWhen doesn't hold
+// (or follows one that doesn't) is left out.
 function themeSummary(schema, config) {
 	if (config.hidden === true) return "Hidden";
+
+	const applies = (field, seen = []) => {
+		if (!field.showWhen) return true;
+		const after = schema.find((other) => other.key === field.showWhen.key);
+		if (after && !seen.includes(after.key) && !applies(after, [...seen, field.key])) return false;
+		return [].concat(field.showWhen.equals).map(String).includes(String(config[field.showWhen.key]));
+	};
+
 	const parts = [];
 	for (const field of schema) {
-		if (field.key === "hidden") continue;
+		if (field.key === "hidden" || !applies(field)) continue;
 		const value = config[field.key];
 		if (value === undefined || value === "") continue;
 		parts.push(field.key === "size" ? (field.type === "slider" ? `${Math.max(1, Number(value))}%` : String(value)) : `${field.label || field.key} ${value}`);

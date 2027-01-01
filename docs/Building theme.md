@@ -673,7 +673,7 @@ your theme ever writing anything, and it makes your face editable in the
 | `defaultSize` | Where a new widget starts: one of your sizes, or with none, a percentage. Left out: the first size, or 50.                    |
 | `hide`        | `true` when your theme offers a way to hide a widget (it keeps running, off the screen). Without it you decide what to show.  |
 | `order`       | `true` when people may rearrange the widgets.                                                                                  |
-| `perWidget`   | Settings you offer on every widget, declared like any setting (a colour, say). They can't be called `size` or `hidden`.      |
+| `perWidget`   | Settings you offer on every widget, declared like any setting (a colour, say), in the picked widget's pane. A `showWhen` looks at the same widget's settings, so a widget's own colour can appear only when it picks Custom. They can't be called `size` or `hidden`. |
 | `answers`     | What your page answers in the Advanced Editor besides drawing itself: `"play"`, `"pause"`, `"show"`, `"try"` (below). Left out: none. |
 
 Each instance gets its own values, which arrive as `instance.themeConfig`

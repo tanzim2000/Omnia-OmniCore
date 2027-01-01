@@ -318,6 +318,25 @@ const EDITOR_SCRIPT = `
 				: "");
 	}
 
+	// A widget's settings that depend on another of its own (showWhen),
+	// shown or hidden by that one's value in the same panel: every widget
+	// has a panel of its own, with the same settings in each. A setting
+	// that follows a hidden one is hidden too. A change someone made moves
+	// them (omniReveal, CONTROLS_SCRIPT); the panel's first state doesn't.
+	function editorConditions(panel, animate) {
+		for (const field of panel.querySelectorAll("[data-when-key]")) {
+			const control = panel.querySelector('[data-key="' + CSS.escape(field.dataset.whenKey) + '"]');
+			if (!control) continue;
+
+			const current = control.type === "checkbox" ? String(control.checked) : control.value;
+			const holder = control.closest(".field");
+			const show = field.dataset.whenIs.split("|").indexOf(current) !== -1 && !(holder && holder.hidden);
+
+			if (typeof window !== "undefined" && window.omniReveal) window.omniReveal(field, show, animate);
+			else field.hidden = !show;
+		}
+	}
+
 	// Makes the drawn panes work. hooks.changed({ order, values }) is told
 	// after every change. Returns { state, stop }.
 	function advancedEditor(DATA, hooks) {
@@ -379,10 +398,14 @@ const EDITOR_SCRIPT = `
 					}
 				}
 			}
+			editorConditions(panelOf(id), true);
 			writing = false;
 		}
 
-		for (const id of order) values[id] = Object.assign({}, byId[id].values, readPanel(id));
+		for (const id of order) {
+			editorConditions(panelOf(id), false);
+			values[id] = Object.assign({}, byId[id].values, readPanel(id));
+		}
 
 		const copy = function (thing) { return JSON.parse(JSON.stringify(thing)); };
 		function changed(id, change) {
@@ -720,6 +743,7 @@ const EDITOR_SCRIPT = `
 			}
 
 			live = false;
+			editorConditions(panel, true);
 			const next = changed(id, readPanel(id));
 			const key = input.dataset.key;
 
