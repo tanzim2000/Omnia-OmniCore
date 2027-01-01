@@ -2930,7 +2930,68 @@ function otherPagesCss() {
 		font-size: 0.95em;
 	}
 
-	.review-row span { color: var(--fg-muted); }
+	.review-row span { color: var(--fg-muted); text-align: right; }
+
+	/* A colour in a review line: its swatch before its name */
+	.review-row .tint-swatch {
+		display: inline-block;
+		width: 0.95em;
+		height: 0.95em;
+		margin-right: 0.45em;
+		vertical-align: -0.12em;
+	}
+
+	/* Create Dashboard's review (.wizard-review): this face on top left,
+	   the theme's settings under it (.review-theme, scrolling), the
+	   widgets on the right, full height (.review-modules). Stacked on a
+	   screen taller than it is wide, this face only as tall as its lines
+	   and the other two sharing the rest. A theme's settings are in its
+	   own groups (.review-group, the group's name over its lines). */
+	.wizard-review {
+		width: 100%;
+		max-width: clamp(40em, 85vw, 72em);
+		min-height: 0;
+		display: grid;
+		gap: 14px;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-areas: "face" "theme" "modules";
+	}
+	.wizard-review:not(:has(.review-theme)) {
+		grid-template-rows: auto minmax(0, 1fr);
+		grid-template-areas: "face" "modules";
+	}
+
+	@media (orientation: landscape) {
+		.wizard-review {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			grid-template-rows: auto minmax(0, 1fr);
+			grid-template-areas: "face modules" "theme modules";
+		}
+		.wizard-review:not(:has(.review-theme)) {
+			grid-template-rows: minmax(0, 1fr);
+			grid-template-areas: "face modules";
+		}
+	}
+
+	.wizard-review > .segment {
+		min-height: 0;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.review-face { grid-area: face; }
+	.review-theme { grid-area: theme; }
+	.review-modules { grid-area: modules; }
+
+	.review-group {
+		margin: 1.1em 0 0.1em;
+		color: var(--fg-muted);
+		font-size: 0.78em;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+	.review-group:first-child { margin-top: 0; }
 
 	/* A later part of a step's box, a little apart from what's above it
 	   (a theme's own settings, the review's modules). Written twice so a

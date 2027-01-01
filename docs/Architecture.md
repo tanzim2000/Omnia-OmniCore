@@ -1339,6 +1339,18 @@ four are open at once. A widget's own step in the wizards has no theme part
 any more; Getting Started's first dashboard starts every widget at the
 theme's defaults.
 
+**Create Dashboard's review** (`renderReviewStep` in `wizard-face.js`) is
+three boxes (`.wizard-review`): this face (its name, title, theme, ID, and
+whether it gets an Inport, naming the widgets whose module has an
+`input.json`: `formModules` marks them `input`); the theme's settings that
+apply with the answers given (a `showWhen` that holds, along the chain), in
+the theme's groups, each answer in words (a colour as its swatch and name, a
+direction as `direction-field.js` names it, a brightness as
+`brightnessWords` says it, a slider as its nearest word); and the widgets,
+in the order Arrange put them, each with its size in the theme or Hidden.
+A theme with no `editor.json` gets no sizes there; one with no settings, no
+box for them.
+
 - **No `editor.json`**: the theme isn't editable. No size field appears,
   it lays everything out itself, and it asks with `?percent=`.
 - **A wrong one** (a size without a percent, two sizes with one name, a

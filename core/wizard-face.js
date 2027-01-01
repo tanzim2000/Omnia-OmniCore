@@ -61,6 +61,8 @@ const { portLinkScript, escapeHtml, WIZARD_PORT } = require("./face-links");
 const { uiStyles, styleTag, DIALOG_SCRIPT, CONTROLS_SCRIPT } = require("./ui-theme");
 const { ASK_FIRST_SCRIPT } = require("./ask-first");
 const { EDITOR_SCRIPT } = require("./editor-page");
+const { DIRECTION_NAMES } = require("./direction-field");
+const { brightnessWords } = require("./brightness-field");
 const faceDrafts = require("./face-drafts");
 
 // Only what's specific to the wizard. Everything else — glass buttons,
@@ -348,6 +350,12 @@ function renderWizard(data) {
 		const THEMES = ${scriptJson(data.themes)};
 		const NEXT_NAME = ${JSON.stringify(data.nextName)};
 		const NEXT_NUMBER = ${JSON.stringify(data.nextNumber)};
+
+		// For the review: a direction setting's eight names, by their
+		// degrees (core/direction-field.js), and a brightness setting's
+		// reading, in OmniCore's own words (core/brightness-field.js)
+		const DIRECTION_NAMES = ${JSON.stringify(DIRECTION_NAMES)};
+		${brightnessWords.toString()}
 
 		// Everything the wizard is building, held here and only sent to the
 		// server at Finish. Cancel simply throws this away. \`order\` is the
@@ -729,36 +737,154 @@ function renderWizard(data) {
 			arranging = advancedEditor(data, { changed: keepArrangement });
 		}
 
-		// The review, in Create Dashboard's two boxes: the face itself, and
-		// its modules (side by side on a landscape screen, .wizard-split)
+		// ---- the review ----
+
+		// Whether a theme setting applies with these answers: its showWhen
+		// holds, and the setting that one follows applies too
+		function applies(field, schema, values, seen) {
+			if (!field.showWhen) return true;
+			const after = schema.find(function (other) { return other.key === field.showWhen.key; });
+			const trail = seen || [];
+			if (after && trail.indexOf(after.key) === -1 && !applies(after, schema, values, trail.concat(field.key))) return false;
+			const current = values[field.showWhen.key];
+			return [].concat(field.showWhen.equals).map(String).indexOf(String(current)) !== -1;
+		}
+
+		// A theme setting's answer, as a line of the review says it
+		function answerHtml(field, value) {
+			const blank = value === undefined || value === null || value === "";
+
+			if (field.type === "color") {
+				const hex = String(value || "#000000");
+				const name = Object.keys(field.swatches || {}).find(function (pick) {
+					return String(field.swatches[pick]).toLowerCase() === hex.toLowerCase();
+				});
+				return '<span class="tint-swatch" style="--colour: ' + escapeHtml(hex) + '"></span>' + escapeHtml(name || hex.toUpperCase());
+			}
+			// A choice with a colour of its own: its swatch before its name
+			if (field.type === "select" && field.swatches && field.swatches[value]) {
+				return '<span class="tint-swatch" style="--colour: ' + escapeHtml(field.swatches[value]) + '"></span>' + escapeHtml(String(value));
+			}
+			if (field.type === "direction") {
+				const degrees = blank ? 180 : ((Math.round(Number(value)) % 360) + 360) % 360;
+				return escapeHtml(DIRECTION_NAMES[degrees] || degrees + "°");
+			}
+			if (field.type === "instance") {
+				if (value === "picture") return "Your own picture";
+				const match = /^wizard-instance-(\\d+)$/.exec(String(value || ""));
+				const instance = match && face.instances[Number(match[1])];
+				return instance ? escapeHtml(shownLabel(instance)) : "None";
+			}
+			if (field.type === "picture") return "Set on the theme page, once the face is made";
+			if (field.type === "boolean") return value === true || value === "true" ? "On" : "Off";
+			if (field.type === "brightness") return brightnessWords(value);
+			if (field.type === "slider") {
+				// The word nearest where it's set, as the slider shows it
+				// (core/slider-field.js); its default, or the middle, when unset
+				let at = Number(blank ? field.default : value);
+				if (!isFinite(at)) at = 50;
+				at = Math.max(0, Math.min(100, Math.round(at)));
+				const words = (Array.isArray(field.labels) ? field.labels : []).filter(function (word) {
+					return typeof word === "string" && word.trim();
+				});
+				return escapeHtml(words.length ? words[Math.round((at / 100) * (words.length - 1))].trim() : at + "%");
+			}
+			if (field.type === "location") {
+				if (!value || value.mode !== "manual") return "OmniCore's location";
+				return escapeHtml(value.latitude + ", " + value.longitude);
+			}
+			if (Array.isArray(value)) return escapeHtml(value.join(", "));
+			return blank ? "None" : escapeHtml(String(value));
+		}
+
+		// A widget's size in the theme, as the review says it: its size's
+		// name, or its share; Hidden; nothing for a theme that lays its
+		// widgets out itself
+		function sizeWords(instance) {
+			const theme = selectedTheme();
+			if (!theme || !theme.editor) return "";
+			const own = Object.assign({}, theme.instanceDefaults, instance.themeConfig);
+			if (theme.editor.canHide && own.hidden === true) return "Hidden";
+			if (theme.editor.sizes) {
+				const names = theme.editor.sizes.map(function (size) { return size.name; });
+				return names.indexOf(own.size) !== -1 ? own.size : theme.editor.sizeDefault;
+			}
+			const share = Number(own.size);
+			return Math.max(1, Math.round(isFinite(share) ? share : theme.editor.sizeDefault)) + "%";
+		}
+
+		// The review, in three boxes: this face, the theme's settings, and
+		// its widgets (.wizard-review)
 		function renderReviewStep() {
-			const rows = face.instances.map(function (instance) {
-				return '<div class="review-row">' +
-					"<strong>" + escapeHtml(shownLabel(instance)) + "</strong>" +
-					"<span>" + escapeHtml(moduleLine(instance)) + "</span>" +
-				"</div>";
+			const theme = selectedTheme();
+			const row = function (name, value) {
+				return '<div class="review-row"><strong>' + escapeHtml(name) + "</strong><span>" + value + "</span></div>";
+			};
+
+			// Which widgets take input: with any, the face gets an Inport
+			const taking = face.instances.filter(function (instance) {
+				const module = moduleById(instance.module);
+				return module && module.input;
+			}).map(shownLabel);
+
+			const faceBox = '<div class="segment review-face">' +
+				"<h2>This face</h2>" +
+				row("Name", escapeHtml(face.name || NEXT_NAME)) +
+				row("Title", escapeHtml(face.title || "None")) +
+				row("Theme", escapeHtml(theme ? theme.name : "None")) +
+				row("ID", String(NEXT_NUMBER)) +
+				row("Inport", taking.length ? "Yes, for " + escapeHtml(taking.join(", ")) : "No") +
+			"</div>";
+
+			// The theme's settings that apply, in its own groups
+			const schema = (theme && theme.schema) || [];
+			const values = Object.assign({}, theme && theme.defaults, face.themeConfig);
+			const groups = [];
+			for (const field of schema) {
+				if (!applies(field, schema, values)) continue;
+				const name = field.group || "";
+				let group = groups.find(function (each) { return each.name === name; });
+				if (!group) {
+					group = { name: name, labels: [], rows: [] };
+					groups.push(group);
+				}
+				group.labels.push(field.label || field.key);
+				group.rows.push(row(field.label || field.key, answerHtml(field, values[field.key])));
+			}
+
+			// A group's name over its lines, unless its one line already
+			// says it (Rows, in a group called Rows)
+			const heading = function (group) {
+				const alone = group.labels.length === 1 && group.labels[0].toLowerCase() === group.name.toLowerCase();
+				return group.name && !alone ? '<h3 class="review-group">' + escapeHtml(group.name) + "</h3>" : "";
+			};
+
+			const themeBox = groups.length
+				? '<div class="segment review-theme">' +
+					"<h2>" + escapeHtml(theme.name) + "</h2>" +
+					'<div class="segment-scroll">' +
+						groups.map(function (group) {
+							return heading(group) + group.rows.join("");
+						}).join("") +
+					"</div>" +
+				"</div>"
+				: "";
+
+			// The widgets, in the order they'll be in, each with its size
+			const order = theme && theme.editor ? arrangedOrder() : face.instances.map(function (instance, place) { return place; });
+			const widgets = order.map(function (place) {
+				const instance = face.instances[place];
+				const size = sizeWords(instance);
+				return row(shownLabel(instance), escapeHtml(moduleLine(instance) + (size ? " · " + size : "")));
 			}).join("");
 
-			const theme = THEMES.find(function (t) { return t.id === face.theme; });
-
-			return '<div class="wizard-split">' +
-				'<div class="segment">' +
-					"<h2>This face</h2>" +
-					'<div class="segment-scroll">' +
-						'<div class="review-row"><strong>Name</strong><span>' +
-							escapeHtml(face.name || NEXT_NAME) + "</span></div>" +
-						'<div class="review-row"><strong>Title</strong><span>' +
-							escapeHtml(face.title || "none") + "</span></div>" +
-						'<div class="review-row"><strong>Theme</strong><span>' +
-							escapeHtml(theme ? theme.name : "none") + "</span></div>" +
-						'<div class="review-row"><strong>ID</strong><span>' +
-							NEXT_NUMBER + "</span></div>" +
-					"</div>" +
-				"</div>" +
-				'<div class="segment">' +
+			return '<div class="wizard-review">' +
+				faceBox +
+				themeBox +
+				'<div class="segment review-modules">' +
 					"<h2>Modules</h2>" +
 					'<div class="segment-scroll">' +
-						(rows || '<div class="empty">No modules on this face.</div>') +
+						(widgets || '<div class="empty">No modules on this face.</div>') +
 					"</div>" +
 				"</div>" +
 			"</div>";

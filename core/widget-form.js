@@ -62,7 +62,7 @@ const brightnessField = require("./brightness-field");
 const directionField = require("./direction-field");
 const { PLACE_SEARCH_SCRIPT } = require("./place-search-ui");
 const { listModules } = require("./module-loader");
-const { readManifest, readSchema, applyDefaults, REFRESH_KEY, REFRESH_FLOOR } = require("./module-config");
+const { readManifest, readSchema, readInputSchema, applyDefaults, REFRESH_KEY, REFRESH_FLOOR } = require("./module-config");
 const themeLoader = require("./theme-loader");
 const { editorBase } = require("./editor-page");
 
@@ -83,6 +83,8 @@ function formModules() {
 			// The shapes this module can show its data in. Empty for a
 			// module with no choice, which then gets no picker at all.
 			widgets: manifest.widgets,
+			// Whether it takes input (input.json), so its face gets an Inport
+			input: readInputSchema(moduleId).length > 0,
 			schema: readSchema(moduleId),
 			defaults: applyDefaults(moduleId, {})
 		};
@@ -484,7 +486,7 @@ const WIDGET_FORM_SCRIPT = `
 		}
 
 		// One widget's form: the widget types (when its module has a
-		// choice), its label, its settings, and the theme's for it
+		// choice), its label and its settings
 		function settingsHtml(instance, ids) {
 			const own = ids || {};
 			const labelId = own.label || "label";
