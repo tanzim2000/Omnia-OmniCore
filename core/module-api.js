@@ -46,6 +46,16 @@ const { fetchCached } = require("./module-fetch");
 const moduleStorage = require("./module-storage");
 const { readSystemTime } = require("./time-service");
 
+// Where OmniCore is (since 2.1.0), for a module to use without a location
+// setting of its own: the same place a location setting on "Use
+// OmniCore's location" gets, as { latitude, longitude, label }, or null
+// when OmniCore has none (location services off, or the lookup failed).
+// Required when asked, so a module that never asks never loads it.
+async function omniCoreLocation() {
+	const found = await require("./location-service").getLocation();
+	return found ? { latitude: found.latitude, longitude: found.longitude, label: found.label || "" } : null;
+}
+
 // Every instance's in-memory scratch space, keyed by "<faceId>:<instanceId>".
 // See `memory` below. Lives exactly as long as this OmniCore process does.
 const memories = new Map();
@@ -135,6 +145,14 @@ function makeModuleApi(faceId, instanceId, call) {
 		//   time() -> { timestamp, timezone }
 		time: readSystemTime,
 
+		// Where OmniCore is, for a module that works with "here" without a
+		// location setting of its own (World Clock's "This machine"):
+		// { latitude, longitude, label }, or null when OmniCore has no
+		// location. Awaited; the lookup behind it is cached.
+		//
+		//   location() -> Promise<{ latitude, longitude, label } | null>
+		location: omniCoreLocation,
+
 		// This instance's scratch space in memory -- shared between every
 		// part of the same instance, gone when OmniCore restarts.
 		//
@@ -170,4 +188,4 @@ function makeModuleApi(faceId, instanceId, call) {
 	};
 }
 
-module.exports = { makeModuleApi, forgetRemovedMemories, API_VERSION };
+module.exports = { makeModuleApi, forgetRemovedMemories, omniCoreLocation, API_VERSION };

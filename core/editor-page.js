@@ -79,7 +79,7 @@ const { infoTip } = require("./ui-theme");
 const pieces = require("./pieces");
 const { toBlocks } = require("./envelope");
 const { applyDefaults } = require("./module-config");
-const { HIDDEN_HELP } = require("./editor-file");
+const { HIDDEN_HELP, HOURS } = require("./editor-file");
 const { problemEnvelope, NEEDS_UPDATING } = require("./face-loader");
 
 // What every editor for a theme starts from: the theme's editor.json,
@@ -103,6 +103,10 @@ function editorBase(editor, themeName) {
 			: { key: "size", label: "Size", labels: ["Least", "Half", "All"], default: editor.defaultSize },
 		hiddenTip: editor.hide ? infoTip(HIDDEN_HELP, "About Hidden") : "",
 		perWidget: editor.perWidget,
+		// How the theme draws time (since 2.1.0): its faces, each with the
+		// kinds it draws, and how a clock's hours can be read
+		clockFaces: editor.clockFaces,
+		hours: HOURS,
 		icons: {
 			// The Info order's grip: six dots, the usual sign for "drag me"
 			grip: '<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" focusable="false">' +
@@ -130,7 +134,7 @@ function widgetPlaceholders(moduleId, config, name) {
 	}
 
 	const content = found ? pieces.placeholders(found) : toBlocks(problemEnvelope(name, NEEDS_UPDATING));
-	return { total: found ? found.total : content.length, content };
+	return { total: found ? found.total : content.length, content, kinds: pieces.timeKinds(found) };
 }
 
 // The Settings page's body and script.
@@ -233,6 +237,50 @@ const EDITOR_SCRIPT = `
 	// A Size slider, drawn as every slider setting is (slider-field.js)
 	var editorSlider = ${sliderField.sliderFieldHtml.toString()};
 
+	// A row of buttons keeping one value, as the editor draws its own
+	// choices (a Clock face, 12 or 24 hours): what's picked is in the
+	// hidden field the panel is read from
+	function editorChoices(key, label, options, current) {
+		const e = editorEscape;
+		return '<div class="field">' +
+			"<label>" + e(label) + "</label>" +
+			'<input type="hidden" data-key="' + e(key) + '" data-scope="theme" data-type="select" value="' + e(current) + '">' +
+			'<div class="tabs setting-choices" role="group" aria-label="' + e(label) + '">' +
+			options.map(function (option) {
+				const lit = option === current;
+				return '<button type="button" class="tab-btn' + (lit ? " active" : "") + '" data-own-choice="' + e(option) + '" aria-pressed="' + lit + '">' + e(option) + "</button>";
+			}).join("") +
+			"</div></div>";
+	}
+
+	// A widget's clock, for one whose pieces show time (widget.kinds): a
+	// Clock face from the theme's faces that draw its kind, when there's
+	// a choice, and 24 or 12 hours for a clock. OmniCore's clock engine
+	// turns the time into those hours, so every face draws both.
+	function editorClockFields(DATA, widget) {
+		const kinds = widget.kinds || [];
+		if (!kinds.length) return "";
+
+		const own = widget.values || {};
+		const faces = (DATA.clockFaces || []).filter(function (face) {
+			return face.kinds.some(function (kind) { return kinds.indexOf(kind) !== -1; });
+		}).map(function (face) { return face.name; });
+		let html = "";
+
+		if (faces.length > 1) {
+			html += editorChoices("clockFace", "Clock face", faces, faces.indexOf(own.clockFace) !== -1 ? own.clockFace : faces[0]);
+		} else if (faces.length === 1) {
+			html += '<input type="hidden" data-key="clockFace" data-scope="theme" data-type="select" value="' + editorEscape(faces[0]) + '">';
+		}
+
+		if (kinds.indexOf("clock") !== -1) {
+			const hours = DATA.hours || ["24-hour", "12-hour"];
+			html += editorChoices("clockHours", "Hours", hours, hours.indexOf(own.clockHours) !== -1 ? own.clockHours : hours[0]);
+		}
+
+		return html;
+	}
+
 	// A widget's own two settings, drawn by the editor whatever the page:
 	// its Size (the theme's sizes as buttons with their shapes, or a
 	// slider) and Hidden
@@ -283,6 +331,7 @@ const EDITOR_SCRIPT = `
 					(widget.name !== widget.module ? '<span class="editor-module">' + e(widget.module) + "</span>" : "") +
 				"</div>" +
 				editorOwnFields(DATA, widget, index) +
+				editorClockFields(DATA, widget) +
 				(widget.panel || "") +
 				(DATA.canOrder
 					? '<div class="buttons editor-move">' +
@@ -390,8 +439,10 @@ const EDITOR_SCRIPT = `
 				}
 				const field = input.closest(".field");
 				if (field) {
-					for (const choice of field.querySelectorAll("[data-choice], [data-size]")) {
-						const name = choice.dataset.size !== undefined ? choice.dataset.size : choice.dataset.choice;
+					for (const choice of field.querySelectorAll("[data-choice], [data-size], [data-own-choice]")) {
+						const name = choice.dataset.size !== undefined ? choice.dataset.size
+							: choice.dataset.ownChoice !== undefined ? choice.dataset.ownChoice
+							: choice.dataset.choice;
 						const lit = name === String(value);
 						choice.classList.toggle("active", lit);
 						choice.setAttribute("aria-pressed", lit ? "true" : "false");
@@ -795,6 +846,21 @@ const EDITOR_SCRIPT = `
 				for (const other of panel.querySelectorAll("[data-size]")) {
 					other.classList.toggle("active", other === sizeButton);
 					other.setAttribute("aria-pressed", other === sizeButton ? "true" : "false");
+				}
+				onPanel({ type: "change", target: input });
+				return;
+			}
+			// One of the editor's own choices (a Clock face, the hours): the
+			// same as any change to the widget
+			const ownChoice = event.target.closest("[data-panel] [data-own-choice]");
+			if (ownChoice) {
+				const field = ownChoice.closest(".field");
+				const input = field && field.querySelector("input[data-key]");
+				if (!input || input.value === ownChoice.dataset.ownChoice) return;
+				input.value = ownChoice.dataset.ownChoice;
+				for (const other of field.querySelectorAll("[data-own-choice]")) {
+					other.classList.toggle("active", other === ownChoice);
+					other.setAttribute("aria-pressed", other === ownChoice ? "true" : "false");
 				}
 				onPanel({ type: "change", target: input });
 				return;

@@ -348,9 +348,36 @@ function applyInstanceDefaults(themeId, stored) {
 	return config;
 }
 
-// Tidy values from a widget's theme settings form
+// Tidy values from a widget's theme settings form. Its clock's face and
+// hours (the Advanced Editor draws them itself, for a widget that shows
+// time) are kept when they're ones there are; which apply to the widget
+// is worked out when the theme is handed them (widgetConfig).
 function cleanInstanceConfig(themeId, values) {
-	return tidy(readInstanceSchema(themeId), values);
+	const clean = tidy(readInstanceSchema(themeId), values);
+	const sent = values || {};
+	const editor = readEditor(themeId);
+
+	if (editor && editor.clockFaces.some((face) => face.name === sent.clockFace)) clean.clockFace = sent.clockFace;
+	if (editor && editorFile.HOURS.includes(sent.clockHours)) clean.clockHours = sent.clockHours;
+
+	return clean;
+}
+
+// A widget's settings in its face's theme, as the theme is handed them:
+// stored ones with the defaults filling any gap (applyInstanceDefaults),
+// and its clock's face and hours when its pieces show time
+// (editor-file.js clockSettings). `instance` as the face store keeps it.
+function widgetConfig(themeId, instance) {
+	const stored = ((instance && instance.themeConfigs) || {})[themeId];
+	const config = applyInstanceDefaults(themeId, stored);
+
+	// applyInstanceDefaults keeps only the theme's own fields: the clock's
+	// are put back before they're checked
+	for (const key of ["clockFace", "clockHours"]) {
+		if (stored && stored[key] !== undefined) config[key] = stored[key];
+	}
+
+	return editorFile.clockSettings(readEditor(themeId), require("./pieces").timeKindsFor(instance), config);
 }
 
 module.exports = {
@@ -363,5 +390,6 @@ module.exports = {
 	readInstanceSchema,
 	instanceDefaults,
 	applyInstanceDefaults,
-	cleanInstanceConfig
+	cleanInstanceConfig,
+	widgetConfig
 };

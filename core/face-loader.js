@@ -33,6 +33,7 @@ const {
 	clientBundle
 } = require("./face-events");
 const { toBlocks, proxyImages } = require("./envelope");
+const { CLOCK_SCRIPT } = require("./clock-engine");
 const { contentTag } = require("./content-tag");
 const settingsStore = require("./settings-store");
 const notifications = require("./notifications");
@@ -329,14 +330,13 @@ function startFace(face, options) {
 						...instanceRest,
 						// This theme's settings for this instance: its size,
 						// whether it's hidden (both from the theme's
-						// editor.json, since 2.1.0) and anything else the
-						// theme offers per widget. Resolved against the
-						// theme's own defaults, and only ever this theme's:
-						// another theme's choices aren't exposed here.
-						themeConfig: themeLoader.applyInstanceDefaults(
-							face.theme,
-							(perTheme || {})[face.theme]
-						)
+						// editor.json, since 2.1.0), anything else the theme
+						// offers per widget, and, when its pieces show time,
+						// its clock's face and 12 or 24 hours (editor-file.js
+						// clockSettings). Resolved against the theme's own
+						// defaults, and only ever this theme's: another
+						// theme's choices aren't exposed here.
+						themeConfig: themeLoader.widgetConfig(face.theme, { ...instance, themeConfigs: perTheme })
 					};
 				})
 			});
@@ -421,8 +421,9 @@ function startFace(face, options) {
 				// ignored. A theme that lays itself out says it in its
 				// request, 1 to 100; without it, everything.
 				const editor = themeLoader.readEditor(face.theme);
+				const own = themeLoader.widgetConfig(face.theme, instance);
 				const percent = editor
-					? percentFor(editor, themeLoader.applyInstanceDefaults(face.theme, (instance.themeConfigs || {})[face.theme]))
+					? percentFor(editor, own)
 					: pieces.percentOf(req.query.percent);
 				const count = pieces.countFor(percent, found);
 
@@ -438,8 +439,9 @@ function startFace(face, options) {
 				);
 
 				// Themes only ever see blocks, whichever shape the module
-				// chose to return
-				const raw = toBlocks(envelope);
+				// chose to return. A clock's text reads the way the widget
+				// is set to, 12 or 24 hours, for a theme that shows it.
+				const raw = toBlocks(envelope, { hour12: own.clockHours === "12-hour" });
 
 				const blocks = proxyImages(
 					raw,
@@ -590,10 +592,13 @@ function startFace(face, options) {
 					waits: manifest.curtainWaits,
 					styles: true
 				});
+				// OmniCore's clock engine (clock-engine.js) goes in with it,
+				// before any of the theme's own scripts, so window.omniClock
+				// is there whenever the theme first draws a clock
 				const opening = html.match(/<body[^>]*>/i);
 				html = opening
-					? html.replace(opening[0], opening[0] + curtain)
-					: curtain + html;
+					? html.replace(opening[0], opening[0] + curtain + CLOCK_SCRIPT)
+					: curtain + CLOCK_SCRIPT + html;
 
 				// The small copy of the face on its theme page in Settings
 				// (unreleased, after 2.0.2) is opened with ?omnicore-preview.

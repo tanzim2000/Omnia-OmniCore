@@ -16,6 +16,10 @@
 //       "hide": true,
 //       "order": true,
 //       "perWidget": [ { "key": "tileColour", "label": "Tile colour", "type": "color" } ],
+//       "clockFaces": [
+//         { "name": "Digital", "kinds": ["clock", "timer"] },
+//         { "name": "Analog", "kinds": ["clock"] }
+//       ],
 //       "answers": ["play", "pause", "show", "try"]
 //     }
 //
@@ -36,6 +40,15 @@
 //   order        true when people may rearrange the widgets
 //   perWidget    settings the theme offers on every widget, declared like
 //                any other settings (a colour, say)
+//   clockFaces   the ways the theme draws a `time` block (since 2.1.0),
+//                each with the kinds of time it draws ("clock", "timer").
+//                A widget whose pieces show time gets a Clock face, from
+//                the faces that draw its kind; the first such face is
+//                where it starts. A widget with a clock also gets 24 or 12
+//                hours, whatever the faces: OmniCore's clock engine turns
+//                the time into that (clock-engine.js), so every face draws
+//                both. A theme with no faces for a kind shows the block's
+//                text there.
 //   answers      what the theme answers in the Advanced Editor besides
 //                drawing itself: "play" and "pause" (its motion), "show"
 //                (bring one widget into view), "try" (say whether it would
@@ -54,7 +67,12 @@ const { usableFields } = require("./schema-fields");
 
 // The keys OmniCore keeps for itself in a widget's theme settings: a
 // per-widget setting can't be called one of these
-const RESERVED = ["size", "hidden"];
+const RESERVED = ["size", "hidden", "clockFace", "clockHours"];
+
+// The kinds of time there are (envelope.js), and how a clock's hours can
+// be read, the first where every clock starts: as a module sends them
+const { TIME_KINDS } = require("./envelope");
+const HOURS = ["24-hour", "12-hour"];
 
 // What a theme can say it answers
 const ANSWERS = ["play", "pause", "show", "try"];
@@ -169,6 +187,31 @@ function readEditor(themeId) {
 		}
 	}
 
+	// Its clock faces: each with a name of its own and the kinds of time
+	// it draws. One that isn't right is left out, with a line saying why,
+	// rather than the whole file (a theme still works without it: the
+	// widget shows the block's text)
+	const clockFaces = [];
+	if (raw.clockFaces !== undefined) {
+		if (!Array.isArray(raw.clockFaces)) {
+			warnOnce(`${owner}: clockFaces is a list of faces, so it's left out`);
+		} else {
+			for (const [index, face] of raw.clockFaces.entries()) {
+				const name = face && typeof face.name === "string" ? face.name.trim() : "";
+				const kinds = face && Array.isArray(face.kinds) ? face.kinds.filter((kind, at) => TIME_KINDS.includes(kind) && face.kinds.indexOf(kind) === at) : [];
+				if (!name) {
+					warnOnce(`${owner}: clock face ${index + 1} has no name, so it's left out`);
+				} else if (clockFaces.some((one) => one.name === name)) {
+					warnOnce(`${owner}: two clock faces are called "${name}", so the second is left out`);
+				} else if (!kinds.length) {
+					warnOnce(`${owner}: clock face "${name}" draws no kind of time there is (${TIME_KINDS.join(", ")}), so it's left out`);
+				} else {
+					clockFaces.push({ name, kinds });
+				}
+			}
+		}
+	}
+
 	// Per-widget settings, cleaned like any settings; one that takes a
 	// name OmniCore keeps is left out
 	const perWidget = usableFields(owner + " perWidget", raw.perWidget).filter((field) => {
@@ -183,8 +226,32 @@ function readEditor(themeId) {
 		hide: raw.hide === true,
 		order: raw.order === true,
 		perWidget,
+		clockFaces,
 		answers
 	};
+}
+
+// A widget's clock settings in a theme, as the theme is handed them, for
+// the kinds of time its pieces show (pieces.js timeKinds):
+//
+//   clockFace   which of the theme's faces draws it: the one picked, when
+//               it draws one of the widget's kinds, else the first face
+//               that does. Not there when no face does (or no theme).
+//   clockHours  "24-hour" or "12-hour", for a widget with a clock
+//
+// Neither is there for a widget that shows no time. `config` is the
+// widget's settings in the theme; the rest of it is kept as it is.
+function clockSettings(editor, kinds, config) {
+	const { clockFace, clockHours, ...rest } = config || {};
+	const shows = Array.isArray(kinds) ? kinds : [];
+	if (!shows.length) return rest;
+
+	if (shows.includes("clock")) rest.clockHours = HOURS.includes(clockHours) ? clockHours : HOURS[0];
+
+	const faces = ((editor && editor.clockFaces) || []).filter((face) => face.kinds.some((kind) => shows.includes(kind)));
+	if (faces.length) rest.clockFace = faces.some((face) => face.name === clockFace) ? clockFace : faces[0].name;
+
+	return rest;
 }
 
 // What Hidden says it does, wherever it's drawn
@@ -234,4 +301,4 @@ function percentFor(editor, themeConfig) {
 	return Number.isFinite(own) ? Math.max(1, Math.min(100, own)) : editor.defaultSize;
 }
 
-module.exports = { readEditor, widgetFields, percentFor, RESERVED, ANSWERS, HIDDEN_HELP };
+module.exports = { readEditor, widgetFields, percentFor, clockSettings, RESERVED, ANSWERS, HOURS, HIDDEN_HELP };

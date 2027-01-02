@@ -31,7 +31,7 @@ const { cleanAsk } = require("./ask-first");
 const { sliderNumber } = require("./slider-field");
 const { brightnessNumber } = require("./brightness-field");
 const { directionNumber } = require("./direction-field");
-const { BLOCK_TYPES } = require("./envelope");
+const { BLOCK_TYPES, TIME_KINDS } = require("./envelope");
 
 function warnOnce(message) {
 	if (warned.has(message)) {
@@ -51,7 +51,11 @@ function isChoice(value) {
 
 // An Info order's options read as pieces: { names, pieces } or, when one
 // isn't right, { names, problem }. Every option has to be a piece with a
-// name and a type; a list piece also says how many it can be (upTo).
+// name and a type; a list piece also says how many it can be (upTo); a
+// time piece says which kind of time it is (since 2.1.0): "clock" or
+// "timer". The kind is a type of data, like the type, so a theme and the
+// Advanced Editor know before the module runs whether a widget shows a
+// clock.
 function readPieces(options) {
 	const names = [];
 	const pieces = {};
@@ -80,6 +84,11 @@ function readPieces(options) {
 			continue;
 		}
 
+		if (piece.type === "time" && !TIME_KINDS.includes(piece.kind)) {
+			problem = problem || `"${name}" is a time piece, and says which kind of time it is: "kind" is ${TIME_KINDS.map((kind) => `"${kind}"`).join(" or ")}`;
+			continue;
+		}
+
 		const upTo = piece.upTo;
 		const usable = upTo === undefined || (Number.isInteger(upTo) && upTo >= 1) || (typeof upTo === "string" && upTo.trim());
 		if (!usable) {
@@ -87,7 +96,10 @@ function readPieces(options) {
 			continue;
 		}
 
-		pieces[name] = upTo === undefined ? { type: piece.type } : { type: piece.type, upTo: typeof upTo === "string" ? upTo.trim() : upTo };
+		const kept = { type: piece.type };
+		if (piece.type === "time") kept.kind = piece.kind;
+		if (upTo !== undefined) kept.upTo = typeof upTo === "string" ? upTo.trim() : upTo;
+		pieces[name] = kept;
 	}
 
 	return problem ? { names, problem } : { names, pieces };
@@ -134,9 +146,11 @@ function readPieces(options) {
 //              options may be pieces: { "name": "Temperature", "type":
 //              "pair" }, or a list, { "name": "Events", "type": "event",
 //              "upTo": "maxEvents" } (upTo: a whole number, or the key of a
-//              number setting in the same list saying how many). The field
+//              number setting in the same list saying how many). A time
+//              piece also says its kind: { "name": "Clock", "type": "time",
+//              "kind": "clock" } ("clock" or "timer"). The field
 //              then keeps the names as its `options`, like any Info order,
-//              and the rest in `pieces`, by name: { type, upTo }. One that
+//              and the rest in `pieces`, by name: { type, kind, upTo }. One that
 //              isn't right leaves the field with its names but no
 //              `pieces`, so the module doesn't say what its pieces are
 //              (core/pieces.js).

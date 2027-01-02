@@ -6469,7 +6469,9 @@ function startAdminFace() {
 
 		const widgets = editor
 			? faceStore.instancesInOrder(face, face.theme).map((instance, index) => {
-				const values = themeLoader.applyInstanceDefaults(face.theme, (instance.themeConfigs || {})[face.theme]);
+				// Its settings in the theme as the theme is handed them,
+				// its clock's face and hours among them when it shows time
+				const values = themeLoader.widgetConfig(face.theme, instance);
 				const module = readManifest(instance.module);
 				const name = labels[instance.id] || module.name || instance.module;
 

@@ -51,6 +51,7 @@
 const { readSchema, applyDefaults } = require("./module-config");
 const widgetTypes = require("./widget-types");
 const { toBlocks } = require("./envelope");
+const { readSystemTime } = require("./time-service");
 
 // The most one list piece can be, whatever its setting says
 const MOST_IN_A_LIST = 500;
@@ -86,7 +87,7 @@ function timesOf(piece, config) {
 //   config    the widget's module settings, defaults filled in (module-
 //             config.js applyDefaults), so its Info order is in order
 //
-// Returns { key, pieces: [{ name, type, upTo, times }], total }: `key` is
+// Returns { key, pieces: [{ name, type, kind, upTo, times }], total }: `key` is
 // the Info order's setting, `total` every piece counting each list as
 // many times as it can be there.
 function declared(moduleId, config) {
@@ -113,6 +114,28 @@ function declared(moduleId, config) {
 // The same for an instance on a face (its stored settings)
 function declaredFor(instance) {
 	return declared(instance.module, applyDefaults(instance.module, instance.config));
+}
+
+// The kinds of time a widget's pieces show ("clock", "timer"), each once,
+// in the order its pieces give them: [] when it shows no time, or its
+// module doesn't say what its pieces are. What the Advanced Editor offers
+// a Clock face and 12 or 24 hours for (editor-file.js clockSettings).
+function timeKinds(found) {
+	const kinds = [];
+	for (const piece of (found && found.pieces) || []) {
+		if (piece.type === "time" && piece.kind && !kinds.includes(piece.kind)) kinds.push(piece.kind);
+	}
+	return kinds;
+}
+
+// The same for an instance on a face. A module that can't be read shows
+// no time.
+function timeKindsFor(instance) {
+	try {
+		return timeKinds(declaredFor(instance));
+	} catch (error) {
+		return [];
+	}
 }
 
 // A percentage as OmniCore keeps it: a whole number from 1 to 100. Anything
@@ -175,7 +198,12 @@ function placeholder(piece, first) {
 		case "qr":
 			return { type: "qr", value: "omnicore", label: piece.name, fallback: piece.name };
 		case "time":
-			return { type: "time", kind: "clock", timestamp: "2026-01-01T12:00:00.000Z", timezone: "UTC" };
+			// A clock at OmniCore's own time, and a timer ten minutes long
+			// with three to go, both running: a theme with clock faces
+			// ticks them in the editor the way it would on the wall
+			return piece.kind === "timer"
+				? { type: "time", kind: "timer", timestamp: readSystemTime().timestamp, position: 180, counting: "down", running: true, duration: 600 }
+				: { type: "time", kind: "clock", ...readSystemTime() };
 		case "graphdata":
 			return { type: "graphdata", points: [3, 5, 4, 7, 5, 8, 6, 9].map((y, x) => ({ x, y })), unit: "" };
 		case "event":
@@ -202,6 +230,8 @@ module.exports = {
 	infoOrderField,
 	declared,
 	declaredFor,
+	timeKinds,
+	timeKindsFor,
 	percentOf,
 	countFor,
 	wanted,

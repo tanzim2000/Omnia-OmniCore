@@ -48,6 +48,36 @@ const qr = require("./qr");
 // (core/pieces.js), so a theme always knows what it's being handed.
 const BLOCK_TYPES = ["text", "quote", "pair", "image", "background", "progress", "qr", "time", "graphdata", "event"];
 
+// The kinds of `time` block (since 2.1.0): a `clock` says what time it is
+// somewhere; a `timer` says how much time, counting up or down (what were
+// countdown, stopwatch and position before 2.1.0, never sent by any
+// module). A module's time pieces say which kind they are (pieces.js).
+const TIME_KINDS = ["clock", "timer"];
+
+// How long a timer is right now, in seconds, worked out the same way as
+// OmniCore's clock engine on a theme's page (clock-engine.js): from where
+// it was at `timestamp`, counting up or down while it runs, and stopping
+// at its end (0 going down, its duration going up). `now` is a Date.
+function timerPosition(block, now) {
+	const start = Math.max(0, Number(block.position) || 0);
+	const duration = Number(block.duration) > 0 ? Number(block.duration) : null;
+	const then = Date.parse(block.timestamp);
+	const elapsed = block.running && Number.isFinite(then) ? Math.max(0, (now.getTime() - then) / 1000) : 0;
+
+	if (block.counting === "down") return Math.max(0, start - elapsed);
+	const up = start + elapsed;
+	return duration === null ? up : Math.min(duration, up);
+}
+
+// A timer in words, as a theme with no timer face shows it: "3d 4h" from a
+// day on, then "H:MM:SS", then "M:SS"
+function timerWords(seconds) {
+	const whole = Math.max(0, Math.floor(seconds));
+	const days = Math.floor(whole / 86400);
+	if (days >= 1) return `${days}d ${Math.floor((whole % 86400) / 3600)}h`;
+	return formatDuration(whole);
+}
+
 // Formats a count of seconds as "M:SS", or "H:MM:SS" once it's over an
 // hour — shared by every `time` kind that has to show elapsed or
 // remaining seconds as a fallback.
@@ -161,8 +191,11 @@ function describeWhen(start, end) {
 	)}`;
 }
 
-// Give a block a plain-text form if it doesn't already have one
-function withFallbackText(block) {
+// Give a block a plain-text form if it doesn't already have one.
+// `options.hour12`: a clock reads as 12-hour ("8:36 PM"), as the widget is
+// set in its theme (clockHours); otherwise 24-hour ("20:36"), the way a
+// module means every time it sends.
+function withFallbackText(block, options = {}) {
 	if (block.text) {
 		return block;
 	}
@@ -180,42 +213,32 @@ function withFallbackText(block) {
 	} else if (block.type === "time") {
 		// A raw instant, in whichever IANA zone the module resolved —
 		// see docs/Architecture.md. Every `kind` shares one `timestamp`;
-		// what else there is to say depends on which kind it is.
+		// what else there is to say depends on which kind it is. Frozen at
+		// the moment it's made: a theme that draws clocks ticks them with
+		// OmniCore's clock engine (clock-engine.js) instead.
 		const instant = new Date(block.timestamp);
 
 		if (block.kind === "clock") {
+			const format = {
+				hour: "numeric",
+				minute: "2-digit",
+				hourCycle: options.hour12 ? "h12" : "h23"
+			};
+
 			try {
-				text = new Intl.DateTimeFormat("en-US", {
-					timeZone: block.timezone,
-					hour: "numeric",
-					minute: "2-digit"
-				}).format(instant);
+				text = new Intl.DateTimeFormat("en-US", { ...format, timeZone: block.timezone }).format(instant);
 			} catch (error) {
 				// An invalid or missing IANA zone name shouldn't take the
 				// whole tile down — fall back to the system's own zone.
-				text = instant.toLocaleTimeString("en-US", {
-					hour: "numeric",
-					minute: "2-digit"
-				});
+				text = new Intl.DateTimeFormat("en-US", format).format(instant);
 			}
-		} else if (block.kind === "countdown") {
-			const remainingMs = new Date(block.target) - instant;
-
-			if (remainingMs <= 0) {
-				text = "Now";
-			} else {
-				const days = Math.floor(remainingMs / 86400000);
-				text =
-					days >= 1
-						? `${days}d ${Math.floor((remainingMs % 86400000) / 3600000)}h`
-						: formatDuration(remainingMs / 1000);
-			}
-		} else if (block.kind === "stopwatch") {
-			text = formatDuration(block.position);
-		} else if (block.kind === "position") {
-			text = `${formatDuration(block.position)} / ${formatDuration(
-				block.duration
-			)}`;
+		} else if (block.kind === "timer") {
+			// Where it is now, of its whole length when it has one. Counting
+			// down, a second shows until it's fully gone (3:00 until
+			// 2:59.0), as any countdown reads; counting up, once it's done.
+			const position = timerPosition(block, new Date());
+			const now = timerWords(block.counting === "down" ? Math.ceil(position) : Math.floor(position));
+			text = Number(block.duration) > 0 ? `${now} / ${timerWords(block.duration)}` : now;
 		}
 	} else if (block.type === "graphdata") {
 		// The fallback for a theme with no chart support is the most
@@ -308,13 +331,14 @@ function fromFlat(envelope) {
 	return blocks;
 }
 
-// The blocks for an envelope, whichever shape the module used
-function toBlocks(envelope) {
+// The blocks for an envelope, whichever shape the module used.
+// `options.hour12`: clocks in their text read as 12-hour (withFallbackText).
+function toBlocks(envelope, options = {}) {
 	const blocks = Array.isArray(envelope.content)
 		? envelope.content
 		: fromFlat(envelope);
 
-	return blocks.filter(Boolean).map(withFallbackText).map(withQrDrawing);
+	return blocks.filter(Boolean).map((block) => withFallbackText(block, options)).map(withQrDrawing);
 }
 
 // Replace external picture URLs with paths back to OmniCore, and hand the
@@ -340,4 +364,4 @@ function proxyImages(blocks, instanceId, remember) {
 	});
 }
 
-module.exports = { BLOCK_TYPES, toBlocks, proxyImages };
+module.exports = { BLOCK_TYPES, TIME_KINDS, toBlocks, proxyImages, timerPosition };

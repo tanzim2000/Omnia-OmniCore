@@ -330,7 +330,8 @@ widget type (`showWhen`, `widgets`), and the first shown one that says what
 its pieces are counts.
 
 - A clock might have two pieces: the time (`time`), then the date (`text`).
-- A world clock's pieces are its clocks: one `time` piece, up to four.
+- A world clock's pieces are its clocks: one `time` piece (`"kind":
+  "clock"`), up to four.
 - `prayer-times`: the next time and its name (`text`), then later prayers
   (`pair`, up to four).
 - A calendar's events are one `event` piece, up to its own setting.
@@ -381,8 +382,8 @@ Everything a module says, it says as blocks. A **Recognized Content
 Block** is a block type OmniCore knows by name: it has a defined shape, a
 defined meaning, and a plain-text fallback OmniCore can generate for it.
 
-There are **ten RCBs** today. `time` additionally splits into four
-`kind`s, of which only `clock` is currently implemented.
+There are **ten RCBs** today. `time` additionally splits into two
+`kind`s, `clock` and `timer`; only `clock` is sent by a module so far.
 
 | RCB          | Carries                              | Emitted by                                               |
 | ------------ | ------------------------------------ | -------------------------------------------------------- |
@@ -505,40 +506,66 @@ One instant, plus a `kind` saying what else there is to say about it.
 | Field       | Required | Type   | Meaning                              |
 | ----------- | -------- | ------ | ------------------------------------ |
 | `type`      | yes      | string | `"time"`                             |
-| `kind`      | yes      | enum   | See the four kinds below             |
+| `kind`      | yes      | enum   | `clock` or `timer`, below            |
 | `timestamp` | yes      | string | ISO instant: when the module checked |
 
-Each `kind` adds its own fields:
+Each `kind` adds its own fields (two kinds since 2.1.0):
 
 ```
-{ type: "time", kind: "clock",     timestamp, timezone }
-{ type: "time", kind: "countdown", timestamp, target,   running }
-{ type: "time", kind: "stopwatch", timestamp, position, running }
-{ type: "time", kind: "position",  timestamp, position, duration, running }
+{ type: "time", kind: "clock", timestamp, timezone }
+{ type: "time", kind: "timer", timestamp, position, counting, running, duration }
 ```
 
-| Kind        | Extra fields                      | Means                         |
-| ----------- | --------------------------------- | ----------------------------- |
-| `clock`     | `timezone` (IANA name)            | What time it is somewhere     |
-| `countdown` | `target`, `running`               | Time remaining until `target` |
-| `stopwatch` | `position`, `running`             | Time elapsed so far           |
-| `position`  | `position`, `duration`, `running` | How far through a fixed span  |
+| Kind    | Extra fields                                    | Means                          |
+| ------- | ----------------------------------------------- | ------------------------------ |
+| `clock` | `timezone` (IANA name)                          | What time it is somewhere      |
+| `timer` | `position`, `counting`, `running`, `duration`?  | How much time, counting a way  |
+
+A `timer`'s `position` is its seconds at `timestamp`; `counting` is
+`"up"` or `"down"`; `running` says whether it moves; `duration`, when it
+has one, is its whole length, so a face can show how far through it is.
+It stops at its end: 0 going down, `duration` going up. A stopwatch counts
+up with no duration, a countdown counts down, a song's progress counts up
+with its duration. Before 2.1.0 these were three reserved kinds
+(`countdown` with a `target` instant, which couldn't say "paused with
+three minutes left", `stopwatch` and `position`), never sent by any
+module, so merging them broke nothing.
 
 `timestamp` is always a raw ISO instant, **never** a decomposed
 `{ hour, minute, ... }`. Two concrete reasons, not just preference: a
 decomposed local wall-clock time is genuinely ambiguous once a year
 during a DST "fall back" (it happens twice, and decomposed fields cannot
 say which), and a theme needs a real `Date` for any tick arithmetic
-anyway, which a raw ISO string parses into natively.
+anyway, which a raw ISO string parses into natively. Nor is it ever
+formatted: 12 or 24 hours is the user's choice for each widget
+(`clockHours`, below), and a module always means the plain instant.
+
+A module's time pieces say their kind in its Info order (`"kind":
+"clock"`), so OmniCore knows before the module runs which widgets show a
+clock (`pieces.js` `timeKinds`).
 
 **Nothing server-side keeps ticking a `time` block between polls.** A
-module only runs when asked; the theme is the only thing alive
-continuously, so it is the only thing that can tick. A theme anchors the
-`timestamp`, runs its own `setInterval`, and quietly re-anchors on each
-poll. A theme that instead polls every second is wasteful, not broken.
+module only runs when asked; the page is the only thing alive
+continuously. So OmniCore puts its **clock engine** (`core/clock-engine.js`,
+`window.omniClock`) on every theme page, before the theme's own scripts:
+it notes when a block arrived, on the page's steady clock, counts on from
+the block's instant, and starts again from each newer block a poll brings.
+The zone's rules (daylight saving) come from the browser at every moment.
+A theme asks it `omniClock.read(block, themeConfig)` for what to draw
+(hours, minutes, seconds, the date, in the widget's 12 or 24 hours; or a
+timer's position, parts and fraction) and `omniClock.tick(callback)` for
+when. Nothing new comes over the network every second.
 
-`clock` is the only kind any module emits today. The other three are
-reserved shape: adding them later needs no change to this contract.
+**How a theme draws time is its own.** It lists its ways in editor.json's
+`clockFaces`, each with the kinds it draws. The Advanced Editor offers a
+widget whose pieces show time a Clock face from those that draw its kind
+(the first is where it starts) and, for a clock, 24 or 12 hours; a theme
+is handed both in the widget's `themeConfig` (`clockFace`, `clockHours`;
+`editor-file.js` `clockSettings`). OmniCore never draws a clock itself.
+
+The text stand-in (`block.text`) reads a clock in the widget's hours too
+("20:36", or "8:36 PM"), and a timer as where it's got to ("2:59 / 10:00",
+"1d 4h"), frozen at the moment it's made.
 
 ##### `graphdata`
 
@@ -769,6 +796,7 @@ object, built fresh per call in `core/module-api.js`:
 | `fetch(url, options)`             | The shared HTTP helper -- caching, timeouts, stale fallback. See "Using the network" above. |
 | `storage.read()` / `.write(data)` | This instance's own persisted data. See §5c.                                                |
 | `time()`                          | `{ timestamp, timezone }` -- what time OmniCore thinks it is right now. See §5c.            |
+| `location()`                      | `{ latitude, longitude, label }` or `null` -- where OmniCore is (since 2.1.0), awaited.     |
 | `memory.read()` / `.write(data)`  | This instance's in-memory scratch space, shared by its tile and its background run. §5d.    |
 
 A background module's `start` gets the same object plus `signal`,

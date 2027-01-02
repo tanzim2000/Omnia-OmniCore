@@ -14,8 +14,10 @@
 //          };
 //
 //      It gets the same settings its tile function gets (defaults filled
-//      in, locations turned into { latitude, longitude, label }) and
-//      returns a short line of text, or nothing. So a weather widget is
+//      in, locations turned into { latitude, longitude, label }), and a
+//      second argument with the read-only part of `omni` that needs no
+//      instance: time() and location() (since 2.1.0). It returns a short
+//      line of text, or nothing. So a weather widget is
 //      "Regina" until somebody types something else, and goes on
 //      following the location when it changes.
 //   3. The module's name, from its module.json. What every widget was
@@ -28,6 +30,8 @@
 const { loadModule } = require("./module-loader");
 const { readManifest, applyDefaults } = require("./module-config");
 const { resolveLocations } = require("./location-service");
+const { readSystemTime } = require("./time-service");
+const { omniCoreLocation } = require("./module-api");
 
 // Longest suggestion kept. It's a title, not a sentence.
 const SUGGESTION_LONGEST = 60;
@@ -75,7 +79,7 @@ async function suggestedLabel(instance) {
 	const work = (async () => {
 		const config = applyDefaults(instance.module, instance.config);
 		await resolveLocations(instance.module, config);
-		return tidy(await moduleFn.label(config));
+		return tidy(await moduleFn.label(config, { time: readSystemTime, location: omniCoreLocation }));
 	})();
 
 	let timer;

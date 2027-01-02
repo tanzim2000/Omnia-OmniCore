@@ -8,6 +8,8 @@
 //   - typed options are read into names and pieces; anything wrong keeps
 //     the names but drops the pieces, with a line in the log
 //   - upTo is a whole number or the key of a number setting in the list
+//   - a time piece says its kind, clock or timer, and a widget's kinds of
+//     time come from its pieces
 //   - the Info order that counts follows the widget type and showWhen
 //   - a list counts as many times as it can be there, capped
 //   - the count: the percentage of every piece, rounded up, at least 1
@@ -86,6 +88,43 @@ test("anything wrong keeps the names but drops the pieces, and says why", () => 
 	assert.ok(log.includes('"howMany"'), log);
 });
 
+test("a time piece says its kind, clock or timer, and a widget's kinds of time come from its pieces", () => {
+	let field;
+	const log = logged(() => {
+		[field] = usableFields("Module \"kinds\" settings.json", [order([{ name: "When", type: "time" }])]);
+	});
+	assert.deepStrictEqual(field.options, ["When"], "the names stay");
+	assert.strictEqual(field.pieces, undefined, "a time piece with no kind doesn't say what it is");
+	assert.ok(log.includes('"When" is a time piece, and says which kind of time it is: "kind" is "clock" or "timer"'), log);
+
+	logged(() => {
+		[field] = usableFields("Module \"kinds\" settings.json", [order([{ name: "When", type: "time", kind: "countdown" }])]);
+	});
+	assert.strictEqual(field.pieces, undefined, "countdown isn't a kind since 2.1.0: it's a timer counting down");
+
+	[field] = usableFields("Module \"kinds\" settings.json", [order([
+		{ name: "Now", type: "time", kind: "clock" },
+		{ name: "Left", type: "time", kind: "timer" },
+		{ name: "Where", type: "text", kind: "clock" }
+	])]);
+	assert.deepStrictEqual(field.pieces, {
+		Now: { type: "time", kind: "clock" },
+		Left: { type: "time", kind: "timer" },
+		Where: { type: "text" }
+	}, "only a time piece keeps a kind");
+
+	writeModule("pieces-kinds", [order([{ name: "Left", type: "time", kind: "timer" }, { name: "Now", type: "time", kind: "clock" }, { name: "Also", type: "time", kind: "clock" }, { name: "Note", type: "text" }])]);
+	assert.deepStrictEqual(pieces.timeKinds(pieces.declared("pieces-kinds", {})), ["timer", "clock"], "each once, in the pieces' order");
+	assert.deepStrictEqual(pieces.timeKindsFor({ module: "pieces-kinds", config: {} }), ["timer", "clock"]);
+	assert.deepStrictEqual(pieces.timeKindsFor({ module: "pieces-missing", config: {} }), [], "a module that can't be read shows no time");
+
+	const [clock, timer] = pieces.placeholders({ pieces: [{ name: "Now", type: "time", kind: "clock", times: 1 }, { name: "Left", type: "time", kind: "timer", times: 1 }] });
+	assert.strictEqual(clock.kind, "clock");
+	assert.ok(Math.abs(Date.parse(clock.timestamp) - Date.now()) < 5000, "a clock at OmniCore's own time, to tick in the editor");
+	assert.ok(clock.timezone, "in OmniCore's own zone");
+	assert.deepStrictEqual([timer.kind, timer.position, timer.counting, timer.running, timer.duration], ["timer", 180, "down", true, 600]);
+});
+
 test("the Info order that counts follows the widget type and showWhen", () => {
 	writeModule("pieces-sources", [
 		{ key: "source", type: "select", options: ["a", "b"], default: "a" },
@@ -96,8 +135,8 @@ test("the Info order that counts follows the widget type and showWhen", () => {
 	assert.deepStrictEqual(pieces.declared("pieces-sources", { source: "b" }).pieces.map((piece) => piece.name), ["From B", "Also B"]);
 
 	writeModule("pieces-shapes", [
-		order([{ name: "Clock", type: "time" }], { key: "one", widgets: ["single"] }),
-		order([{ name: "Clocks", type: "time", upTo: 4 }], { key: "many", widgets: ["multi"] })
+		order([{ name: "Clock", type: "time", kind: "clock" }], { key: "one", widgets: ["single"] }),
+		order([{ name: "Clocks", type: "time", kind: "clock", upTo: 4 }], { key: "many", widgets: ["multi"] })
 	], { widgets: [{ id: "single", name: "One clock" }, { id: "multi", name: "Four clocks" }] });
 	assert.strictEqual(pieces.declared("pieces-shapes", { widgetType: "multi" }).total, 4);
 	assert.strictEqual(pieces.declared("pieces-shapes", { widgetType: "single" }).total, 1);
@@ -143,7 +182,7 @@ test("the pieces wanted, in the user's order, lists repeated", () => {
 });
 
 test("placeholders: a block of each piece's type, every one valid", () => {
-	writeModule("pieces-every", [order(BLOCK_TYPES.map((type) => ({ name: `A ${type}`, type })))]);
+	writeModule("pieces-every", [order(BLOCK_TYPES.map((type) => (type === "time" ? { name: `A ${type}`, type, kind: "clock" } : { name: `A ${type}`, type })))]);
 	const found = pieces.declared("pieces-every", {});
 	const blocks = pieces.placeholders(found);
 	assert.strictEqual(blocks.length, BLOCK_TYPES.length, "nothing a theme would be handed is dropped as invalid");

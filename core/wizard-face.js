@@ -723,6 +723,9 @@ function renderWizard(data) {
 						moduleId: instance.module,
 						total: pieces.total,
 						content: pieces.content,
+						// Which kinds of time it shows: a Clock face and 12
+						// or 24 hours for those (editor-page.js)
+						kinds: pieces.kinds || [],
 						values: values,
 						panel: (theme.editor.perWidget || []).map(function (field) {
 							return form.fieldHtml(field, values[field.key], "theme", "w" + place + "-");

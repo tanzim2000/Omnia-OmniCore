@@ -209,6 +209,7 @@ types OmniCore knows by name. There are ten you might see:
 { type: "background", url }
 { type: "progress",   value: 0..1, label }
 { type: "time",       kind: "clock", timestamp, timezone }
+{ type: "time",       kind: "timer", timestamp, position, counting, running, duration }
 { type: "graphdata",  points: [ { x, y } ], unit }
 { type: "event",      start, end, summary }
 { type: "qr",         value, label, svg }
@@ -252,38 +253,42 @@ before you ever see them -- `block.url` points back at OmniCore itself, not
 wherever the module actually got the picture from. Just put it in an `<img
 src>` or a CSS `background-image`; there's nothing else to do.
 
-**`time` blocks are the one type you're expected to keep ticking
-yourself.** Nothing on the server keeps a clock running between your
-polls -- a module (or `GET /time`) only runs when asked, so the browser
-tab you're rendering in is the only thing actually alive continuously.
-The pattern:
+**`time` blocks keep ticking on your page, and OmniCore does the ticking
+for you.** Nothing on the server keeps a clock running between your polls
+-- a module only runs when asked -- so since 2.1.0 OmniCore puts its
+**clock engine** on your page (`window.omniClock`, there before your own
+scripts run). You never do the arithmetic, never read a time zone, and
+never turn a time into 12 or 24 hours:
 
 ```js
-// On each poll, anchor rather than render directly
-let anchor = {
-  timestamp: block.timestamp,
-  timezone: block.timezone,
-  at: Date.now(),
-};
+// Read a block for what to draw, with its widget's settings (its
+// themeConfig from /identity, or what the Advanced Editor sent)
+const reading = omniClock.read(block, instance.themeConfig);
 
-setInterval(() => {
-  const elapsedMs = Date.now() - anchor.at;
-  const now = new Date(new Date(anchor.timestamp).getTime() + elapsedMs);
-  render(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: anchor.timezone,
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(now),
-  );
-}, 1000);
+// A clock: hours (0-23), hour (as shown), minutes, seconds, seconds2
+// ("07"), meridiem ("PM", or "" in 24-hour), time ("8:41"), text
+// ("8:41 PM"), year, month, day, weekday, weekdayName, monthName.
+// A timer: position, counting, running, done, duration, fraction,
+// days, hours, minutes, seconds, text ("2:59").
+
+// And when to redraw: on every second, or every minute for a face
+// without seconds. Returns a function that stops it.
+const stop = omniClock.tick(() => redrawClocks(), { every: "second" });
 ```
 
-Re-anchor quietly on every subsequent poll rather than jumping the
-displayed time -- that's what keeps small clock drift invisible instead
-of visibly correcting itself once a minute. Polling every second instead
-of ticking locally still works, it's just wasteful -- nothing enforces
-this the way nothing enforces honouring the count.
+Hand it the newest block after every poll: that's its new starting point,
+so a clock never drifts for long, and it turns over on OmniCore's seconds,
+so every clock on the page turns together. Nothing new comes over the
+network every second. A tick isn't new data, either: don't treat one as a
+change worth an animation.
+
+There are two kinds: a **`clock`** (what time it is somewhere) and a
+**`timer`** (how much time: a stopwatch counting up, a countdown counting
+down, a song's progress counting up with a `duration`; it stops at its
+end). How you draw them is yours: your `clockFaces` in `editor.json` (§5)
+say which ways you have, and each widget's `themeConfig.clockFace` says
+which one it picked. A theme with no faces for a kind shows `block.text`,
+which already reads in the widget's 12 or 24 hours.
 
 **`graphdata` hands you raw points; how they become a chart is entirely
 your call** -- bars, a line, dots, whatever fits your theme. There's no
@@ -663,6 +668,10 @@ your theme ever writing anything, and it makes your face editable in the
   "hide": true,
   "order": true,
   "perWidget": [],
+  "clockFaces": [
+    { "name": "Digital", "kinds": ["clock", "timer"] },
+    { "name": "Analog", "kinds": ["clock"] }
+  ],
   "answers": ["play", "pause", "show", "try"]
 }
 ```
@@ -673,7 +682,8 @@ your theme ever writing anything, and it makes your face editable in the
 | `defaultSize` | Where a new widget starts: one of your sizes, or with none, a percentage. Left out: the first size, or 50.                    |
 | `hide`        | `true` when your theme offers a way to hide a widget (it keeps running, off the screen). Without it you decide what to show.  |
 | `order`       | `true` when people may rearrange the widgets.                                                                                  |
-| `perWidget`   | Settings you offer on every widget, declared like any setting (a colour, say), in the picked widget's pane. A `showWhen` looks at the same widget's settings, so a widget's own colour can appear only when it picks Custom. They can't be called `size` or `hidden`. |
+| `perWidget`   | Settings you offer on every widget, declared like any setting (a colour, say), in the picked widget's pane. A `showWhen` looks at the same widget's settings, so a widget's own colour can appear only when it picks Custom. They can't be called `size`, `hidden`, `clockFace` or `clockHours`. |
+| `clockFaces`  | The ways you draw a `time` block (since 2.1.0), each with a `name` and the `kinds` it draws (`"clock"`, `"timer"`). Only a widget whose pieces show time gets a **Clock face**, from the faces that draw its kind; the first is where it starts, and the pane shows no choice when there's only one. A widget with a clock also gets **24 or 12 hours**, whatever your faces: every face draws both, since the clock engine turns the time into them. You get both in the widget's `themeConfig` (`clockFace`, `clockHours`). A face that isn't right is left out, with a line in the log. |
 | `answers`     | What your page answers in the Advanced Editor besides drawing itself: `"play"`, `"pause"`, `"show"`, `"try"` (below). Left out: none. |
 
 Each instance gets its own values, which arrive as `instance.themeConfig`

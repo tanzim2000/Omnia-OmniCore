@@ -104,6 +104,13 @@ of block it is. You declare your pieces in your **Info order**, a
 `type` is one of the block types: `text`, `quote`, `pair`, `image`,
 `background`, `progress`, `qr`, `time`, `graphdata`, `event`.
 
+A `time` piece also says which kind of time it is, `clock` or `timer`
+(§3): `{ "name": "Clock", "type": "time", "kind": "clock" }`. It's a type
+of data, like `type`, so a theme and the Advanced Editor know before your
+module runs that the widget shows a clock: that's what gets it a Clock
+face and 12 or 24 hours. A time piece without a kind counts as a mistake,
+like any other here.
+
 A **list** -- events, containers, clocks, prayers -- is one piece that can
 be there several times. `upTo` says how many at most: a whole number, or
 the key of one of your own `number` settings, so the user picks
@@ -219,6 +226,7 @@ types OmniCore knows by name. There are ten:
 { type: "background", url }
 { type: "progress",   value: 0..1, label }
 { type: "time",       kind: "clock", timestamp, timezone }
+{ type: "time",       kind: "timer", timestamp, position, counting: "up" | "down", running, duration }
 { type: "graphdata",  points: [ { x, y } ], unit }
 { type: "event",      start, end, summary }
 { type: "qr",         value, label, fallback }
@@ -260,9 +268,22 @@ and `background` block.
 **`time` is one instant plus a `kind`.** `timestamp` is always a raw ISO
 string -- never decompose it into `{ hour, minute }` yourself, since a
 theme needs the real instant to tick from and a decomposed local time is
-genuinely ambiguous during a DST transition. `clock` (+ `timezone`) is the
-only kind a module emits today; `countdown`, `stopwatch`, and `position`
-are reserved for later and need no changes here to start using.
+genuinely ambiguous during a DST transition. Never format it either: no
+12 or 24 hours, no seconds or not. That's the user's choice, per widget,
+and OmniCore's clock engine turns the time into it on the theme's page.
+
+- **`clock`** (+ `timezone`, an IANA name): what time it is somewhere.
+  Send `omni.time().timestamp` and the zone of the place the user picked.
+- **`timer`**: how much time. `position` is how many seconds at
+  `timestamp`; `counting` is `"up"` or `"down"`; `running` says whether
+  it's moving; `duration`, optional, is its whole length. A stopwatch
+  counts up with no duration, a countdown counts down (to a date, send
+  the seconds left), a song's progress counts up with its duration. It
+  stops at its end: 0 going down, its duration going up. (Before 2.1.0
+  these were three reserved kinds, `countdown`, `stopwatch` and
+  `position`, which no module ever sent.)
+
+Send a time once per call; the theme keeps it ticking between polls.
 
 **`graphdata` is a series, nothing about how to draw it.** `points` is
 just `{ x, y }` pairs in order; whether a theme turns that into a bar
@@ -718,9 +739,12 @@ module.exports.label = function (config) {
 
 It gets the same `config` your tile function gets: defaults filled in, and
 a `location` field already turned into `{ latitude, longitude, label }`
-(or `null`). Return a short line of text, or `""` to suggest nothing. It's
-called whenever OmniCore shows the widget's name, so keep it quick and
-don't fetch anything in it: anything slower than a moment is ignored.
+(or `null`). Since 2.1.0 it also gets a second argument with the part of
+`omni` that needs no widget: `time()` and `location()` (below), so a name
+can come from where OmniCore is. Return a short line of text, or `""` to
+suggest nothing. It's called whenever OmniCore shows the widget's name, so
+keep it quick and don't fetch anything in it: anything slower than a
+moment is ignored.
 
 The label the user types always wins. When they clear it, the widget goes
 back to your suggestion, so a weather widget whose city changes is renamed
@@ -748,10 +772,23 @@ const { timestamp, timezone } = omni.time();
 
 `timestamp` is an ISO instant; `timezone` is this machine's own resolved
 IANA zone (not a location's -- resolve that yourself if you need a
-different one, the way World Clock does for its "a location" mode).
-Going through here rather than calling `Date` yourself is what keeps
-"what time is it" answerable from one place, the same reasoning
-`omni.fetch` already gives you for the network.
+different one, the way World Clock does). Going through here rather than
+calling `Date` yourself is what keeps "what time is it" answerable from
+one place, the same reasoning `omni.fetch` already gives you for the
+network.
+
+That zone is only what the machine says. OmniCore usually runs in a
+container, and a container's zone is usually UTC, whatever the wall
+clock where it stands says. For "here", ask where OmniCore is instead:
+
+```js
+const here = await omni.location(); // { latitude, longitude, label } or null
+```
+
+The same place a `location` setting gets on "Use OmniCore's location"
+(since 2.1.0), without a setting of your own: `null` when OmniCore has no
+location. World Clock's "This machine" looks up that place's zone, as it
+does for a city, and names the clock after it.
 
 Every module up to this point is stateless -- fetch or compute, format,
 respond, forget. If yours needs to remember something across calls
