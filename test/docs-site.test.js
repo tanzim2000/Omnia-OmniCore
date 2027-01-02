@@ -53,6 +53,7 @@ function stylesheetClasses() {
 		theme.uiStyles({ forceSet: "dark" }) +
 		theme.uiStyles({ forceSet: "light" }) +
 		theme.STATUS_CSS +
+		theme.EDITOR_MARKS_CSS +
 		theme.notificationStyles("dark") +
 		theme.notificationStyles("light");
 	const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");

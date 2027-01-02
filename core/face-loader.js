@@ -34,6 +34,7 @@ const {
 } = require("./face-events");
 const { toBlocks, proxyImages } = require("./envelope");
 const { CLOCK_SCRIPT } = require("./clock-engine");
+const { styleTag, EDITOR_FACE_CSS } = require("./ui-theme");
 const { contentTag } = require("./content-tag");
 const settingsStore = require("./settings-store");
 const notifications = require("./notifications");
@@ -617,6 +618,13 @@ function startFace(face, options) {
 				if ("omnicore-edit" in req.query) {
 					const root = html.match(/<html[^>]*>/i);
 					if (root) html = html.replace(root[0], root[0].replace(/>$/, " data-omnicore-edit>"));
+
+					// A widget the theme marked (data-omni-widget) looks like
+					// something to click: the editor's business, not the
+					// theme's (ui-theme.js EDITOR_FACE_CSS)
+					html = html.includes("</head>")
+						? html.replace("</head>", styleTag(EDITOR_FACE_CSS) + "</head>")
+						: styleTag(EDITOR_FACE_CSS) + html;
 				}
 
 				if (html.includes("</body>")) {

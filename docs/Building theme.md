@@ -731,11 +731,11 @@ In the editor, don't call `/api` for your widgets. Everything comes from
 `window.omniEdit`, which OmniCore's script gives your page:
 
 ```js
-omniEdit.on("draw", ({ widgets, order, picked }) => {
+omniEdit.on("draw", ({ widgets, order }) => {
   // widgets: one per widget, in order, shaped like /identity's instances
   // (id, module, label, themeConfig) plus what /api would answer:
   // title, content (placeholder blocks), percent and count
-  drawFace(widgets, picked);
+  drawFace(widgets);
 });
 ```
 
@@ -747,8 +747,16 @@ with the same code you draw real ones with. A hidden widget comes with
 wall.
 
 **Say which widget each element is**, with `data-omni-widget="<id>"` on the
-element. Clicking it picks that widget in the editor; nothing else to
-write. If some widgets can't be reached (behind others, say), give them
+element. That's all you say: clicking it picks that widget in the editor,
+and OmniCore draws the editor's marks on top of your finished face, like a
+pen on a page: an outline round every copy of the picked widget, and a
+fainter one round the one under the pointer. It measures the marked
+elements itself (where they are, how big, how round their corners) as
+they move, so the outline follows your widget whatever you do with it.
+**Draw no selection of your own**: which widget is picked is the editor's
+business, so your page is never told. To have the outline hug a
+different shape (the dial inside a square tile, say), mark that element
+instead. If some widgets can't be reached (behind others, say), give them
 `pointer-events: none`.
 
 The rest is what you list in `answers`:

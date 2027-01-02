@@ -7,6 +7,7 @@
 // unattended kiosk on flaky wifi.
 
 const { portLinkScript, WELCOME_PORT } = require("./face-links");
+const { styleTag, EDITOR_MARKS_CSS } = require("./ui-theme");
 
 // Open connections, keyed by face id (port). Each entry is the response
 // stream plus what the client said it was when it connected.
@@ -75,7 +76,7 @@ const CLIENT_SCRIPT = `<script>
 		// the port: it gets window.omniEdit.
 		//
 		//   omniEdit.on("draw", function (message) { ... })
-		//       draw yourself like this: { widgets, order, picked }. Each
+		//       draw yourself like this: { widgets, order }. Each
 		//       widget is shaped like /identity's (id, module, label,
 		//       themeConfig) with what /api would answer for it (title,
 		//       content), made of placeholders. The last one is handed to
@@ -92,6 +93,10 @@ const CLIENT_SCRIPT = `<script>
 		//
 		// A click on anything the theme marked data-omni-widget="<id>"
 		// picks that widget in the editor; this script does that itself.
+		//
+		// Which widget is picked is the editor's business, not the theme's,
+		// so the theme is never told. This script marks it instead, on top
+		// of the finished face (the marks, below).
 		if (isEdit) {
 			const handlers = {};
 			let port = null;
@@ -125,10 +130,131 @@ const CLIENT_SCRIPT = `<script>
 					} catch (error) {
 						answer(message.ask, null);
 					}
+				} else if (message.type === "mark") {
+					// For the marks, not the theme
+					marked = message.id || null;
+					runMarks();
 				} else if (handlers[message.type]) {
 					handlers[message.type](message);
 				}
 			};
+
+			// THE EDITOR'S MARKS (since 2.1.0). Like a pen on a finished
+			// page: the theme draws the face as it would on the wall, and
+			// this draws the editor's marks over it, round every copy of the
+			// picked widget, and a fainter one round the widget under the
+			// pointer. It finds them by what the theme marked
+			// data-omni-widget and measures them itself (where, how big,
+			// how round their corners), every frame while a mark is showing,
+			// since only this page knows where a widget is as the theme
+			// moves it. The marks are in the browser's top layer, above
+			// anything the page draws, in a box of their own (a closed
+			// shadow root) that no theme style reaches; their look is the
+			// central theme's (ui-theme.js EDITOR_MARKS_CSS). Clicks go
+			// through them to the face.
+			let marked = null;
+			let hovered = null;
+			let markLayer = null;
+			const marks = [];
+			let marking = false;
+			const MARK_LOOK = ${JSON.stringify(styleTag(EDITOR_MARKS_CSS))};
+
+			const layerForMarks = function () {
+				if (markLayer) return markLayer;
+				const host = document.createElement("omnicore-marks");
+				host.setAttribute("popover", "manual");
+				host.setAttribute("aria-hidden", "true");
+				markLayer = host.attachShadow({ mode: "closed" });
+				markLayer.innerHTML = MARK_LOOK;
+				(document.body || document.documentElement).appendChild(host);
+				// In the top layer where the browser has one; otherwise on
+				// top as far as the page's own stacking goes
+				if (typeof host.showPopover === "function") {
+					try { host.showPopover(); } catch (error) { /* already shown */ }
+				}
+				return markLayer;
+			};
+
+			// Every element marked for a widget, where it is now, when it's
+			// on screen at all
+			const boxesOf = function (id, kind, into) {
+				if (!id) return;
+				const selector = '[data-omni-widget="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]';
+				for (const element of document.querySelectorAll(selector)) {
+					const box = element.getBoundingClientRect();
+					if (box.width < 1 || box.height < 1) continue;
+					if (box.right < 0 || box.bottom < 0 || box.left > innerWidth || box.top > innerHeight) continue;
+					into.push({ box: box, corner: parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0, kind: kind });
+				}
+			};
+
+			const placeMarks = function () {
+				const wanted = [];
+				boxesOf(marked, "picked", wanted);
+				if (hovered !== marked) boxesOf(hovered, "hover", wanted);
+				if (!wanted.length && !markLayer) return;
+
+				const layer = layerForMarks();
+				while (marks.length < wanted.length) {
+					const mark = document.createElement("div");
+					mark.className = "omni-mark";
+					layer.appendChild(mark);
+					marks.push(mark);
+				}
+
+				marks.forEach(function (mark, index) {
+					const want = wanted[index];
+					mark.hidden = !want;
+					if (!want) return;
+					mark.classList.toggle("is-hover", want.kind === "hover");
+					mark.style.setProperty("--x", want.box.left + "px");
+					mark.style.setProperty("--y", want.box.top + "px");
+					mark.style.setProperty("--w", want.box.width + "px");
+					mark.style.setProperty("--h", want.box.height + "px");
+					mark.style.setProperty("--r", want.corner + "px");
+				});
+			};
+
+			// Follow the marked widgets every frame while a mark is showing,
+			// and stop when none is
+			const runMarks = function () {
+				if (marking) return;
+				marking = true;
+				const frame = function () {
+					placeMarks();
+					if (marked || hovered) {
+						requestAnimationFrame(frame);
+					} else {
+						marking = false;
+					}
+				};
+				requestAnimationFrame(frame);
+			};
+
+			// The widget under the pointer
+			const widgetAt = function (event) {
+				const path = event.composedPath ? event.composedPath() : [event.target];
+				for (const element of path) {
+					if (element && element.getAttribute && element.hasAttribute("data-omni-widget")) {
+						return element.getAttribute("data-omni-widget");
+					}
+				}
+				return null;
+			};
+
+			document.addEventListener("pointermove", function (event) {
+				if (!port) return;
+				const id = widgetAt(event);
+				if (id === hovered) return;
+				hovered = id;
+				runMarks();
+			}, true);
+
+			document.addEventListener("pointerout", function (event) {
+				if (event.relatedTarget || !hovered) return;
+				hovered = null;
+				runMarks();
+			}, true);
 
 			window.omniEdit = {
 				on: function (type, handler) {
@@ -154,13 +280,8 @@ const CLIENT_SCRIPT = `<script>
 
 			document.addEventListener("click", function (event) {
 				if (!port) return;
-				const path = event.composedPath ? event.composedPath() : [event.target];
-				for (const element of path) {
-					if (element && element.getAttribute && element.hasAttribute("data-omni-widget")) {
-						port.postMessage({ type: "picked", id: element.getAttribute("data-omni-widget") });
-						return;
-					}
-				}
+				const id = widgetAt(event);
+				if (id) port.postMessage({ type: "picked", id: id });
 			}, true);
 		}
 

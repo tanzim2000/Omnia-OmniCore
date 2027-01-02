@@ -8883,6 +8883,80 @@ const LAMP_CSS = `
 
 // The signal lamp in the corner and the takeover (network-status.js): on
 // every page, a theme's too
+// THE ADVANCED EDITOR'S MARKS, on the face itself (since 2.1.0). The
+// editor shows where an edit goes by marking the face the theme drew,
+// the way a pen marks a finished page: an outline round every copy of
+// the picked widget, and a fainter one round the widget under the
+// pointer. The theme draws no selection of its own; it only marks each
+// widget's elements data-omni-widget, and OmniCore's script in the face's
+// page (face-events.js) measures them and draws these on top, in the
+// browser's top layer, in a box of its own (a shadow root) so no theme
+// style reaches them. White with dark edges, so a mark reads on a tile of
+// any colour. Each mark's place, size and corners come in as variables
+// (--x, --y, --w, --h in pixels, --r its corners), since only the page
+// knows where the widget is at each moment.
+const EDITOR_MARKS_CSS = `
+	/* The box the marks are in: the whole screen, see-through, never in
+	   the way of a click. Kept so whatever the theme's own styles say to
+	   every element on its page (the box sits on that page). */
+	:host {
+		all: initial !important;
+		display: block !important;
+		position: fixed !important;
+		inset: 0 !important;
+		width: 100vw !important;
+		height: 100vh !important;
+		max-width: none !important;
+		max-height: none !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		border: 0 !important;
+		background: transparent !important;
+		overflow: visible !important;
+		pointer-events: none !important;
+		z-index: 2147483600 !important;
+	}
+
+	/* Drawn a little way out from the widget, so it marks the widget
+	   rather than covering its edge; its corners follow the widget's,
+	   that far out. In pixels, like the widget it's measured from. */
+	.omni-mark {
+		--gap: 5px;
+		position: absolute;
+		box-sizing: border-box;
+		left: calc(var(--x) - var(--gap));
+		top: calc(var(--y) - var(--gap));
+		width: calc(var(--w) + 2 * var(--gap));
+		height: calc(var(--h) + 2 * var(--gap));
+		border-radius: calc(var(--r) + var(--gap));
+		border: 3px solid #ffffff;
+		box-shadow:
+			0 0 0 1.5px rgba(0, 0, 0, 0.6),
+			inset 0 0 0 1.5px rgba(0, 0, 0, 0.6),
+			0 0 18px rgba(0, 0, 0, 0.35);
+		pointer-events: none;
+	}
+
+	/* The widget under the pointer: there to click, not picked */
+	.omni-mark.is-hover {
+		border-width: 2px;
+		border-color: rgba(255, 255, 255, 0.6);
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+	}
+
+	.omni-mark[hidden] {
+		display: none;
+	}
+`;
+
+// What the face's own page gets in the Advanced Editor, beside the marks:
+// a widget the theme marked looks like something to click
+const EDITOR_FACE_CSS = `
+	[data-omnicore-edit] [data-omni-widget] {
+		cursor: pointer;
+	}
+`;
+
 const STATUS_CSS = `
 ${LAMP_CSS}
 	/* The lamp in the top-right corner, when the Wi-Fi changes or the
@@ -10299,6 +10373,8 @@ module.exports = {
 	CURTAIN_CSS,
 	curtainStyles,
 	STATUS_CSS,
+	EDITOR_MARKS_CSS,
+	EDITOR_FACE_CSS,
 	TABLE_TEXT_SCALE,
 	EMOJI_FONTS,
 	CODE_FONTS,

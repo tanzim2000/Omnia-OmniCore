@@ -17,14 +17,19 @@
 // everything around the face, and talks to the theme over the line in
 // OmniCore's client script (face-events.js, window.omniEdit):
 //
-//   draw     every widget, the order and the picked one; sent after every
-//            change, so the face follows straight away
+//   draw     every widget and the order; sent after every change, so the
+//            face follows straight away
+//   mark     which widget is picked. Not for the theme: OmniCore's own
+//            script in the face's page draws the editor's marks on top of
+//            the finished face (face-events.js), round whatever the theme
+//            marked data-omni-widget for that widget. The theme never knows
+//            which one is picked, and draws no selection of its own.
 //   try      would the theme take this order? Only when its editor.json
 //            says it answers "try": then a place it refuses is skipped
 //            in the list, and a size or Hidden it refuses is greyed out
 //   play, pause, show   its motion, and bringing one widget into view,
 //            when it answers them (the buttons under the face)
-//   picked   (from the theme) a widget was clicked
+//   picked   (from the face's page) a widget the theme marked was clicked
 //
 // AROUND IT, floating glass panes, the window between:
 //
@@ -546,8 +551,12 @@ const EDITOR_SCRIPT = `
 		function sendDraw(list, set) {
 			const message = payload(list || order, set || values);
 			message.type = "draw";
-			message.picked = picked;
 			send(message);
+		}
+
+		// Which widget the marks go round, in the face's page
+		function sendMark() {
+			send({ type: "mark", id: picked });
 		}
 
 		// Ask the theme about an order. A theme that doesn't answer try
@@ -605,6 +614,7 @@ const EDITOR_SCRIPT = `
 			waiting.clear();
 			frame.contentWindow.postMessage({ type: "omnicore:edit" }, faceOrigin, [line.port2]);
 			sendDraw();
+			sendMark();
 			check();
 		});
 		frame.src = faceOrigin + "/?omnicore-edit";
@@ -716,6 +726,12 @@ const EDITOR_SCRIPT = `
 		function draw() {
 			if (hooks.changed) hooks.changed({ order: order.slice(), values: copy(values) });
 			sendDraw();
+			drawAround();
+		}
+
+		// Everything round the face: the list, the tray, the picked
+		// widget's panel
+		function drawAround() {
 			drawList();
 			drawTray();
 			for (const panel of document.querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== picked;
@@ -764,9 +780,12 @@ const EDITOR_SCRIPT = `
 		}
 
 		// ---- Picking ----
+		// Picking changes nothing on the face itself: the theme isn't
+		// drawn again, only the editor's marks move (sendMark)
 		function pick(id, bring) {
 			picked = id;
-			draw();
+			sendMark();
+			drawAround();
 			if (bring && id && answers("show") && values[id].hidden !== true) send({ type: "show", id: id });
 		}
 

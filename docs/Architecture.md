@@ -1327,11 +1327,12 @@ which OmniCore's client script turns into `window.omniEdit`
 
 | Message | Way      | What it says |
 | ------- | -------- | ------------ |
-| `draw`  | to theme | Every widget, shaped like `/identity`'s instances plus `title`, `content` (placeholder blocks, `pieces.placeholders`), `percent` and `count`; the order; the picked widget. Sent after every change. |
+| `draw`  | to theme | Every widget, shaped like `/identity`'s instances plus `title`, `content` (placeholder blocks, `pieces.placeholders`), `percent` and `count`; the order. Sent after every change. Never which widget is picked. |
+| `mark`  | to OmniCore's script | Which widget is picked. Not handed to the theme: OmniCore's script in the face's page draws the editor's marks round every element marked `data-omni-widget` for it, on top of the face, in the browser's top layer and a closed shadow root (`EDITOR_MARKS_CSS` in `ui-theme.js`), measuring them every frame while a mark shows; a fainter mark follows the pointer. Picking sends only this, so the face isn't drawn again. |
 | `try`   | to theme | Would it take this order and these sizes? Answered `{ ok }`. Used to skip a place in the list and grey out a size or Hidden it would refuse. No answer within 800 ms is yes. Only when it `answers` try. |
 | `play`, `pause` | to theme | Its motion. Only when it answers them; it reports `omniEdit.motion({ canPlay, playing })`. |
 | `show`  | to theme | Bring one widget into view (Previous and Next). |
-| `picked`| from theme | A click on an element marked `data-omni-widget="<id>"`; sent by OmniCore's script, not the theme. |
+| `picked`| from the page | A click on an element marked `data-omni-widget="<id>"`; sent by OmniCore's script, not the theme. |
 
 Nothing is called for real data in the editor: each module's pieces arrive
 as placeholders of their types (`widgetPlaceholders`), so a module is never

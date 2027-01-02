@@ -186,6 +186,15 @@ const sections = [
 				note: "With reduced motion turned on in the device's settings, pages change without a fade. A face's theme can wait for the curtain with the <code>omnicore:revealed</code> event; see Building theme.md."
 			},
 			{
+				id: "editor-marks",
+				title: "The Advanced Editor's marks",
+				sel: ".omni-mark (+ .is-hover)",
+				desc: "Since 2.1.0, the editor shows which widget an edit goes to by marking the face the theme drew, like a pen on a finished page: <b>.omni-mark</b> is an outline round every copy of the picked widget, white with dark edges so it reads on a tile of any colour, and <b>.is-hover</b> a fainter one round the widget under the pointer. OmniCore's script in the face's page draws them, on top of everything in the browser's top layer, in a box of its own (a closed shadow root) that no theme style reaches; it finds each widget by what the theme marked <code>data-omni-widget</code> and measures it every frame while a mark shows, handing the place over as variables (<code>--x</code>, <code>--y</code>, <code>--w</code>, <code>--h</code>, <code>--r</code>). A theme draws no selection of its own.",
+				demo: `<p class="muted" style="margin:0">Open the Advanced Editor and pick a widget to see them; they're drawn on a face's own page, not on this one.</p>`,
+				code: "omniEdit: the editor sends { type: \"mark\", id }, which OmniCore's script keeps from the theme",
+				note: "Clicks go through the marks to the face. A marked widget looks like something to click in the editor (its cursor), also set by OmniCore, not the theme."
+			},
+			{
 				id: "type",
 				title: "Text styles",
 				sel: "h1 · .lede · label · .help · .hint · .empty · .muted",

@@ -22,6 +22,9 @@
 //     leaves the theme's part alone
 //   - The face opened for the editor is marked, and its client script
 //     carries the line to the editor (window.omniEdit)
+//   - The editor's marks: OmniCore draws them on top of the face, round
+//     what the theme marked data-omni-widget; the theme is never told
+//     which widget is picked, and picking doesn't draw the face again
 //   - A per-widget setting that depends on another (showWhen) goes by
 //     its own widget's answer, in every panel; a widget's page leaves
 //     the ones that don't apply out of its line about the theme
@@ -293,6 +296,36 @@ test("the face opened for the editor is marked, and carries the line to it", asy
 	for (const part of ["window.omniEdit", '"omnicore:edit"', '"picked"', "data-omni-widget", '"tried"', '"motion"']) {
 		assert.ok(CLIENT_SCRIPT.includes(part), `the client script has ${part}`);
 	}
+});
+
+test("the editor's marks: OmniCore draws them on top of the face, and the theme is never told which widget is picked", async () => {
+	const { CLIENT_SCRIPT } = require("../core/face-events");
+	const { EDITOR_SCRIPT } = require("../core/editor-page");
+	const { EDITOR_MARKS_CSS, EDITOR_FACE_CSS } = require("../core/ui-theme");
+
+	// In the face's page: a layer of OmniCore's own, in the top layer, in
+	// a box no theme style reaches, with the central theme's look
+	for (const part of ['createElement("omnicore-marks")', 'setAttribute("popover", "manual")', "showPopover()", 'attachShadow({ mode: "closed" })', 'message.type === "mark"', '"pointermove"', "getBoundingClientRect()", "borderTopLeftRadius", "requestAnimationFrame(frame)"]) {
+		assert.ok(CLIENT_SCRIPT.includes(part), `the client script has ${part}`);
+	}
+	assert.ok(CLIENT_SCRIPT.includes(JSON.stringify(`<style>${EDITOR_MARKS_CSS}</style>`)), "the marks' look is the central theme's");
+	assert.match(EDITOR_MARKS_CSS, /\.omni-mark \{[^}]*left: calc\(var\(--x\) - var\(--gap\)\);/, "placed by what the page measured");
+	assert.match(EDITOR_MARKS_CSS, /:host \{[^}]*pointer-events: none !important;/, "clicks go through to the face");
+
+	// The editor: the draw the theme gets has no picked; picking sends a
+	// mark, and doesn't draw the face again
+	const sendDraw = EDITOR_SCRIPT.slice(EDITOR_SCRIPT.indexOf("function sendDraw("), EDITOR_SCRIPT.indexOf("function sendMark("));
+	assert.ok(!sendDraw.includes("picked"), "the theme is never told which widget is picked");
+	const pick = EDITOR_SCRIPT.slice(EDITOR_SCRIPT.indexOf("function pick(id, bring)"), EDITOR_SCRIPT.indexOf("// ---- Changes in the picked widget's panel"));
+	assert.ok(pick.includes("sendMark();") && !pick.includes("sendDraw") && !pick.includes(" draw();"), "picking only moves the marks");
+	assert.ok(EDITOR_SCRIPT.includes('send({ type: "mark", id: picked });'));
+
+	// A widget the theme marked looks like something to click, in the
+	// editor only
+	const edit = await (await fetch(`http://127.0.0.1:${face.id}/?omnicore-edit`)).text();
+	const wall = await (await fetch(`http://127.0.0.1:${face.id}/`)).text();
+	assert.ok(edit.includes(`<style>${EDITOR_FACE_CSS}</style></head>`), "in the editor");
+	assert.ok(!wall.includes(EDITOR_FACE_CSS), "not on the wall");
 });
 
 test("a per-widget setting that depends on another goes by its own widget's answer", async () => {
